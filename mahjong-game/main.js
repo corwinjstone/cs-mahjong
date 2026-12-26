@@ -123,18 +123,18 @@ function render() {
   if (!inGame) {
     if (stage && demo) stage.show(sc.layoutState(demo, 0, null, false), []);
     for (let v = 0; v < 4; v++) $('who' + v).hidden = true;
-    $('actions').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = '';
+    $('actions').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
     if (st) renderLobby(st);
     return;
   }
   const me = mySeat(st), view = me >= 0 ? me : st.active[0];
   if (sel != null && !(me >= 0 && st.hands[me].includes(sel))) sel = null;
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
-  if (stage) stage.show(sc.layoutState(st, view, sel, me < 0, myOrder), me >= 0 ? st.hands[me] : []);
+  if (stage) stage.show(sc.layoutState(st, view, sel, me < 0, myOrder), me >= 0 && st.phase !== 'over' ? st.hands[me] : []);
   if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + 3000; setTimeout(render, 3050); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
-  avSync(st, me); renderWho(st, view, me); renderDock(me); renderActions(st, me); renderRack(st, me); renderResult(st, me); renderChance(st, me);
+  avSync(st, me); renderWho(st, view, me); renderDock(me); renderActions(st, me); renderRack(st, me); renderResult(st, me); renderReview(st, me); renderChance(st, me);
   if (cardOpen && cardSig && !cardSig.startsWith(st.n + '|') && !(me >= 0 && G.claimOptions(st, me))) closeCard();
   renderCard(st);
   syncPlayView();
@@ -331,7 +331,7 @@ function doDiscard(id) {
 }
 
 function renderResult(st, me) {
-  const show = st.phase === 'over' && performance.now() >= tourUntil - 50;
+  const show = st.phase === 'over' && performance.now() >= tourUntil - 50 && reviewN !== st.n;
   $('result').hidden = !show; document.body.classList.toggle('won', show);
   if (!show) { resSig = ''; return; }
   $('pip').classList.remove('on');
@@ -377,6 +377,47 @@ function renderResult(st, me) {
   $('resNote').textContent = isHost(st) ? '' : 'Waiting for the host to deal the next hand.';
   requestAnimationFrame(fitResult);
 }
+// After a hand: close the card to look over the table, where every player's tiles lie face up. A bar along the
+// bottom flies the camera to the whole table or one player, brings the card back, or deals the next hand.
+let reviewN = -1, reviewSig = '', reviewAt = 'all';
+function lookAt(who) {
+  const st = table && table.state; if (!st) return;
+  reviewAt = who;
+  for (const b of $('revSeats').children) b.setAttribute('aria-pressed', String(b.dataset.who === String(who)));
+  if (!stage) return;
+  if (who === 'all') stage.overview();
+  else stage.tourTiles([...st.hands[who], ...st.melds[who].flatMap(m => m.tiles), ...st.flowers[who]], 0);
+}
+function openReview() {
+  const st = table && table.state; if (!st || st.phase !== 'over') return;
+  reviewN = st.n; $('callout').classList.remove('on'); render();
+  requestAnimationFrame(() => { lookAt('all'); $('revCard').focus({ preventScroll: true }); });
+}
+function closeReview() { reviewN = -1; render(); $('resClose').focus({ preventScroll: true }); }
+function endReview() {
+  if ($('review').hidden) return;
+  $('review').hidden = true; reviewN = -1; reviewSig = '';
+  if (stage) stage.unfocus();          // the next hand: back to your own seat
+}
+function renderReview(st, me) {
+  if (st.phase !== 'over') { endReview(); return; }
+  if (reviewN !== st.n) { $('review').hidden = true; return; }
+  $('review').hidden = false;
+  const sig = [st.n, me, isHost(st), ...st.active.map(s => nameOf(st, s))].join('|');
+  if (sig === reviewSig) return;
+  reviewSig = sig;
+  const chip = (who, label, cls) => { const b = h('button', { textContent: label, className: cls || '' }); b.dataset.who = who; b.setAttribute('aria-pressed', String(String(who) === String(reviewAt))); b.addEventListener('click', () => lookAt(who)); return b; };
+  $('revSeats').replaceChildren(chip('all', 'Whole table'), ...st.active.map(s => chip(s, s === me ? 'You' : nameOf(st, s), !st.result.draw && s === st.winner ? 'win' : '')));
+  $('revDeal').hidden = !isHost(st); $('revWait').hidden = isHost(st);
+}
+$('resClose').addEventListener('click', openReview); $('resSee').addEventListener('click', openReview);
+$('revCard').addEventListener('click', closeReview); $('revDeal').addEventListener('click', () => $('nextBtn').click());
+window.addEventListener('resize', () => { if (stage && !$('review').hidden && reviewAt === 'all') requestAnimationFrame(() => requestAnimationFrame(() => stage.overview())); });
+window.addEventListener('keydown', e => {
+  const st = table && table.state;
+  if (e.key !== 'Escape' || !st || st.phase !== 'over') return;
+  if (!$('result').hidden) openReview(); else if (!$('review').hidden) closeReview();
+});
 // sideways phone: size the tiles (and, if needed, the score text) so the whole card, Deal button
 // included, fits on screen without scrolling
 const SHORT = matchMedia('(max-height:500px) and (orientation:landscape)');
@@ -568,7 +609,8 @@ setInterval(drive, 300);
 if (stage) stage.freeRect = () => {
   const W = innerWidth, H = innerHeight, bar = $('bar').getBoundingClientRect();
   let x0 = 0, x1 = W, y0 = Math.max(0, bar.bottom + 4), y1 = H;
-  if (document.body.classList.contains('rackon') && !$('rack').hidden) y1 = Math.min(y1, $('rack').getBoundingClientRect().top);
+  if (!$('review').hidden) y1 = Math.min(y1, $('review').getBoundingClientRect().top);
+  else if (document.body.classList.contains('rackon') && !$('rack').hidden) y1 = Math.min(y1, $('rack').getBoundingClientRect().top);
   else { const a = $('actions').getBoundingClientRect(); if (a.height) y1 = Math.min(y1, a.top + a.height * 0.4); }
   const pip = $('pip');
   if (pip.classList.contains('on')) {
@@ -1308,7 +1350,7 @@ function syncRotate(st) {
 }
 PHONE_UPRIGHT.addEventListener('change', () => { syncRotate(); render(); });
 function tryLandscape() { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
-for (const id of ['createBtn', 'newBtn', 'joinBtn', 'startBtn', 'nextBtn']) { const b = $(id); if (b) b.addEventListener('click', tryLandscape); }
+for (const id of ['createBtn', 'newBtn', 'joinBtn', 'startBtn', 'nextBtn', 'revDeal']) { const b = $(id); if (b) b.addEventListener('click', tryLandscape); }
 
 // ---------- quick tour ----------
 // Shown once on each device when the first hand is dealt (bots wait until it's closed), and any time from the menu.

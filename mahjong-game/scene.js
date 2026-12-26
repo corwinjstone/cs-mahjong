@@ -301,10 +301,11 @@ export class Stage {
     if (!opts.tour) { clearTimeout(this._tourT); this._tour = null; }
     const ax = Math.abs(p.x), az = Math.abs(p.z);
     const bySpot = ax < 1.0 && az < 1.0 ? (this.focused ? this.focusV : 0) : az >= ax ? (p.z > 0 ? 0 : 2) : (p.x > 0 ? 1 : 3);
-    if (this.focused && dist == null) dist = this.focusDist;
+    if (this.focused && dist == null && this.focusDist <= 8) dist = this.focusDist;
+    this.far = opts.far || 8;
     this.focusP.copy(p);
     this.focusV = owner >= 0 ? owner : bySpot;
-    this.focusDist = dist != null ? Math.max(1.4, Math.min(8, dist)) : (this.cam.aspect < 0.85 ? 4.4 : 3.4);
+    this.focusDist = dist != null ? Math.max(1.4, Math.min(this.far, dist)) : (this.cam.aspect < 0.85 ? 4.4 : 3.4);
     const fresh = this.focus < 0.05;
     this._aimFocus();
     if (fresh) this._fc = null;   // first lean-in: the base-to-focus arc does the travelling
@@ -483,6 +484,7 @@ export class Stage {
     this.glowUntil = performance.now() + hold + 600;
   }
 
+  // hold 0: go there and stay
   tourTiles(ids, hold = 3000, shift = null) {
     const c = new T.Vector3(), votes = [0, 0, 0, 0]; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const id of ids) {
@@ -493,12 +495,13 @@ export class Stage {
     }
     if (!n) return false;
     c.multiplyScalar(1 / n);
-    this._glowAt(x0, x1, z0, z1, ids, hold);
+    this._glowAt(x0, x1, z0, z1, ids, hold || 1600);
     const owner = votes.indexOf(Math.max(...votes)), span = Math.max(x1 - x0, z1 - z0);
     const narrow = this.cam.aspect < 0.85 ? 1.6 : 1;
     const dist = Math.max(1.85, Math.min(7, (1.15 + span * 0.85) * narrow));
     const back = this._tour ? this._tour.back : this.focused ? { p: this.focusP.clone(), dist: this.focusDist, v: this.focusV } : null;
     this.focusOn(c, dist, owner, { aerial: true, tour: true });
+    if (!hold) { clearTimeout(this._tourT); this._tour = null; return true; }
     this._tour = { back, at: c.clone(), shift };
     clearTimeout(this._tourT);
     this._tourT = setTimeout(() => {
@@ -508,6 +511,14 @@ export class Stage {
       else { this.focusT = 0; }
     }, hold);
     return true;
+  }
+  // rise over the middle of the table, far enough back that all four sides fit in the free part of the screen
+  overview() {
+    clearTimeout(this._tourT); this._tour = null;
+    const w = this.canvas.clientWidth || 800, h = this.canvas.clientHeight || 600, r = (this.freeRect && this.freeRect()) || { x0: 0, x1: w, y0: 0, y1: h };
+    const room = Math.max(120, Math.min(r.x1 - r.x0, r.y1 - r.y0));
+    const d = (9.7 * h) / (2 * Math.tan((this.cam.fov * Math.PI) / 360) * room);
+    this.focusOn(new T.Vector3(0, 0, 0), d, 0, { aerial: true, tour: true, far: 22 });
   }
   _aimFocus() {
     const el = this.aerial ? 1.3 : 1.05, d = this.focusDist;   // aerial: nearly straight down
@@ -670,7 +681,7 @@ export class Stage {
     let down = null, pinch = null;
     const pts = new Map();
     const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const zoomBy = dz => { if (this.focused) { this.focusDist = Math.max(1.6, Math.min(8, this.focusDist * (1 - dz))); this._aimFocus(); } else this.setZoom(this.zoomT + dz); };
+    const zoomBy = dz => { if (this.focused) { this.focusDist = Math.max(1.6, Math.min(this.far || 8, this.focusDist * (1 - dz))); this._aimFocus(); } else this.setZoom(this.zoomT + dz); };
     c.addEventListener('wheel', e => { e.preventDefault(); zoomBy(-e.deltaY * 0.0015); }, { passive: false });
     // iPhone and iPad: Safari (and Chrome, which uses Safari's engine there) take a two-finger pinch for page zoom
     // and cancel the pointer stream, so read the pinch from touch events and keep the gesture for the table
