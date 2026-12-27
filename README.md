@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `mahjong-site/` | The website | `www.yourdomain.com` |
 | `mahjong-game/` | The game | `www.yourdomain.com/mahjong` |
-| `mahjong-dashboard/` | Jade Table Studio, the dashboard for the designer and developer (installable as an app) | `www.yourdomain.com/admin` |
+| `mahjong-dashboard/` | Jade Table Studio: play statistics, customers and staff (installable as an app) | `www.yourdomain.com/admin` |
 
 Every merge to `main` publishes both together. Until there's a domain they are at https://corwinjstone.github.io/cs-mahjong/ and https://corwinjstone.github.io/cs-mahjong/mahjong/.
 
@@ -40,3 +40,18 @@ One-time setup in Firebase (`cs-mahjong`):
 2. Sign in at `/admin/`. It shows the exact Firestore rules for your account, with a Copy button. Paste them into **Firestore → Rules** next to the existing table rules, and Publish.
 
 Until then the game's statistics are refused quietly and nothing changes for players. **Preview with sample data** shows the dashboard with made-up numbers.
+
+### Customers and staff
+**Customers** shows each subscriber's name, email, game names, plan, card brand and last four digits, payment history with receipts, devices, recent errors, notes and every staff action. **Staff** (admins only) adds people by Google email as an Admin or an Agent.
+
+| | Agent | Admin |
+| --- | --- | --- |
+| View and search customers, payments, game names | ✓ | ✓ |
+| Notes, fix name or email, block or unblock online play | ✓ | ✓ |
+| Give a free month, cancel a subscription | ✓ | ✓ |
+| Refund a payment | | ✓ |
+| Add or remove staff, see the full staff log | | ✓ |
+
+Card numbers are never stored: Stripe keeps the card. Customer records hold only what's listed above plus Stripe's customer reference. Plans, cards and payments are written only by the billing server (to come with Stripe), so staff can't change them by hand. Until then, free months, cancellations and refunds stay switched off on real data; refunds, cancellations and free months work in **Preview with sample data**.
+
+The Firestore rules for all of this are shown at `/admin/` after signing in. A blocked account keeps practice games but can't open or join online tables.

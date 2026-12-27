@@ -834,6 +834,12 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
       db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase';
       import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
+    // an account the studio has blocked keeps practice games but not online tables
+    const me2 = await db.doc('customers/' + uid).get().catch(() => null);
+    if (me2 && me2.exists && me2.data() && me2.data().blocked) {
+      db = null; canWrite = false; NET = 'claude';
+      $('netNote').textContent = 'Online tables aren’t available on this account. Practice games still work. Please contact support.'; return;
+    }
     $('joinBtn').disabled = false;
     const invited = (new URLSearchParams(location.search).get('table') || '').toUpperCase();
     if (/^[A-Z]{4}$/.test(invited)) setInvite(invited); else $('netNote').textContent = '';

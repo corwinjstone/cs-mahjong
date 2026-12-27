@@ -14,7 +14,9 @@ const median = a => { if (!a.length) return null; const b = [...a].sort((x, y) =
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const esc = t => String(t ?? '');
 
+import * as CU from './customers.js';
 let fb = null, rangeDays = 7, demo = false, liveTimer = null, events = [], live = [];
+let role = 'admin', me = '', owner = '', view = 'stats';
 
 // ---------------------------------------------------------------- sign-in
 async function startFirebase() {
@@ -43,30 +45,74 @@ async function signIn() {
 }
 
 function rulesFor(email) {
-  return `function isStudio() {
+  return `// ---- Jade Table Studio ----
+function isOwner() {
   return request.auth != null && request.auth.token.email == '${email}' && request.auth.token.email_verified == true;
 }
-// play statistics written by the game; only the studio account can read them
+function staffDoc() { return /databases/$(database)/documents/staff/$(request.auth.token.email); }
+function isStaff() {
+  return isOwner() || (request.auth != null && request.auth.token.email_verified == true && exists(staffDoc()));
+}
+function isAdmin() { return isOwner() || (isStaff() && get(staffDoc()).data.role == 'admin'); }
+
+// play statistics written by the game (anonymous)
 match /events/{id} {
   allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
                 && request.resource.data.keys().hasOnly(['t', 'uid', 'sid', 'v', 'd', 'at'])
                 && request.resource.data.at == request.time;
-  allow read, delete: if isStudio();
+  allow read: if isStaff();
+  allow delete: if isAdmin();
 }
-// one small note per open game, for the Live now view
+// one small note per open game, for Live now
 match /live/{sid} {
   allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
-  allow delete: if request.auth != null && resource.data.uid == request.auth.uid || isStudio();
-  allow read: if isStudio();
+  allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
+  allow read: if isStaff();
+}
+// customers: plan, card brand + last four and payments are written only by the billing server
+match /customers/{uid} {
+  allow get: if request.auth != null && request.auth.uid == uid;   // a player can see their own record
+  allow read: if isStaff();
+  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email', 'blocked', 'updatedAt']);
+  match /payments/{id} { allow read: if isStaff(); }
+  match /notes/{id} {
+    allow read: if isStaff();
+    allow create: if isStaff() && request.resource.data.by == request.auth.token.email;
+  }
+}
+// staff: admins manage the team; everyone can see their own entry
+match /staff/{email} {
+  allow get: if request.auth != null && request.auth.token.email == email;
+  allow read, write: if isAdmin();
+}
+// every staff action
+match /audit/{id} {
+  allow create: if isStaff() && request.resource.data.by == request.auth.token.email;
+  allow read: if isAdmin();
+}
+// billing requests for the server (refunds by admins only)
+match /billing/{id} {
+  allow create: if isStaff() && request.resource.data.by == request.auth.token.email
+                && (request.resource.data.kind != 'refund' || isAdmin());
+  allow read: if isAdmin();
 }`;
+}
+
+// who is this? staff entry first; otherwise, if the statistics open, it's the owner named in the rules
+async function whoAmI(user) {
+  me = user.email;
+  const { fs, store } = fb;
+  const st = await fs.getDoc(fs.doc(store, 'staff', user.email.toLowerCase())).catch(() => null) || await fs.getDoc(fs.doc(store, 'staff', user.email)).catch(() => null);
+  if (st && st.exists()) { role = st.data().role === 'admin' ? 'admin' : 'agent'; owner = ''; return; }
+  role = 'admin'; owner = user.email;
 }
 
 async function afterSignIn(user) {
   $('gateNote').textContent = 'Loading…';
-  try { await load(); enterApp(); }
+  try { await whoAmI(user); await load(); enterApp(); }
   catch (e) {
     if (e.code === 'permission-denied' || /permission/i.test(e.message || '')) {
-      $('gateMsg').hidden = true; $('setup').hidden = false; $('gateBtns').hidden = true;
+      $('gateMsg').hidden = true; $('setup').hidden = false; $('gateBtns').hidden = true; $('setupStaff').hidden = false;
       $('who').textContent = user.email; $('rules').textContent = rulesFor(user.email); $('gateNote').textContent = '';
     } else $('gateNote').textContent = 'Couldn’t load the statistics: ' + (e.message || e.code);
   }
@@ -88,9 +134,12 @@ async function loadLive() {
   live = snap.docs.map(d => { const x = d.data(); return { ...x, at: x.at ? x.at.toMillis() : Date.now() }; });
 }
 
-function enterApp() {
+async function enterApp() {
   $('gate').hidden = true; $('app').hidden = false; $('demoBanner').hidden = !demo;
+  $('staffTab').hidden = role !== 'admin';
   draw();
+  await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: owner || (demo ? (me || 'you@studio') : ''), events: () => events }).catch(e => { $('customersView').textContent = 'Couldn’t load customers: ' + e.message; });
+  setView(view);
   clearInterval(liveTimer);
   liveTimer = setInterval(async () => { try { await loadLive(); drawLive(); } catch (e) { /* next time */ } }, 30000);
 }
@@ -377,12 +426,32 @@ function demoLive() {
   ];
 }
 
+// ---------------------------------------------------------------- views
+function setView(v) {
+  if (v === 'staff' && role !== 'admin') v = 'stats';
+  view = v;
+  for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v));
+  $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff';
+  $('range').hidden = v !== 'stats';
+  if (v !== 'customers') CU.closeCustomer();
+  scrollTo(0, 0);
+}
+for (const b of $('views').querySelectorAll('button')) b.onclick = () => setView(b.dataset.v);
+for (const b of $('asRole').querySelectorAll('button')) b.onclick = async () => {
+  for (const x of $('asRole').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  role = b.dataset.r; $('staffTab').hidden = role !== 'admin';
+  await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: me || 'you@studio', events: () => events });
+  setView(view);
+};
+addEventListener('keydown', e => { if (e.key === 'Escape') CU.closeCustomer(); });
+document.addEventListener('click', e => { const d = $('drawer'); if (e.target.isConnected && !d.hidden && !d.contains(e.target) && !e.target.closest('table.clickable')) CU.closeCustomer(); });
+
 // ---------------------------------------------------------------- controls
 $('demoBtn').onclick = async () => { demo = true; await load(); enterApp(); };
 $('signIn').onclick = signIn;
-$('retry').onclick = async () => { $('gateNote').textContent = 'Checking…'; try { await load(); enterApp(); } catch (e) { $('gateNote').textContent = 'Still not allowed. Check that the rules were published.'; } };
+$('retry').onclick = async () => { $('gateNote').textContent = 'Checking…'; try { const u = fb.a.currentUser; if (u) await whoAmI(u); await load(); enterApp(); } catch (e) { $('gateNote').textContent = 'Still not allowed. Check that the rules were published.'; } };
 $('copyRules').onclick = () => navigator.clipboard.writeText($('rules').textContent).then(() => { $('copyRules').textContent = 'Copied'; });
-$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); } finally { $('refresh').disabled = false; } };
+$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); if (!demo) await CU.initCustomers({ fb, demo, role, me, owner, events: () => events }); } finally { $('refresh').disabled = false; } };
 $('signOut').onclick = async () => { clearInterval(liveTimer); if (demo) { demo = false; } else if (fb) await fb.auth.signOut(fb.a); location.reload(); };
 for (const b of $('range').querySelectorAll('button')) b.onclick = async () => {
   for (const x of $('range').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
