@@ -148,9 +148,10 @@ ul.perm{margin:8px 0 0;padding-left:18px;color:var(--text-secondary)} ul.perm li
     <div id="setup" hidden>
       <p>You're signed in as <b id="who"></b>, but Firebase isn't letting this account read the statistics yet. One-time setup:</p>
       <ol>
-        <li>Open the <a href="https://console.firebase.google.com/project/cs-mahjong/firestore/rules" target="_blank" rel="noopener" style="color:var(--gold)">Firestore rules</a> for <b>cs-mahjong</b>.</li>
-        <li>Paste these blocks inside <code>match /databases/{database}/documents { … }</code>, next to your existing table rules. Don't remove those. If you pasted an earlier version, replace it with this one.</li>
-        <li>Press <b>Publish</b>, then come back and press <b>Try again</b>.</li>
+        <li>Press <b>Copy rules</b> below.</li>
+        <li>Open the <a href="https://console.firebase.google.com/project/cs-mahjong/firestore/rules" target="_blank" rel="noopener" style="color:var(--gold)">Firestore rules for cs-mahjong</a>. You'll see a box of code.</li>
+        <li>Click in that box, select everything (⌘A on a Mac, Ctrl+A on Windows) and paste, so the copied rules replace what was there. They include the rule your game tables need.</li>
+        <li>Press <b>Publish</b> at the top, wait a few seconds, then come back and press <b>Try again</b>.</li>
       </ol>
       <pre id="rules"></pre>
       <p id="setupStaff" hidden class="meta">If you're a staff member rather than the owner, ask the owner to add your Google email on the Staff page.</p>

@@ -45,7 +45,16 @@ async function signIn() {
 }
 
 function rulesFor(email) {
-  return `// ---- Jade Table Studio ----
+  return `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+// game tables: anyone playing (signed in anonymously by the game) can open and play a table
+match /tables/{code} {
+  allow read, write: if request.auth != null;
+}
+
+// ---- Jade Table Studio ----
 function isOwner() {
   return request.auth != null && request.auth.token.email == '${email}' && request.auth.token.email_verified == true;
 }
@@ -95,6 +104,9 @@ match /billing/{id} {
   allow create: if isStaff() && request.resource.data.by == request.auth.token.email
                 && (request.resource.data.kind != 'refund' || isAdmin());
   allow read: if isAdmin();
+}
+
+  }
 }`;
 }
 
@@ -123,8 +135,18 @@ async function load() {
   if (demo) { events = demoEvents(rangeDays); live = demoLive(); return; }
   const { fs, store } = fb;
   const since = fs.Timestamp.fromMillis(Date.now() - rangeDays * 864e5);
-  const snap = await fs.getDocs(fs.query(fs.collection(store, 'events'), fs.where('at', '>=', since), fs.orderBy('at', 'desc'), fs.limit(25000)));
-  events = snap.docs.map(d => { const x = d.data(); return { ...x, at: x.at ? x.at.toMillis() : Date.now() }; });
+  // Firestore hands out at most 10,000 at a time, so read in pages (up to 30,000 events)
+  const docs = []; let after = null;
+  for (let page = 0; page < 6; page++) {
+    const parts = [fs.collection(store, 'events'), fs.where('at', '>=', since), fs.orderBy('at', 'desc')];
+    if (after) parts.push(fs.startAfter(after));
+    parts.push(fs.limit(5000));
+    const snap = await fs.getDocs(fs.query(...parts));
+    docs.push(...snap.docs);
+    if (snap.docs.length < 5000) break;
+    after = snap.docs[snap.docs.length - 1];
+  }
+  events = docs.map(d => { const x = d.data(); return { ...x, at: x.at ? x.at.toMillis() : Date.now() }; });
   await loadLive();
 }
 async function loadLive() {
