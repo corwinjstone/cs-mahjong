@@ -9,13 +9,14 @@ const iosChrome = iOS && /CriOS/.test(ua), iosOther = iOS && /FxiOS|EdgiOS/.test
 const macSafari = !iOS && /Macintosh/.test(ua) && /Version\/(\d+).*Safari/.test(ua) && +RegExp.$1 >= 17;
 const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 let deferred = null;
+const track = what => import('./stats.js').then(S => S.installEvent(what)).catch(() => {});   // for the dashboard
 
 export function setupInstall() {
   watchForUpdates();
   openedByLink();
   if (installed()) return;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('installBtn').hidden = false; maybeShow(); });
-  window.addEventListener('appinstalled', () => { hide(); $('installBtn').hidden = true; deferred = null; });
+  window.addEventListener('appinstalled', () => { track('installed'); hide(); $('installBtn').hidden = true; deferred = null; });
   if (iOS || macSafari) $('installBtn').hidden = false;
   $('installBtn').addEventListener('click', () => { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); show(); });
   $('insLater').addEventListener('click', () => { try { localStorage.setItem(KEY, String(Date.now() + 14 * 864e5)); } catch (e) {} hide(); });
@@ -24,6 +25,7 @@ export function setupInstall() {
     deferred.prompt();
     const { outcome } = await deferred.userChoice.catch(() => ({}));
     deferred = null; hide();
+    track(outcome === 'accepted' ? 'accepted' : 'declined');
     if (outcome !== 'accepted') $('installBtn').hidden = false;
   });
   setTimeout(() => { ready = true; maybeShow(); }, 3200);   // after the logo has settled
@@ -35,6 +37,7 @@ function maybeShow() {
   if (deferred || iOS || macSafari) show();
 }
 function show() {
+  track('banner');
   const card = $('installCard'), steps = $('insSteps'), go = $('insGo');
   card.className = 'ins';
   if (deferred) {

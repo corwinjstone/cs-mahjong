@@ -13,6 +13,7 @@ Live version (Claude artifact): https://claude.ai/artifact/7GnL5oD3MgYifSUMsWGyY
 | `game.js` | Classic Mahjong rules engine (deal, draws, discards, Pung/Kong/Chow, winning hands, scoring) |
 | `scene.js` | The 3D table in three.js: tiles with real relief, rooms, camera moves, touch and mouse controls |
 | `tiles.js` | Loads the tile face artwork |
+| `stats.js` | Anonymous play statistics for the studio dashboard (website only) |
 | `net-firebase.js` | Online tables on Firebase for the website version (anonymous sign-in, Firestore) |
 | `firebase-config.js` | The Firebase project's public web keys |
 | `faces/` | 42 tile faces: colour (`NN.jpg`), height map (`NN_h.png`) and normal map (`NN_n.jpg`) |
