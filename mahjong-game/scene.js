@@ -461,6 +461,40 @@ export class Stage {
     return hit ? hit.object.parent : null;
   }
 
+  // the coach's "lit keys": a soft coloured light on the felt at the foot of each tile it points to.
+  // hints: Map id -> CSS colour (or null to clear)
+  setHints(hints) {
+    if (!this._hintTex) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      this._hintTex = new T.CanvasTexture(c); this._hints = new Map(); this._hintPool = [];
+    }
+    const want = hints || new Map();
+    for (const [id, m] of this._hints) if (!want.has(id)) { m.visible = false; this._hintPool.push(m); this._hints.delete(id); }
+    for (const [id, col] of want) {
+      let m = this._hints.get(id);
+      if (!m) {
+        m = this._hintPool.pop() || (() => { const q = new T.Mesh(new T.PlaneGeometry(W * 1.9, D * 4.2), new T.MeshBasicMaterial({ map: this._hintTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.85 })); q.rotation.x = -Math.PI / 2; q.renderOrder = 2; this.scene.add(q); return q; })();
+        this._hints.set(id, m);
+      }
+      m.material.color.set(col); m.userData.id = id; m.visible = true;
+    }
+  }
+  _moveHints(t) {
+    if (!this._hints || !this._hints.size) return;
+    const pulse = 0.62 + 0.25 * Math.sin(t / 420);
+    for (const [id, m] of this._hints) {
+      const g = this.tiles.get(id);
+      if (!g || !g.visible) { m.visible = false; continue; }
+      m.visible = true; m.material.opacity = pulse;
+      // under the tile's foot, turned with its seat so the light spreads along the rack
+      m.position.set(g.position.x, 0.004, g.position.z);
+      const e = new T.Euler().setFromQuaternion(g.quaternion, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, e.y);
+    }
+  }
+
   // a soft golden halo on the felt under a set that was just laid down, with a fine gold rim
   _glowAt(x0, x1, z0, z1, ids, hold) {
     if (!this.glow) {
@@ -621,6 +655,7 @@ export class Stage {
       this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
     } else if (this._offset) { this.cam.clearViewOffset(); this._offset = false; }
     if (this.plates && t - (this._plT || 0) > 240) { this._plT = t; for (const pl of this.plates) if (pl && pl.mesh.visible && pl.info.av) this._drawPlate(pl); }
+    this._moveHints(t);
     if (this.glow) {
       const on = performance.now() < (this.glowUntil || 0) ? 1 : 0;
       this.glowA += (on - this.glowA) * (1 - Math.exp(-dt * (on ? 4 : 2.5)));

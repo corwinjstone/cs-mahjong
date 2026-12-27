@@ -134,6 +134,35 @@ body.focusmode #who2{top:14px}
 #cardSheet .hc em{font:italic 12px var(--body);letter-spacing:0;color:#6c6455}
 #cardSheet .key{font-size:12.5px;opacity:.85}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
+/* the hand coach: a small panel on the felt, top centre */
+#coach{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 78px);left:50%;transform:translateX(-50%);max-width:min(760px,calc(100vw - 260px));
+  background:linear-gradient(rgba(6,34,25,.86),rgba(4,24,18,.86));border:1px solid rgba(216,183,106,.55);border-radius:14px;padding:7px 10px 8px;color:#efe6cb;
+  font:12.5px/1.3 var(--body);box-shadow:0 10px 28px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#coach .co1{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#coach .lamp{width:8px;height:8px;border-radius:50%;background:#ffd36e;box-shadow:0 0 10px #ffd36e}
+#coach #coTitle{font:15px var(--display);color:#f3dc9a;letter-spacing:.02em}
+#coach #coMeta{color:#cfc5a8;overflow:hidden;text-overflow:ellipsis}
+#coach .conav{margin-left:auto;display:flex;align-items:center;gap:2px;color:#cfc5a8}
+#coach .conav button{width:28px;height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:#f3dc9a;font:18px/1 var(--body)}
+#coach .conav button:hover{background:rgba(255,255,255,.14)}
+#coLine{margin-top:3px;color:#a9b8ae;font-size:11.5px}
+#coGroups{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px}
+#coach .cg{border-bottom:3px solid var(--c);padding-bottom:3px}
+#coach .cl{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--c);margin-bottom:2px}
+#coach .cts{display:flex;gap:2px}
+#coach .ct{width:28px;height:38px;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+#coach .ct.need{opacity:.32;outline:1.5px dashed rgba(243,220,154,.9);outline-offset:-1px;box-shadow:none}
+#coach .ct.jk{box-shadow:0 0 0 2px #ffd36e,0 0 8px rgba(255,211,110,.7)}
+#coTip{margin-top:6px;color:#e2d8bb}
+#coach .colink{border:0;background:none;padding:0;color:#ffd36e;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#coachPill{position:fixed;z-index:6;top:calc(env(safe-area-inset-top) + 78px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
+  border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
+@media (max-height:500px){
+ #coach,#coachPill{top:calc(env(safe-area-inset-top) + 56px)} #coach{padding:5px 8px 6px;max-width:calc(100vw - 230px)}
+ #coach .ct{width:17px;height:23px} #coach .cl{font-size:9.5px} #coLine{display:none} #coach #coTitle{font-size:13px} #coGroups{gap:4px 7px;margin-top:4px} #coTip{margin-top:4px;font-size:11.5px}
+ #coach .conav button{width:24px;height:24px}
+}
+@media (max-width:700px) and (min-height:501px){#coach{max-width:calc(100vw - 20px)}}
 </style>
 <header id="bar">
   <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu"></button>
@@ -205,6 +234,7 @@ body.focusmode #who2{top:14px}
   <button id="shareBtn" hidden>Share this table</button>
   <button id="commentBtn" hidden>Comments</button>
   <button id="cardBtn" hidden>The card (American hands)</button>
+  <button id="coachBtn">Hand coach: on</button>
   <button id="rulesBtn">Rules</button>
   <button id="leaveBtn" hidden>Leave table</button>
 </div>
@@ -900,6 +930,14 @@ b.pn{font-weight:700;color:#fff3cf}
     </div>
   </div>
 </section>
+<div id="coach" hidden role="region" aria-label="Hand coach">
+  <div class="co1"><span class="lamp" aria-hidden="true"></span><b id="coTitle"></b><span id="coMeta"></span>
+    <span class="conav"><button id="coPrev" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" aria-label="Next hand">›</button><button id="coHide" aria-label="Hide the coach">×</button></span></div>
+  <div id="coLine"></div>
+  <div id="coGroups"></div>
+  <div id="coTip"></div>
+</div>
+<button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
 <section class="sheet" id="cardSheet" hidden aria-label="The card of American hands">
   <h2>The Jade Table card</h2>
   <p class="key">American Mahjong wins only with a hand on this card. Colours are suits: the first suit in a hand is blue, the second green, the third red, and you choose which real suits they are. F is a flower, D a dragon (it follows its colour: dots–white, bams–green, craks–red), 0 is the white dragon used as zero, N E W S are winds. Jokers fill any group of 3 or more. X: you may call discards to expose groups. C: concealed, no calling except for Mahjong.</p>
@@ -928,6 +966,7 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
     <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
     <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
+    <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. Your tiles that fit light up on the table in the colour of their group, like keys on a piano; unlit tiles don't fit that hand, so they're the ones to pass or discard. Faint tiles in the coach are the ones still needed. Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
     <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table has its own card in the same style. While you play, the card shows the hands nearest to your tiles.</li>
     <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
     <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>

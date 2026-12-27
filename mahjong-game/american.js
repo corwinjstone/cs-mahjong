@@ -130,7 +130,7 @@ function fit(cc, c, melds, total) {
   for (const key in cc.req) {
     const k = +key, r = cc.req[k], have = c[k];
     const big = used.has(k) ? 0 : r.big;
-    if (have < r.small) { missing += r.small - have; continue; }
+    if (have < r.small) { missing += r.small - have; deficit += big; continue; }
     const left = have - r.small;
     if (left > big) extra += left - big;
     deficit += Math.max(0, big - left);
@@ -416,3 +416,31 @@ export function act(st, s, a) {
   return discard(st, s, a.id);
 }
 export { CLAIM_MS, WINDS, windOf };
+
+// ---------------------------------------------------------------- the coach
+// For a hand on the card, where each of your tiles goes: every group with its slots filled by your tiles,
+// jokers or still empty, plus the tiles that hand doesn't use. Used to light up tiles like piano keys.
+const GROUP_NAME = { 1: 'Single', 2: 'Pair', 3: 'Pung', 4: 'Kong', 5: 'Quint' };
+export function plan(ids, melds, cc) {
+  const hd = HANDS[cc.hi], pool = [...ids], groups = [];
+  const take = (pred, n) => { const out = []; for (let i = 0; i < pool.length && out.length < n; i++) if (pred(pool[i])) { out.push(pool[i]); pool.splice(i--, 1); } return out; };
+  const order = [...new Set(hd.groups.filter(g => g.sv).map(g => g.sv))];
+  for (const g of hd.groups) {
+    const s = cc.sv[g.sv];
+    const k = g.ch === 'F' ? F : g.ch === '0' ? SOAP : g.ch in WIND_K ? WIND_K[g.ch] : g.ch === 'D' ? DRAGON_OF[s]
+      : g.ch in OFF ? s * 9 + (cc.x + OFF[g.ch]) - 1 : s * 9 + (+g.ch) - 1;
+    groups.push({ n: g.n, k, name: GROUP_NAME[g.n] || g.n + ' alike', color: /[0-9xyzuvD]/.test(g.ch) && g.ch !== '0' ? order.indexOf(g.sv) : -1, slots: [], exposed: false });
+  }
+  // exposed groups first, then singles and pairs (real tiles only), then the bigger groups, then jokers
+  for (const m of melds) { const k = meldKind(m), gr = groups.find(x => x.k === k && x.n === m.tiles.length && !x.exposed); if (gr) { gr.exposed = true; gr.slots = m.tiles.map(id => ({ id, joker: isJoker(id) })); } }
+  for (const gr of groups) if (!gr.exposed && gr.n < 3) gr.slots = take(id => ak(id) === gr.k, gr.n).map(id => ({ id, joker: false }));
+  for (const gr of groups) if (!gr.exposed && gr.n >= 3) gr.slots = take(id => ak(id) === gr.k, gr.n).map(id => ({ id, joker: false }));
+  for (const gr of groups) if (!gr.exposed && gr.n >= 3) gr.slots.push(...take(isJoker, gr.n - gr.slots.length).map(id => ({ id, joker: true })));
+  for (const gr of groups) while (gr.slots.length < gr.n) gr.slots.push({ id: null, joker: false });
+  const need = groups.reduce((a, gr) => a + gr.slots.filter(x => x.id == null).length, 0);
+  return { hand: hd, cc, groups, unused: pool, need, text: describe(cc) };
+}
+// the tile kind a group needs, as a face number for drawing (flowers show the first flower)
+export const faceOfKind = k => (k === F ? 34 : k);
+// the tiles a bot would let go: 3 for a Charleston pass, 1 for a discard
+export function suggest(ids, melds, n) { return worstTiles(ids, melds, n); }
