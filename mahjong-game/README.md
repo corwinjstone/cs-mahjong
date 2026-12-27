@@ -13,6 +13,7 @@ Live version (Claude artifact): https://claude.ai/artifact/7GnL5oD3MgYifSUMsWGyY
 | `game.js` | Classic Mahjong rules engine (deal, draws, discards, Pung/Kong/Chow, winning hands, scoring) |
 | `scene.js` | The 3D table in three.js: tiles with real relief, rooms, camera moves, touch and mouse controls |
 | `tiles.js` | Loads the tile face artwork |
+| `american.js` | American Mahjong: 152 tiles with jokers, the Charleston, the Jade Table card of hands, exposures, joker swaps, scoring and bots. `game.js` hands every table whose `variant` is `american` to it |
 | `stats.js` | Anonymous play statistics for the studio dashboard (website only) |
 | `net-firebase.js` | Online tables on Firebase for the website version (anonymous sign-in, Firestore) |
 | `firebase-config.js` | The Firebase project's public web keys |
@@ -35,3 +36,10 @@ then open http://localhost:8000.
 Practice games against bots work anywhere.
 
 Online tables work in two places: inside Claude (the artifact, using Claude's `db` and `user` capabilities) and on the website (GitHub Pages), using Firebase with anonymous sign-in and Firestore. On the website, invitations carry a link with `?table=CODE` that opens straight to the table. Camera and voice are switched off for now.
+
+## Versions
+Players choose **Classic** or **American** on the start screen, in the lobby (host) or in the menu (a change during a game starts with the next deal). The table keeps it in `variant` (`nextVariant` for a change waiting for the next deal).
+
+American hands come from `CARD` in `american.js`, the Jade Table's own card (the official league card is copyrighted and changes every year). Each hand is written in tiles, e.g. `FF 2027/a 2222/b 7777/c`; the notation is explained at the top of the list. Edit or add hands there; every hand must have 14 tiles.
+
+The joker's face is `faces/42.jpg` (with `42_h.png` and `42_n.jpg` for its relief). Replace them with your own design whenever you like.

@@ -1,6 +1,9 @@
 // game.js — classic Mahjong rules engine. Pure functions over one plain-JSON table state,
 // so the same code runs a practice game in memory and an online game stored in the artifact database.
-// Variants (Riichi, American, Taiwanese…) can be added later as sibling modules with the same exports.
+// Variants live in sibling modules with the same exports: a table whose variant is 'american' is played by
+// american.js (every exported action below hands it over).
+import * as AM from './american.js';
+const am = st => !!st && st.variant === 'american';
 
 export const CLAIM_MS = 15000;
 export const WINDS = ['East', 'South', 'West', 'North'];
@@ -9,12 +12,14 @@ const HONORS = ['East', 'South', 'West', 'North', 'Red dragon', 'Green dragon', 
 
 // 144 tiles: ids 0-135 are four copies of 34 kinds, ids 136-143 are the 8 flowers/seasons.
 // kinds: 0-8 dots, 9-17 bams, 18-26 craks, 27-30 winds E S W N, 31-33 dragons R G W, 34-41 bonus.
-export const kindOf = id => (id < 136 ? id >> 2 : 34 + (id - 136));
-export const kindName = k => (k < 27 ? `${(k % 9) + 1} ${SUITS[(k / 9) | 0]}` : k < 34 ? HONORS[k - 27] : `Flower ${k - 33}`);
+// American tables add 8 jokers, ids 144-151, kind 42.
+export const kindOf = id => (id < 136 ? id >> 2 : id < 144 ? 34 + (id - 136) : 42);
+export const kindName = k => (k < 27 ? `${(k % 9) + 1} ${SUITS[(k / 9) | 0]}` : k < 34 ? HONORS[k - 27] : k === 42 ? 'Joker' : `Flower ${k - 33}`);
+export const VARIANTS = { classic: 'Classic', american: 'American' };
 
-export function newTable(code, host) {
+export function newTable(code, host, variant = 'classic') {
   return {
-    code, host, variant: 'classic', phase: 'lobby', n: 0, handNo: 0, dealer: 0,
+    code, host, variant: VARIANTS[variant] ? variant : 'classic', phase: 'lobby', n: 0, handNo: 0, dealer: 0,
     seats: { 0: null, 1: null, 2: null, 3: null },
     scores: { 0: 0, 1: 0, 2: 0, 3: 0 },
   };
@@ -52,7 +57,7 @@ function exhaust(st) {
   st.history = [...(st.history || []), { h: st.handNo, w: -1, draw: true }].slice(-40);
 }
 
-export function startHand(st, rand = Math.random) {
+function startHandC(st, rand = Math.random) {
   const active = [0, 1, 2, 3].filter(i => st.seats[i]);
   if (active.length < 2) return false;
   const ids = Array.from({ length: 144 }, (_, i) => i);
@@ -117,7 +122,7 @@ export function isWinning(ids, meldCount) {
 }
 
 // ---- what a seat may do ---------------------------------------------------
-export function selfOptions(st, s) {
+function selfOptionsC(st, s) {
   if (st.phase !== 'play' || st.turn !== s) return null;
   const hand = st.hands[s], c = counts(hand), o = { win: false, kongs: [] };
   if (st.drawn == null) return o;
@@ -129,7 +134,7 @@ export function selfOptions(st, s) {
   return o;
 }
 
-export function claimOptions(st, s) {
+function claimOptionsC(st, s) {
   if (st.phase !== 'claim' || !st.last || s === st.last.seat || !st.active.includes(s)) return null;
   const k = kindOf(st.last.tile), hand = st.hands[s], c = counts(hand);
   const o = { win: isWinning([...hand, st.last.tile], st.melds[s].length), pung: c[k] >= 2, kong: c[k] >= 3 && st.wall.length > 0, chows: [] };
@@ -150,7 +155,7 @@ function advance(st, s) {
   if (!drawFor(st, s)) exhaust(st);
 }
 
-export function discard(st, s, id) {
+function discardC(st, s, id) {
   if (st.phase !== 'play' || st.turn !== s) return false;
   const i = st.hands[s].indexOf(id);
   if (i < 0) return false;
@@ -161,13 +166,13 @@ export function discard(st, s, id) {
   st.n++;
   st.call = { seat: s, type: 'discard', n: st.n };
   st.phase = 'claim'; st.claims = {}; st.elig = {};
-  for (const o of st.active) if (o !== s && claimOptions(st, o)) st.elig[o] = true;
+  for (const o of st.active) if (o !== s && claimOptionsC(st, o)) st.elig[o] = true;
   if (!Object.keys(st.elig).length) advance(st, nextSeat(st, s));
   return true;
 }
 
-export function selfKong(st, s, k) {
-  const o = selfOptions(st, s);
+function selfKongC(st, s, k) {
+  const o = selfOptionsC(st, s);
   if (!o || !o.kongs.includes(k)) return false;
   const hand = st.hands[s], mine = hand.filter(id => kindOf(id) === k);
   if (mine.length === 4) {
@@ -184,8 +189,8 @@ export function selfKong(st, s, k) {
   return true;
 }
 
-export function selfWin(st, s) {
-  const o = selfOptions(st, s);
+function selfWinC(st, s) {
+  const o = selfOptionsC(st, s);
   if (!o || !o.win) return false;
   finish(st, s, true, -1);
   return true;
@@ -193,12 +198,12 @@ export function selfWin(st, s) {
 
 // Settle a discard once every eligible human has answered or run out of time.
 // decide(st, seat, options) answers for bots.
-export function resolveClaims(st, decide) {
+function resolveClaimsC(st, decide) {
   if (st.phase !== 'claim') return false;
   const d = st.last.seat, tile = st.last.tile, k = kindOf(tile);
   let best = null, bestRank = 0;
   for (let s = nextSeat(st, d); s !== d; s = nextSeat(st, s)) {
-    const o = claimOptions(st, s);
+    const o = claimOptionsC(st, s);
     if (!o) continue;
     const saved = st.claims && st.claims[s];
     const c = st.seats[s].bot ? decide(st, s, o) : saved && saved.n === st.n ? saved : null;
@@ -283,8 +288,8 @@ function finish(st, s, self, from) {
 }
 
 // ---- bots -----------------------------------------------------------------
-export function botTurn(st, s) {
-  const o = selfOptions(st, s);
+function botTurnC(st, s) {
+  const o = selfOptionsC(st, s);
   if (o && o.win) return { type: 'win' };
   if (o && o.kongs.length) return { type: 'kong', kind: o.kongs[0] };
   const hand = st.hands[s], c = counts(hand);
@@ -300,15 +305,39 @@ export function botTurn(st, s) {
   }
   return { type: 'discard', id: best };
 }
-export function botClaim(st, s, o) {
+function botClaimC(st, s, o) {
   if (o.win) return { type: 'win' };
   if (o.kong) return { type: 'kong' };
   if (o.pung) return { type: 'pung' };
   if (o.chows.length && (st.n + s) % 2 === 0) return { type: 'chow', tiles: o.chows[0] };
   return { type: 'pass' };
 }
-export function act(st, s, a) {
-  if (a.type === 'win') return selfWin(st, s);
-  if (a.type === 'kong') return selfKong(st, s, a.kind);
-  return discard(st, s, a.id);
+function actC(st, s, a) {
+  if (a.type === 'win') return selfWinC(st, s);
+  if (a.type === 'kong') return selfKongC(st, s, a.kind);
+  return discardC(st, s, a.id);
 }
+
+// ---- the variant switch ---------------------------------------------------
+// a variant chosen mid-game (st.nextVariant) takes over at the next deal
+export function startHand(st, rand) {
+  if (st.nextVariant && VARIANTS[st.nextVariant]) { st.variant = st.nextVariant; delete st.nextVariant; }
+  if (!am(st)) delete st.ch;
+  return am(st) ? AM.startHand(st, rand) : startHandC(st, rand);
+}
+export const selfOptions = (st, s) => (am(st) ? AM.selfOptions(st, s) : selfOptionsC(st, s));
+export const claimOptions = (st, s) => (am(st) ? AM.claimOptions(st, s) : claimOptionsC(st, s));
+export const discard = (st, s, id) => (am(st) ? AM.discard(st, s, id) : discardC(st, s, id));
+export const selfKong = (st, s, k) => (am(st) ? AM.selfKong(st, s, k) : selfKongC(st, s, k));
+export const selfWin = (st, s) => (am(st) ? AM.selfWin(st, s) : selfWinC(st, s));
+export const resolveClaims = (st, decide) => (am(st) ? AM.resolveClaims(st, decide) : resolveClaimsC(st, decide));
+export const botTurn = (st, s) => (am(st) ? AM.botTurn(st, s) : botTurnC(st, s));
+export const botClaim = (st, s, o) => (am(st) ? AM.botClaim(st, s, o) : botClaimC(st, s, o));
+export const act = (st, s, a) => (am(st) ? AM.act(st, s, a) : actC(st, s, a));
+// American only: the Charleston and joker swaps
+export const charlestonPass = (st, s, ids) => am(st) && AM.charlestonPass(st, s, ids);
+export const charlestonVote = (st, s, yes) => am(st) && AM.charlestonVote(st, s, yes);
+export const botCharleston = (st, s) => AM.botCharleston(st, s);
+export const swapJoker = (st, s, owner, mi) => am(st) && AM.swapJoker(st, s, owner, mi);
+export const passDir = st => (am(st) ? AM.passDir(st) : null);
+export const isAmerican = am;

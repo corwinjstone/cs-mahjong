@@ -1,6 +1,7 @@
 // main.js — screens, input, and the shared table. A table is one JSON document (see game.js):
 // online it lives in the artifact database at tables/<CODE>; in practice mode it lives in memory.
 import * as G from './game.js';
+import * as AMH from './american.js';
 import { faceCanvas } from './tiles.js';
 
 const $ = id => document.getElementById(id);
@@ -33,7 +34,7 @@ var STATS = null;   // play statistics for the dashboard, website only (stats.js
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
 var AV = { room: null, roomName: '', joining: false, stream: null, cam: false, mic: false, seat: -1, st: null,
   frames: {}, lastFrame: {}, talkUntil: {}, avEls: {}, ctl: null, vTimer: 0, actx: null, pctx: null, proc: null, next: {}, hang: 0 };
-let db = null, canWrite = true, table = null, sel = null, lastCall = -1, lastN = -1, nAt = 0, pendingCode = null;
+let db = null, canWrite = true, table = null, sel = null, chSel = [], lastCall = -1, lastN = -1, nAt = 0, pendingCode = null;
 let uid = store.get('uid') || 'p' + Math.random().toString(36).slice(2, 10);
 store.set('uid', uid);
 
@@ -118,6 +119,7 @@ function render() {
   const st = table && table.state;
   if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
   const inGame = !!st && st.phase !== 'lobby';
+  renderVersion(st || null);
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
   $('leaveBtn').hidden = !table;
@@ -132,7 +134,8 @@ function render() {
   const me = mySeat(st), view = me >= 0 ? me : st.active[0];
   if (sel != null && !(me >= 0 && st.hands[me].includes(sel))) sel = null;
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
-  if (stage) stage.show(sc.layoutState(st, view, sel, me < 0, myOrder), me >= 0 && st.phase !== 'over' ? st.hands[me] : []);
+  if (st.phase !== 'charleston') chSel = []; else chSel = chSel.filter(id => me >= 0 && st.hands[me].includes(id));
+  if (stage) stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder), me >= 0 && st.phase !== 'over' ? st.hands[me] : []);
   if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + 3000; setTimeout(render, 3050); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
@@ -167,6 +170,11 @@ function whyNot(st, me) {
   const k = G.kindOf(st.last.tile), have = st.hands[me].filter(id => G.kindOf(id) === k).length;
   if (st.last.seat === me) return 'This is your own discard.';
   if (st.phase !== 'claim') return 'Claims close as soon as the next player draws, so this tile can no longer be taken.';
+  if (G.isAmerican(st)) {
+    if (k === 42) return 'A discarded joker can’t be called.';
+    const j = st.hands[me].filter(id => G.kindOf(id) === 42).length;
+    return `To expose a group you need at least two more ${G.kindName(k)} or jokers; you have ${have + j}. It doesn’t complete a hand on the card either.`;
+  }
   const bits = [];
   bits.push(have >= 2 ? '' : `A pung needs two ${G.kindName(k)} in your hand; you have ${have}.`);
   if (k < 27) bits.push(G.nextSeat(st, st.last.seat) === me ? 'No chow fits: you need the two neighbouring tiles of this suit.' : 'Chow is only allowed from the player before you.');
@@ -200,6 +208,7 @@ function renderCard(st) {
     const call = (type, tiles) => () => { closeCard(); patch({ claims: { [me]: tiles ? { n: st.n, type, tiles } : { n: st.n, type } } }); };
     const row = h('div', { className: 'calls' });
     if (o.win) row.append(btn('Mahjong', 'hot', call('win')));
+    if (o.quint) row.append(btn('Quint', 'go', call('quint')));
     if (o.kong) row.append(btn('Kong', 'go', call('kong')));
     if (o.pung) row.append(btn('Pung', 'go', call('pung')));
     for (const p of o.chows) {
@@ -286,23 +295,26 @@ function renderWho(st, view, me) {
 
 function btn(label, cls, fn, disabled) {
   // play calls (Mahjong, Kong, Pung, Chow, Pass) wear the logo's jade-and-gold plaque
-  const deco = /^(Mahjong|Kong|Pung|Chow|Pass|Keep playing)/.test(label);
+  const deco = /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing)/.test(label);
   const b = h('button', { textContent: label, className: (cls || '') + (deco ? ' deco' + (/^(Pass|Keep playing)/.test(label) ? ' pass' : '') : ''), disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
 function renderActions(st, me) {
   const mine = me >= 0 && st.claims && st.claims[me] && st.claims[me].n === st.n;
-  const sig = [st.phase, st.n, st.turn, sel, me, mine, nameOf(st, st.turn)].join('|');
+  const sig = [st.phase, st.n, st.turn, sel, me, mine, nameOf(st, st.turn), chSel.join(',')].join('|');
   if (sig === actSig) return;
   actSig = sig;
   const out = [], msg = t => out.push(h('span', { className: 'msg', textContent: t }));
   if (st.phase === 'over') { /* the result card speaks */ }
   else if (me < 0) msg('You are watching this table.');
+  else if (st.phase === 'charleston') charlestonBar(st, me, out, msg);
   else if (st.phase === 'play' && st.turn === me) {
     const o = G.selfOptions(st, me);
     if (o.win) out.push(btn('Mahjong', 'hot', () => commit(d => G.selfWin(d, me))));
     for (const k of o.kongs) out.push(btn('Kong ' + G.kindName(k), '', () => commit(d => G.selfKong(d, me, k))));
+    // American: take a joker from an exposed group by giving the tile it stands for
+    for (const w of o.swaps || []) out.push(btn('Take joker · give ' + G.kindName(w.kind), '', () => commit(d => G.swapJoker(d, me, w.owner, w.mi))));
     if (sel == null) msg('Your turn. Tap a tile, then tap it again to discard.');
     else out.push(btn('Discard ' + G.kindName(G.kindOf(sel)), 'go', () => doDiscard(sel)));
   } else if (st.phase === 'play') msg('Waiting for ' + nameOf(st, st.turn));
@@ -314,6 +326,7 @@ function renderActions(st, me) {
       const last = G.kindOf(st.last.tile);
       msg(G.kindName(last) + ' discarded.');
       if (o.win) out.push(btn('Mahjong', 'hot', call('win')));
+      if (o.quint) out.push(btn('Quint', 'go', call('quint')));
       if (o.kong) out.push(btn('Kong', 'go', call('kong')));
       if (o.pung) out.push(btn('Pung', 'go', call('pung')));
       for (const p of o.chows) {
@@ -351,9 +364,15 @@ function renderResult(st, me) {
     $('resKick').textContent = r.self ? 'Self-drawn Mahjong' : 'Mahjong';
     $('resTitle').textContent = nameOf(st, st.winner) + (st.winner === me ? ' (you)' : '');
     $('resSub').textContent = r.self ? 'wins by self-draw' : 'wins on ' + nameOf(st, r.from) + '’s discard';
+    if (r.am) {
+      $('resItems').replaceChildren(...r.items.map(i => row(i.label, typeof i.val === 'number' ? i.val + ' points' : i.val)));
+      $('resPtsN').textContent = String(r.pts);
+      $('resPtsL').textContent = 'points · American' + (r.jokerFree ? ' · no jokers, doubled' : '');
+    } else {
     $('resItems').replaceChildren(...(r.items.length ? r.items.map(i => row(i.label, '+' + i.fan + ' fan')) : [row('No scoring patterns', '0 fan')]));
     $('resPtsN').textContent = String(r.pts);
     $('resPtsL').textContent = (r.pts === 1 ? 'point' : 'points') + ' · ' + r.fan + ' fan';
+    }
   }
   const w = st.winner, hand = $('resHand');
   hand.hidden = !!r.draw || w == null || w < 0;
@@ -522,7 +541,7 @@ function tileRow(groups, hi) {
   }
   return row;
 }
-var MELD_TAG = { pung: 'Pung', kong: 'Kong', ckong: 'Concealed kong', chow: 'Chow' };
+var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
 var pipTimer = 0, tourUntil = 0;
 // bots get a playful single name; the * marks them as bots
 const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pepper', 'Dumpling', 'Clover', 'Bao', 'Marmalade', 'Waffles', 'Sunny', 'Tofu', 'Pickles', 'Ginger', 'Lychee', 'Nutmeg', 'Boba', 'Kiwi'];
@@ -552,7 +571,7 @@ function showPip(st, c) {
   let m = melds[melds.length - 1];
   if (c.type === 'kong' && !(m && /kong/.test(m.type))) m = [...melds].reverse().find(x => /kong/.test(x.type));
   if (!m) return false;
-  const word = { pung: 'Pung', chow: 'Chow', kong: 'Kong' }[c.type];
+  const word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', quint: 'Quint' }[c.type];
   const from = m.type === 'ckong' ? 'Concealed, from their own hand' : m.from != null ? 'Called from ' + nameOf(st, m.from) + '’s discard' : 'Added to their Pung';
   $('pipIn').replaceChildren(
     h('span', { className: 'rec', textContent: 'LIVE' }),
@@ -570,7 +589,14 @@ function showPip(st, c) {
 }
 
 function announce(st) {
-  const c = st.call, word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', win: 'Mahjong', draw: 'Draw' }[c.type];
+  const c = st.call, word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', quint: 'Quint', win: 'Mahjong', draw: 'Draw', swap: 'Joker!' }[c.type];
+  if (c.type === 'pass' && st.ch && st.ch.last) {
+    const me = mySeat(st), got = me >= 0 && st.ch.last.got[me];
+    clack(); if (got) toast('Charleston: you passed ' + c.dir + ' and received ' + got.map(id => G.kindName(G.kindOf(id))).join(', ') + '.');
+    return;
+  }
+  if (c.type === 'play' && G.isAmerican(st)) { toast('The Charleston is done. ' + nameOf(st, st.dealer) + ' (East) discards first.'); clack(); return; }
+  if (c.type === 'deal' && G.isAmerican(st)) { toast('American Mahjong: first, the Charleston. Choose 3 tiles to pass.'); }
   if (!word) { clack(); return; }
   chime(c.type === 'win');
   if (c.type === 'win' && c.seat >= 0) tourTo(st, c.seat, [...(st.hands[c.seat] || []), ...(st.melds[c.seat] || []).flatMap(x => x.tiles)], 3000);
@@ -580,6 +606,93 @@ function announce(st) {
   el.replaceChildren(word, h('small', { textContent: c.seat >= 0 ? nameOf(st, c.seat) : 'the wall is empty' }));
   el.classList.add('on');
   clearTimeout(callTimer); callTimer = setTimeout(() => el.classList.remove('on'), 1500);
+}
+
+// ---------- versions: Classic and American ----------
+const variant = () => (store.get('variant') === 'american' ? 'american' : 'classic');
+function setVariantPick(v) {
+  store.set('variant', v);
+  for (const b of document.querySelectorAll('.vpick button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
+}
+for (const b of document.querySelectorAll('#homeVer button')) b.addEventListener('click', () => setVariantPick(b.dataset.v));
+setVariantPick(variant());
+// the lobby, the menu and the table all show which version this table plays, and the host can change it
+let verSig = '';
+function renderVersion(st) {
+  const host = st && isHost(st), cur = st ? (st.nextVariant || st.variant || 'classic') : variant();
+  const sig = [st ? st.phase : '-', host, st && st.variant, st && st.nextVariant].join('|');
+  if (sig === verSig) return;
+  verSig = sig;
+  for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) { b.setAttribute('aria-checked', String(b.dataset.v === cur)); b.disabled = !!st && !host; }
+  $('menuVerNote').textContent = !st ? 'Used for your next game.' : !host ? 'The host chooses the version.'
+    : st.phase === 'lobby' ? '' : st.nextVariant && st.nextVariant !== st.variant ? (G.VARIANTS[st.nextVariant] + ' starts with the next deal.') : 'A change starts with the next deal.';
+  $('lobVerNote').textContent = st && !host ? 'The host chooses the version.' : '';
+  $('cardBtn').hidden = !(st ? G.isAmerican(st) || st.nextVariant === 'american' : variant() === 'american');
+}
+function chooseVersion(v) {
+  const st = table && table.state;
+  setVariantPick(v);
+  if (!st) { verSig = ''; renderVersion(null); return; }
+  if (!isHost(st)) return;
+  if (st.phase === 'lobby') patch({ variant: v, nextVariant: null });
+  else if (v === st.variant) patch({ nextVariant: null });
+  else { patch({ nextVariant: v }); toast(G.VARIANTS[v] + ' Mahjong starts with the next deal.'); }
+}
+for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) b.addEventListener('click', () => chooseVersion(b.dataset.v));
+
+// the Charleston: choose three tiles, pass them; then vote on a second Charleston
+const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
+function charlestonBar(st, me, out, msg) {
+  const ch = st.ch, round = ch.round === 2 ? 'Second Charleston' : 'Charleston';
+  const waiting = () => st.active.filter(s => (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes))).map(s => nameOf(st, s));
+  if (ch.stage === 'vote') {
+    if (me in ch.votes) { msg('Waiting for ' + waiting().join(', ') + '…'); return; }
+    msg('First Charleston done. Pass again?');
+    out.push(btn('Second Charleston', 'go', () => commit(d => G.charlestonVote(d, me, true))));
+    out.push(btn('Stop and play', '', () => commit(d => G.charlestonVote(d, me, false))));
+  } else {
+    const dir = G.passDir(st);
+    if (ch.picks[me]) { msg(round + ': passed ' + dir + '. Waiting for ' + waiting().join(', ') + '…'); return; }
+    msg(round + ' · choose 3 tiles to pass ' + DIR_WORD[dir] + ' (' + chSel.length + ' of 3)');
+    out.push(btn('Pass 3 ' + dir, 'go', () => { const ids = chSel; chSel = []; commit(d => G.charlestonPass(d, me, ids)); }, chSel.length !== 3));
+  }
+  out.push(btn('The card', '', openCardSheet));
+}
+
+// the card: every hand that wins, and the ones your tiles are nearest to
+function openCardSheet() { $('menu').hidden = true; renderCardSheet(); $('cardSheet').hidden = false; $('cardClose').focus({ preventScroll: true }); }
+$('cardClose').addEventListener('click', () => { $('cardSheet').hidden = true; });
+$('cardBtn').addEventListener('click', openCardSheet);
+const SUIT_CLR = ['#2e6fd0', '#2a8a4f', '#c23b2f'];
+function handChips(hd) {
+  // written like the card: groups of tiles, with the suits shown as colours (first suit blue, second green,
+  // third red). Numbers that can be any value are shown from 1, with a note.
+  const wrap = h('span', { className: 'hc' });
+  const order = [...new Set(hd.h.split(' ').map(t => t.split('/')[1]).filter(Boolean))];
+  for (const tok of hd.h.split(' ')) {
+    const [body, sv] = tok.split('/');
+    wrap.append(h('b', { textContent: body.replace(/[xyzuv]/g, ch => String('xyzuv'.indexOf(ch) + 1)), style: sv ? 'color:' + SUIT_CLR[order.indexOf(sv)] : '' }));
+  }
+  const note = /[yzuv]/.test(hd.h) ? 'any numbers in a row' : /x/.test(hd.h) ? 'any one number' : '';
+  if (note) wrap.append(h('em', { textContent: note }));
+  return wrap;
+}
+function renderCardSheet() {
+  const st = table && table.state, me = st ? mySeat(st) : -1;
+  const near = st && G.isAmerican(st) && me >= 0 && st.phase !== 'lobby' ? AMH.bestFits(st.hands[me], st.melds[me], 40) : [];
+  const best = new Map(); for (const f of near) if (!best.has(f.cc.hi)) best.set(f.cc.hi, f);
+  const top3 = [...best.values()].slice(0, 3);
+  const out = [];
+  if (top3.length) {
+    out.push(h('div', { className: 'cs' }, 'Nearest to your tiles'));
+    for (const f of top3) out.push(h('div', { className: 'ch near' }, h('span', { className: 'cv', textContent: f.d ? f.d + ' away' : 'Complete!' }), h('span', {}, h('div', { textContent: AMH.describe(f.cc) }), h('small', { textContent: AMH.HANDS[f.cc.hi].cat + ' · ' + AMH.HANDS[f.cc.hi].v + ' points' + (AMH.HANDS[f.cc.hi].C ? ' · concealed' : '') }))));
+  }
+  let cat = '';
+  for (const hd of AMH.HANDS) {
+    if (hd.cat !== cat) { cat = hd.cat; out.push(h('div', { className: 'cs' }, cat)); }
+    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, h('span', { className: 'cv', textContent: hd.v + (hd.C ? ' C' : ' X') }), handChips(hd)));
+  }
+  $('cardList').replaceChildren(...out);
 }
 
 // ---------- the driver: bots and settling calls run on the host's device ----------
@@ -594,6 +707,16 @@ function drive() {
       const n = st.n;
       commit(d => (d.n !== n || d.phase !== 'play' ? false : G.act(d, d.turn, G.botTurn(d, d.turn))));
     }
+  } else if (st.phase === 'charleston') {
+    if (!(host && el > 700) && !(me >= 0 && el > 9000)) return;
+    const ch = st.ch, bot = st.active.find(s => st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes)));
+    if (bot == null) return;
+    const n = st.n;
+    commit(d => {
+      if (d.n !== n || d.phase !== 'charleston') return false;
+      const a = G.botCharleston(d, bot);
+      return a.type === 'pass' ? G.charlestonPass(d, bot, a.ids) : G.charlestonVote(d, bot, a.yes);
+    });
   } else {
     const humans = Object.keys(st.elig || {}).filter(s => st.seats[s] && !st.seats[s].bot);
     const allIn = humans.every(s => st.claims && st.claims[s] && st.claims[s].n === st.n);
@@ -627,6 +750,14 @@ function pickTile(id) {
   if (!st || st.phase === 'lobby') return;
   const me = mySeat(st);
   if (me < 0 || !st.hands[me].includes(id)) return;
+  if (st.phase === 'charleston') {
+    if (!st.ch || st.ch.stage !== 'pass' || st.ch.picks[me]) return;
+    if (G.kindOf(id) === 42) { toast('Jokers are never passed. Keep them!'); return; }
+    if (chSel.includes(id)) chSel = chSel.filter(x => x !== id);
+    else if (chSel.length < 3) chSel = [...chSel, id];
+    else toast('You’ve chosen three. Tap one to put it back first.');
+    actSig = ''; render(); return;
+  }
   if (sel === id && st.phase === 'play' && st.turn === me) { doDiscard(id); return; }
   sel = sel === id ? null : id;
   render();
@@ -677,7 +808,7 @@ $('nick').addEventListener('input', () => store.set('nick', $('nick').value));
 $('code').value = store.get('code') || '';
 
 $('practiceBtn').addEventListener('click', () => {
-  const st = G.newTable('SOLO', uid), bots = Number($('botsN').value) || 3;
+  const st = G.newTable('SOLO', uid, variant()), bots = Number($('botsN').value) || 3;
   st.seats[0] = { uid, name: nick(), bot: false };
   const spots = bots === 1 ? [2] : bots === 2 ? [1, 3] : [1, 2, 3];
   for (const i of spots) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
@@ -712,7 +843,7 @@ async function newGame() {
   if (!db) { $('practiceBtn').click(); return; }
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
-  const st = G.newTable(code, uid);
+  const st = G.newTable(code, uid, variant());
   st.seats[0] = { uid, name: nick(), bot: false };
   try { const ref = db.doc('tables/' + code); await ref.set(st); openTable(ref, st); }
   catch (e) { toast('Could not create a table. You need permission to contribute to this page.'); }
@@ -933,7 +1064,7 @@ function renderScores() {
       h('span', { className: 'no', textContent: 'Hand ' + e.h }),
       h('span', { className: 'wn', textContent: nameOf(st, e.w) + ' won' }),
       h('span', { className: 'pts', textContent: '+' + gain }),
-      h('span', { className: 'how', textContent: (e.self ? 'Drew the winning tile' : 'On ' + nameOf(st, e.from) + '’s discard') + ' · ' + e.fan + ' fan' + (e.items && e.items.length ? ' · ' + e.items.join(', ') : '') })));
+      h('span', { className: 'how', textContent: (e.self ? 'Drew the winning tile' : 'On ' + nameOf(st, e.from) + '’s discard') + (e.am ? ' · ' + (e.items || []).join(', ') + ' · ' + e.pts + ' points' : ' · ' + e.fan + ' fan' + (e.items && e.items.length ? ' · ' + e.items.join(', ') : '')) })));
   }
   box.replaceChildren(...out);
 }
@@ -1288,7 +1419,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('namePa
 var rackSig = '', rackDrag = null;
 const UPRIGHT = matchMedia('(orientation:portrait) and (max-width:600px)');
 function renderRack(st, me) {
-  const rack = $('rack'), on = !!stage && UPRIGHT.matches && me >= 0 && st && ['play', 'claim'].includes(st.phase) && myOrder.length > 0;
+  const rack = $('rack'), on = !!stage && UPRIGHT.matches && me >= 0 && st && ['play', 'claim', 'charleston'].includes(st.phase) && myOrder.length > 0;
   document.body.classList.toggle('rackon', on);
   if (!on) { rack.hidden = true; rackSig = ''; if (stage) stage.setLift(0); return; }
   rack.hidden = false;
@@ -1296,14 +1427,15 @@ function renderRack(st, me) {
   rack.style.bottom = rb + 'px'; document.documentElement.style.setProperty('--rackB', rb + 'px');
   document.documentElement.style.setProperty('--rackTop', rack.offsetHeight + 'px');
   const myTurn = st.phase === 'play' && st.turn === me;
-  const sig = [myOrder.join(','), sel, myTurn].join('|');
+  const picked = id => (st.phase === 'charleston' ? chSel.includes(id) : id === sel);
+  const sig = [myOrder.join(','), sel, chSel.join(','), myTurn].join('|');
   if (sig === rackSig) return;
   rackSig = sig;
   rack.classList.toggle('turn', myTurn);
   const row = $('rackTiles');
   row.replaceChildren(...myOrder.map(id => {
-    const c = faceCanvas(G.kindOf(id)); c.dataset.id = id; c.className = id === sel ? 'sel' : '';
-    c.setAttribute('role', 'button'); c.setAttribute('aria-label', G.kindName(G.kindOf(id)) + (id === sel ? ', chosen' : ''));
+    const c = faceCanvas(G.kindOf(id)); c.dataset.id = id; c.className = picked(id) ? 'sel' : '';
+    c.setAttribute('role', 'button'); c.setAttribute('aria-label', G.kindName(G.kindOf(id)) + (picked(id) ? ', chosen' : ''));
     return c;
   }));
   requestAnimationFrame(() => {
@@ -1358,7 +1490,7 @@ UPRIGHT.addEventListener('change', () => render());
 const PHONE_UPRIGHT = matchMedia('(orientation:portrait) and (max-width:600px)');
 function syncRotate(st) {
   const s = st || (table && table.state);
-  const show = !!s && matchMedia('(orientation:portrait) and (max-width:600px)').matches && ['play', 'claim', 'over'].includes(s.phase);
+  const show = !!s && matchMedia('(orientation:portrait) and (max-width:600px)').matches && ['play', 'claim', 'over', 'charleston'].includes(s.phase);
   $('rotate').hidden = !show;
   document.body.classList.toggle('upright', show);
 }
@@ -1413,7 +1545,7 @@ async function shareInvite(noteEl) {
   const url = gameLink(), code = curCode();
   if (canNativeShare()) {
     try {
-      await navigator.share({ title: 'Mahjong at the Jade Table', text: 'Come play Mahjong with me' + (code ? ' (table ' + code + ')' : '') + '.', url });
+      await navigator.share({ title: 'Mahjong at the Jade Table', text: 'Come play ' + (table && table.state && G.isAmerican(table.state) ? 'American ' : '') + 'Mahjong with me' + (code ? ' (table ' + code + ')' : '') + '.', url });
       return;
     } catch (e) { if (e && e.name === 'AbortError') return; }   // closed the share sheet: nothing more to do
   }

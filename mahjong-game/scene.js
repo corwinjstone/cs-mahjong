@@ -38,7 +38,7 @@ export function layoutState(st, me, sel, hideOwn, order) {
     hand.forEach((id, i) => {
       const x = x0 + i * P + (gap && i === n - 1 ? 0.14 : 0);
       if (over) put(id, v, x, D / 2, HZ, Q_UP);
-      else if (mine) put(id, v, x, H / 2 + 0.02 + (id === sel ? 0.14 : 0), HZ, hideOwn ? Q_HIDE : Q_MINE, hideOwn);
+      else if (mine) put(id, v, x, H / 2 + 0.02 + ((Array.isArray(sel) ? sel.includes(id) : id === sel) ? 0.14 : 0), HZ, hideOwn ? Q_HIDE : Q_MINE, hideOwn);
       else put(id, v, x, H / 2 + 0.01, HZ, Q_THEIRS, true); // another player's concealed hand: no face, from any angle
     });
     let x = 4.3;

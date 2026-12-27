@@ -1,0 +1,418 @@
+// american.js — American Mahjong for the Jade Table. Same table state and the same exports as the classic
+// rules in game.js, which hands every table whose variant is 'american' to the functions here.
+//
+// How American play differs from classic:
+//  • 152 tiles: the 144 classic tiles plus 8 jokers (ids 144-151). Flowers stay in the hand and are used in hands.
+//  • Before play, the Charleston: everyone passes 3 tiles right, across, then left; then, if nobody stops it,
+//    left, across, right again. Jokers are never passed.
+//  • You win only with a hand from the card (CARD below). The official league card is copyrighted and changes
+//    every year, so this is the Jade Table's own card, written in the same style.
+//  • Discards can only be called to complete a group of 3, 4 or 5 identical tiles (exposed face up), or for Mahjong.
+//    Jokers stand in for any tile in a group of 3 or more, never in a single or a pair.
+//  • On your turn you may take a joker from any exposed group by giving the real tile it stands for.
+//  • A hand pays its value from the card: double from the discarder (others pay once), double from everyone on a
+//    self-drawn win, and double again with no jokers (except Singles and Pairs, where jokers can't be used).
+import { CLAIM_MS, WINDS, kindOf, nextSeat, windOf } from './game.js';
+
+export const JOKER = 42;              // the joker's kind number (face 42)
+export const isJoker = id => id >= 144;
+// American counting kinds: 0-33 as classic, every flower is the same kind (34), jokers are 35
+const ak = id => (id < 136 ? id >> 2 : id < 144 ? 34 : 35);
+const F = 34, J = 35, SOAP = 33;
+const DRAGON_OF = [33, 32, 31];        // dots: white (soap), bams: green, craks: red
+const SUIT_NAME = ['Dot', 'Bam', 'Crak'];
+
+// ---------------------------------------------------------------- the card
+// Each hand is written in tiles: F flower, 0 soap (white dragon used as zero), E S W N winds, D a dragon,
+// 1-9 numbers, x y z u v five numbers in a row (x, x+1, …). "/a" "/b" "/c" give the suit: different letters are
+// different suits, and a dragon follows the suit of its letter (dots-soap, bams-green, craks-red).
+// A token of one repeated tile is a group; jokers can fill groups of 3 or more. C = concealed (no calling to expose).
+export const CARD_YEAR = 2027;
+export const CARD = [
+  // the year
+  { cat: '2027', h: 'FFFF 2027/a 222/b 777/b', v: 25 },
+  { cat: '2027', h: 'FF 2027/a 2222/b 7777/c', v: 25 },
+  { cat: '2027', h: '222/a 000 2222/b 7777/a', v: 30 },
+  { cat: '2027', h: 'FFF 2027/a 222/b 0000', v: 30 },
+  // evens
+  { cat: '2468', h: '222/a 4444/a 666/a 8888/a', v: 25 },
+  { cat: '2468', h: 'FF 2222/a 44/a 66/a 8888/a', v: 25 },
+  { cat: '2468', h: '22/a 44/a 666/b 888/b DDDD/c', v: 25 },
+  { cat: '2468', h: 'FFFF 2468/a 222/b 888/b', v: 30 },
+  { cat: '2468', h: '22/a 44/a 66/a 88/a 22/b 44/b 66/b', v: 50, C: true },
+  // like numbers
+  { cat: 'Like numbers', h: 'FF xxxx/a xxxx/b xxxx/c', v: 25 },
+  { cat: 'Like numbers', h: 'xxx/a DDDD/a xxx/b DDDD/b', v: 25 },
+  { cat: 'Like numbers', h: 'FFFF xx/a xxx/b xxxxx/c', v: 35 },
+  // quints
+  { cat: 'Quints', h: 'FF xxxxx/a yyyyy/a zz/a', v: 40 },
+  { cat: 'Quints', h: 'xxxxx/a DDDD/a yyyyy/b', v: 40 },
+  // numbers in a row
+  { cat: 'In a row', h: 'xx/a yyy/a zzzz/a uuuuu/a', v: 30 },
+  { cat: 'In a row', h: 'FFF xxx/a yyy/a zzz/a uu/a', v: 25 },
+  { cat: 'In a row', h: 'FF xxxx/a yyyy/b zzzz/c', v: 25 },
+  { cat: 'In a row', h: 'xx/a yy/a xxx/b yyy/b DDDD/c', v: 30 },
+  // odds
+  { cat: '13579', h: '11/a 333/a 55/a 777/a 9999/a', v: 25 },
+  { cat: '13579', h: 'FFF 135/a 7777/b 9999/c', v: 30 },
+  { cat: '13579', h: '111/a 999/a 111/b 999/b DD/c', v: 25 },
+  // threes, sixes and nines
+  { cat: '369', h: 'FFFF 333/a 666/a 9999/a', v: 25 },
+  { cat: '369', h: '33/a 66/a 99/a 3333/b 6666/c', v: 25 },
+  { cat: '369', h: 'FF 333/a 666/a 999/a DDD/a', v: 30 },
+  // winds and dragons
+  { cat: 'Winds and dragons', h: 'NNNN EEE WWW SSSS', v: 25 },
+  { cat: 'Winds and dragons', h: 'FF DDDD/a DDDD/b DDDD/c', v: 25 },
+  { cat: 'Winds and dragons', h: 'NN EEE WWW SS DDDD/a', v: 30 },
+  { cat: 'Winds and dragons', h: 'FFFF NEWS DDD/a DDD/b', v: 30 },
+  // singles and pairs (concealed; jokers can't be used)
+  { cat: 'Singles and pairs', h: 'NN EE WW SS 11/a 11/b 11/c', v: 50, C: true },
+  { cat: 'Singles and pairs', h: 'FF 11/a 22/a 33/a 44/a 55/a 66/a', v: 50, C: true },
+  { cat: 'Singles and pairs', h: 'FF 2027/a 2027/b 77/c 22/c', v: 75, C: true },
+];
+
+// parse each hand into groups { n, ch, sv }
+function parse(h) {
+  const groups = [];
+  for (const tok of h.split(' ')) {
+    const [body, sv = ''] = tok.split('/');
+    if ([...body].every(c => c === body[0])) groups.push({ n: body.length, ch: body[0], sv });
+    else for (const c of body) groups.push({ n: 1, ch: c, sv });
+  }
+  return groups;
+}
+const OFF = { x: 0, y: 1, z: 2, u: 3, v: 4 };
+const WIND_K = { E: 27, S: 28, W: 29, N: 30 };
+function perms(a) { return a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])); }
+
+// every concrete way to make every hand: { hand index, req: { kind: { small, big } }, jokerable }
+export const HANDS = CARD.map((c, i) => ({ ...c, i, groups: parse(c.h) }));
+const CONCRETE = [];
+for (const hd of HANDS) {
+  const vars = [...new Set(hd.groups.filter(g => g.sv).map(g => g.sv))].sort();
+  const maxOff = Math.max(-1, ...hd.groups.filter(g => g.ch in OFF).map(g => OFF[g.ch]));
+  const xs = maxOff < 0 ? [0] : Array.from({ length: 9 - maxOff }, (_, i) => i + 1);
+  const seen = new Set();
+  for (const p of perms([0, 1, 2]).map(p => p.slice(0, vars.length))) {
+    const sv = Object.fromEntries(vars.map((v, i) => [v, p[i]]));
+    for (const x of xs) {
+      const req = {}; let ok = true;
+      for (const g of hd.groups) {
+        const s = sv[g.sv];
+        const k = g.ch === 'F' ? F : g.ch === '0' ? SOAP : g.ch in WIND_K ? WIND_K[g.ch] : g.ch === 'D' ? DRAGON_OF[s]
+          : g.ch in OFF ? s * 9 + (x + OFF[g.ch]) - 1 : s * 9 + (+g.ch) - 1;
+        const r = req[k] || (req[k] = { small: 0, big: 0 });
+        if (g.n >= 3) { if (r.big) ok = false; r.big = g.n; } else r.small += g.n;
+      }
+      if (!ok) continue;
+      const key = JSON.stringify(Object.entries(req).sort());
+      if (seen.has(key)) continue;   // a suit swap that changes nothing (e.g. only one suit letter)
+      seen.add(key);
+      CONCRETE.push({ hi: hd.i, req, x, sv });
+    }
+  }
+}
+
+function countsA(ids) { const c = new Array(36).fill(0); for (const id of ids) c[ak(id)]++; return c; }
+const meldKind = m => ak(m.tiles.find(t => !isJoker(t)) ?? m.tiles[0]);
+
+// how a concrete hand fits: missing tiles (0 = complete), or Infinity if the exposed groups can't belong to it
+function fit(cc, c, melds, total) {
+  const hd = HANDS[cc.hi];
+  if (hd.C && melds.length) return Infinity;
+  const used = new Set();
+  for (const m of melds) {
+    const k = meldKind(m), r = cc.req[k];
+    if (!r || r.big !== m.tiles.length || used.has(k)) return Infinity;
+    used.add(k);
+  }
+  let missing = 0, deficit = 0, extra = 0;
+  for (const key in cc.req) {
+    const k = +key, r = cc.req[k], have = c[k];
+    const big = used.has(k) ? 0 : r.big;
+    if (have < r.small) { missing += r.small - have; continue; }
+    const left = have - r.small;
+    if (left > big) extra += left - big;
+    deficit += Math.max(0, big - left);
+  }
+  for (let k = 0; k < 35; k++) if (c[k] && !(k in cc.req)) extra += c[k];
+  const jokers = c[J];
+  // a complete hand uses every tile exactly: jokers fill the groups' gaps
+  if (total) return missing === 0 && extra === 0 && deficit === jokers ? 0 : Infinity;
+  return missing + Math.max(0, deficit - jokers);
+}
+// the best fits for a set of tiles (sorted, nearest first)
+export function bestFits(ids, melds, n = 5) {
+  const c = countsA(ids), out = [];
+  for (const cc of CONCRETE) { const d = fit(cc, c, melds, false); if (d < Infinity) out.push({ d, cc }); }
+  out.sort((a, b) => a.d - b.d || HANDS[b.cc.hi].v - HANDS[a.cc.hi].v);
+  return out.slice(0, n);
+}
+// the winning hand these 14 tiles make, if any (the most valuable when several fit)
+export function winningHand(ids, melds) {
+  const total = ids.length + melds.reduce((a, m) => a + m.tiles.length, 0);
+  if (total !== 14) return null;
+  const c = countsA(ids);
+  let best = null;
+  for (const cc of CONCRETE) if (fit(cc, c, melds, true) === 0 && (!best || HANDS[cc.hi].v > HANDS[best.hi].v)) best = cc;
+  return best;
+}
+// describe a concrete hand in real tiles, e.g. "FF 2027 (Dots) 2222 Bams 7777 Craks"
+export function describe(cc) {
+  const hd = HANDS[cc.hi];
+  return hd.h.split(' ').map(tok => {
+    const [body, sv] = tok.split('/');
+    const s = sv ? cc.sv[sv] : null;
+    const shown = [...body].map(ch => (ch in OFF ? String(cc.x + OFF[ch]) : ch === '0' ? '0' : ch)).join('');
+    return s != null && /[0-9xyzuv]/.test(body) ? `${shown} ${SUIT_NAME[s]}${shown.length > 1 ? 's' : ''}` : s != null && body.includes('D') ? `${shown} (${['Soap', 'Green', 'Red'][s]})` : shown;
+  }).join(' · ');
+}
+
+// ---------------------------------------------------------------- dealing and the Charleston
+const DIRS = { right: 1, across: 2, left: -1 };
+const FIRST = ['right', 'across', 'left'], SECOND = ['left', 'across', 'right'];
+export function startHand(st, rand = Math.random) {
+  const active = [0, 1, 2, 3].filter(i => st.seats[i]);
+  if (active.length < 2) return false;
+  const ids = Array.from({ length: 152 }, (_, i) => i);
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  st.active = active;
+  if (!active.includes(st.dealer)) st.dealer = active[0];
+  st.wall = ids;
+  st.hands = {}; st.melds = {}; st.flowers = {}; st.discards = {};
+  for (let i = 0; i < 4; i++) { st.hands[i] = []; st.melds[i] = []; st.flowers[i] = []; st.discards[i] = []; }
+  for (const s of active) while (st.hands[s].length < 13) st.hands[s].push(st.wall.pop());
+  st.hands[st.dealer].push(st.wall.pop());   // East starts with 14 and discards first
+  st.turn = st.dealer; st.last = null; st.claims = {}; st.elig = {}; st.drawn = null;
+  st.winner = null; st.result = null; st.handNo++; st.n++;
+  st.ch = { round: 1, step: 0, picks: {}, votes: {}, stage: 'pass' };
+  st.phase = 'charleston';
+  st.call = { seat: st.dealer, type: 'deal', n: st.n };
+  return true;
+}
+// where this pass goes, for this many players (3 players skip "across"; 2 players always pass to each other)
+export function passDir(st) {
+  const ch = st.ch; if (!ch || ch.stage !== 'pass') return null;
+  return (ch.round === 1 ? FIRST : SECOND)[ch.step];
+}
+function target(st, s, dir) {
+  const a = st.active, i = a.indexOf(s), len = a.length;
+  if (len === 2) return a[(i + 1) % 2];
+  const d = DIRS[dir];
+  return a[(i + (len === 3 && dir === 'across' ? 1 : d) + len * 2) % len];
+}
+function skipAcrossIfThree(st) {
+  if (st.active.length === 3 && passDir(st) === 'across') st.ch.step++;
+}
+// a player chooses their three tiles (never jokers); when everyone has, the tiles move
+export function charlestonPass(st, s, ids) {
+  if (st.phase !== 'charleston' || st.ch.stage !== 'pass' || st.ch.picks[s]) return false;
+  if (!Array.isArray(ids) || ids.length !== 3 || new Set(ids).size !== 3) return false;
+  if (ids.some(id => isJoker(id) || !st.hands[s].includes(id))) return false;
+  st.ch.picks[s] = ids;
+  st.n++;
+  if (st.active.every(o => st.ch.picks[o])) movePasses(st);
+  return true;
+}
+function movePasses(st) {
+  const dir = passDir(st), give = {};
+  for (const s of st.active) { const t = target(st, s, dir); give[t] = st.ch.picks[s]; st.hands[s] = st.hands[s].filter(id => !st.ch.picks[s].includes(id)); }
+  for (const s of st.active) st.hands[s].push(...give[s]);
+  st.ch.last = { dir, got: give };
+  st.ch.picks = {}; st.ch.step++;
+  st.call = { seat: -1, type: 'pass', dir, n: st.n };
+  skipAcrossIfThree(st);
+  if (st.ch.step >= 3) {
+    if (st.ch.round === 1) { st.ch.stage = 'vote'; st.ch.votes = {}; }
+    else beginPlay(st);
+  }
+}
+// after the first Charleston everyone says whether to do the second; any "stop" ends it
+export function charlestonVote(st, s, yes) {
+  if (st.phase !== 'charleston' || st.ch.stage !== 'vote' || s in st.ch.votes) return false;
+  st.ch.votes[s] = !!yes; st.n++;
+  if (!yes) { beginPlay(st); return true; }
+  if (st.active.every(o => o in st.ch.votes)) { st.ch.round = 2; st.ch.step = 0; st.ch.stage = 'pass'; skipAcrossIfThree(st); }
+  return true;
+}
+function beginPlay(st) {
+  st.phase = 'play'; st.turn = st.dealer; st.ch.stage = 'done';
+  const h = st.hands[st.dealer]; st.drawn = h[h.length - 1];
+  st.n++; st.call = { seat: st.dealer, type: 'play', n: st.n };
+}
+
+// ---------------------------------------------------------------- play
+function drawFor(st, s) {
+  if (!st.wall.length) { st.drawn = null; return false; }
+  const id = st.wall.pop(); st.hands[s].push(id); st.drawn = id; return true;
+}
+function exhaust(st) {
+  st.phase = 'over'; st.winner = -1; st.result = { draw: true, am: true };
+  st.call = { seat: -1, type: 'draw', n: st.n };
+  st.history = [...(st.history || []), { h: st.handNo, w: -1, draw: true }].slice(-40);
+}
+function advance(st, s) { st.turn = s; st.phase = 'play'; st.claims = {}; st.elig = {}; if (!drawFor(st, s)) exhaust(st); }
+
+// jokers you could take: any exposed group holding a joker whose tile you have
+function swapsFor(st, s) {
+  const out = [];
+  for (const o of st.active) (st.melds[o] || []).forEach((m, mi) => {
+    if (!m.tiles.some(isJoker)) return;
+    const k = meldKind(m), mine = st.hands[s].find(id => !isJoker(id) && ak(id) === k);
+    if (mine != null) out.push({ owner: o, mi, id: mine, kind: kindOf(mine) });
+  });
+  return out;
+}
+export function selfOptions(st, s) {
+  if (st.phase !== 'play' || st.turn !== s) return null;
+  return { win: !!winningHand(st.hands[s], st.melds[s]), kongs: [], swaps: swapsFor(st, s) };
+}
+export function claimOptions(st, s) {
+  if (st.phase !== 'claim' || !st.last || s === st.last.seat || !st.active.includes(s)) return null;
+  const t = st.last.tile; if (isJoker(t)) return null;
+  const k = ak(t), hand = st.hands[s], c = countsA(hand), have = c[k] + c[J];
+  const win = !!winningHand([...hand, t], st.melds[s]);
+  const o = { win, pung: have >= 2, kong: have >= 3, quint: have >= 4, chows: [] };
+  return o.win || o.pung ? o : null;
+}
+export function discard(st, s, id) {
+  if (st.phase !== 'play' || st.turn !== s) return false;
+  const i = st.hands[s].indexOf(id); if (i < 0) return false;
+  st.hands[s].splice(i, 1); st.discards[s].push(id);
+  st.last = { seat: s, tile: id }; st.drawn = null; st.n++;
+  st.call = { seat: s, type: 'discard', n: st.n };
+  st.phase = 'claim'; st.claims = {}; st.elig = {};
+  for (const o of st.active) if (o !== s && claimOptions(st, o)) st.elig[o] = true;
+  if (!Object.keys(st.elig).length) advance(st, nextSeat(st, s));
+  return true;
+}
+export function swapJoker(st, s, owner, mi) {
+  if (st.phase !== 'play' || st.turn !== s) return false;
+  const sw = swapsFor(st, s).find(x => x.owner === owner && x.mi === mi); if (!sw) return false;
+  const m = st.melds[owner][mi], j = m.tiles.find(isJoker);
+  m.tiles[m.tiles.indexOf(j)] = sw.id;
+  st.hands[s].splice(st.hands[s].indexOf(sw.id), 1); st.hands[s].push(j);
+  st.n++; st.call = { seat: s, type: 'swap', owner, n: st.n };
+  return true;
+}
+export const selfKong = () => false;
+export function selfWin(st, s) {
+  const o = selfOptions(st, s); if (!o || !o.win) return false;
+  finish(st, s, true, -1); return true;
+}
+const SIZE = { pung: 3, kong: 4, quint: 5 };
+export function resolveClaims(st, decide) {
+  if (st.phase !== 'claim') return false;
+  const d = st.last.seat, tile = st.last.tile, k = ak(tile);
+  let best = null, bestRank = 0;
+  for (let s = nextSeat(st, d); s !== d; s = nextSeat(st, s)) {
+    const o = claimOptions(st, s); if (!o) continue;
+    const saved = st.claims && st.claims[s];
+    const c = st.seats[s].bot ? decide(st, s, o) : saved && saved.n === st.n ? saved : null;
+    if (!c || c.type === 'pass') continue;
+    const ok = c.type === 'win' ? o.win : !!o[c.type] && c.type in SIZE;
+    if (!ok) continue;
+    const r = c.type === 'win' ? 2 : 1;
+    if (r > bestRank) { bestRank = r; best = { s, type: c.type }; }
+  }
+  st.n++;
+  if (!best) { advance(st, nextSeat(st, d)); return true; }
+  const s = best.s;
+  st.call = { seat: s, type: best.type, n: st.n }; st.claims = {}; st.elig = {};
+  st.discards[d].pop();
+  if (best.type === 'win') { st.hands[s].push(tile); finish(st, s, false, d); return true; }
+  // expose: the called tile, matching tiles first, then jokers
+  const need = SIZE[best.type] - 1, hand = st.hands[s];
+  const real = hand.filter(id => !isJoker(id) && ak(id) === k).slice(0, need);
+  const jokers = hand.filter(isJoker).slice(0, need - real.length);
+  const used = [...real, ...jokers];
+  st.hands[s] = hand.filter(id => !used.includes(id));
+  st.melds[s].push({ type: best.type, tiles: [...used, tile], from: d });
+  st.turn = s; st.phase = 'play'; st.drawn = null;
+  return true;
+}
+
+// ---------------------------------------------------------------- scoring
+function finish(st, s, self, from) {
+  const cc = winningHand(st.hands[s], st.melds[s]), hd = HANDS[cc.hi];
+  const all = [...st.hands[s], ...st.melds[s].flatMap(m => m.tiles)];
+  const jokerFree = !all.some(isJoker) && hd.cat !== 'Singles and pairs';
+  const value = hd.v * (jokerFree ? 2 : 1);
+  const items = [{ label: `${hd.cat}: ${describe(cc)}`, val: hd.v }];
+  if (jokerFree) items.push({ label: 'No jokers', val: 'double' });
+  if (self) items.push({ label: 'Self-drawn', val: 'everyone pays double' });
+  else items.push({ label: 'On a discard', val: 'discarder pays double' });
+  const pay = {};
+  for (const o of st.active) pay[o] = 0;
+  for (const o of st.active) {
+    if (o === s) continue;
+    const amt = self ? value * 2 : o === from ? value * 2 : value;
+    pay[o] -= amt; pay[s] += amt;
+  }
+  for (const o of st.active) st.scores[o] = (st.scores[o] || 0) + pay[o];
+  st.phase = 'over'; st.winner = s; st.n++;
+  st.result = { am: true, self, from, fan: hd.v, pts: value, items, pay, dealer: st.dealer, hand: hd.i, jokerFree };
+  st.history = [...(st.history || []), { h: st.handNo, w: s, self, from: self ? -1 : from, fan: hd.v, pts: value, am: true, pay: { ...pay }, items: [hd.cat] }].slice(-40);
+  st.call = { seat: s, type: 'win', n: st.n };
+  if (s !== st.dealer) st.dealer = nextSeat(st, st.dealer);
+}
+
+// ---------------------------------------------------------------- bots
+// a bot aims at the card hands its tiles are nearest to, and keeps what those hands use
+function keepScore(ids, melds) {
+  const fits = bestFits(ids, melds, 4);
+  return fits.length ? fits.reduce((a, f, i) => a + f.d * (i ? 0.25 : 1), 0) : 99;
+}
+function worstTiles(ids, melds, n, banned = isJoker) {
+  const out = [], pool = [...ids];
+  for (let r = 0; r < n; r++) {
+    let best = null, bv = Infinity;
+    const tried = new Set();
+    for (const id of pool) {
+      if (banned(id) || tried.has(ak(id))) continue;
+      tried.add(ak(id));
+      const rest = pool.filter(x => x !== id), v = keepScore(rest, melds) + (id % 5) * 0.001;
+      if (v < bv) { bv = v; best = id; }
+    }
+    if (best == null) break;
+    out.push(best); pool.splice(pool.indexOf(best), 1);
+  }
+  return out;
+}
+export function botCharleston(st, s) {
+  if (st.ch.stage === 'vote') return { type: 'vote', yes: true };
+  return { type: 'pass', ids: worstTiles(st.hands[s], st.melds[s], 3) };
+}
+export function botTurn(st, s) {
+  const o = selfOptions(st, s);
+  if (o && o.win) return { type: 'win' };
+  if (o && o.swaps.length) {
+    const sw = o.swaps[0];
+    // take a joker when giving that tile doesn't hurt the hand being built
+    if (keepScore(st.hands[s].filter(x => x !== sw.id), st.melds[s]) <= keepScore(st.hands[s], st.melds[s]) + 0.5) return { type: 'swap', owner: sw.owner, mi: sw.mi };
+  }
+  return { type: 'discard', id: worstTiles(st.hands[s], st.melds[s], 1)[0] ?? st.hands[s][0] };
+}
+export function botClaim(st, s, o) {
+  if (o.win) return { type: 'win' };
+  const t = st.last.tile, k = ak(t), hand = st.hands[s], melds = st.melds[s];
+  const before = bestFits(hand, melds, 1)[0];
+  if (!before || HANDS[before.cc.hi].C) return { type: 'pass' };
+  const r = before.cc.req[k];
+  if (!r || r.big < 3) return { type: 'pass' };
+  const type = { 3: 'pung', 4: 'kong', 5: 'quint' }[r.big];
+  if (!type || !o[type]) return { type: 'pass' };
+  // try it: does exposing this group bring the hand closer?
+  const need = r.big - 1, real = hand.filter(id => !isJoker(id) && ak(id) === k).slice(0, need);
+  const jokers = hand.filter(isJoker).slice(0, need - real.length), used = [...real, ...jokers];
+  const after = bestFits(hand.filter(id => !used.includes(id)), [...melds, { type, tiles: [...used, t] }], 1)[0];
+  return after && after.d < before.d ? { type } : { type: 'pass' };
+}
+export function act(st, s, a) {
+  if (a.type === 'win') return selfWin(st, s);
+  if (a.type === 'swap') return swapJoker(st, s, a.owner, a.mi);
+  if (a.type === 'pass') return charlestonPass(st, s, a.ids);
+  if (a.type === 'vote') return charlestonVote(st, s, a.yes);
+  return discard(st, s, a.id);
+}
+export { CLAIM_MS, WINDS, windOf };

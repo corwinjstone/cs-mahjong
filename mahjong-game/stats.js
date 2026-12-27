@@ -92,7 +92,7 @@ export function watchTable(st, { code, host, me }) {
   const key = code + ':' + st.handNo;
   if (st.phase === 'play' && cur.hand !== key) {
     cur.hand = key; handStart = Date.now(); calls = { chow: 0, pung: 0, kong: 0 };
-    if (st.handNo === 1 || cur.code !== code) log('game', { humans, bots, online: humans > 1 });
+    if (st.handNo === 1 || cur.code !== code) log('game', { humans, bots, online: humans > 1, variant: st.variant || 'classic' });
     cur.code = code;
   }
   if (st.call && st.call.n !== lastCallN) {
@@ -104,7 +104,7 @@ export function watchTable(st, { code, host, me }) {
     const r = st.result, win = st.winner != null && st.winner >= 0 && r;
     const wSeat = win ? st.seats[st.winner] : null;
     log('hand', {
-      humans, bots, online: humans > 1, hand: st.handNo, secs: Math.round((Date.now() - handStart) / 1000),
+      humans, bots, online: humans > 1, variant: st.variant || 'classic', hand: st.handNo, secs: Math.round((Date.now() - handStart) / 1000),
       draw: !win, winner: win ? (wSeat && wSeat.bot ? 'bot' : 'human') : null, self: win ? !!r.self : null,
       fan: win ? r.fan : null, pts: win ? r.pts : null, items: win ? (r.items || []).map(i => i.label).slice(0, 8) : [],
       ...calls, wallLeft: st.wall ? st.wall.length : 0,

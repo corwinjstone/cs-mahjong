@@ -108,6 +108,32 @@ body.focusmode #who2{top:14px}
 #menu button[aria-pressed]::after{content:"Off";float:right;font-size:12px;opacity:.7;padding-top:2px}
 #menu button[aria-pressed="true"]::after{content:"On";color:var(--jade);opacity:1}
 #menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+/* version picker: Classic | American */
+.vpick{display:inline-flex;padding:3px;border-radius:999px;background:rgba(3,28,20,.6);border:1px solid rgba(216,183,106,.55);gap:2px}
+.vpick button{min-height:34px;padding:4px 16px;border:0;border-radius:999px;background:none;color:#e9dcb8;font:600 14px var(--body);letter-spacing:.02em}
+.vpick button[aria-checked="true"]{background:linear-gradient(#f3d891,#c9a55a);color:#1c1405;box-shadow:inset 0 0 0 1px rgba(90,60,15,.4)}
+.vpick button:disabled{opacity:.6;cursor:default}
+#menu .vpick{width:100%} #menu .vpick button{flex:1;width:auto;min-height:38px;text-align:center;background:none;border:0;padding:4px 8px}
+#menu .vpick button[aria-checked="true"]{background:linear-gradient(#f3d891,#c9a55a)} #menu .vpick button::after{content:none!important}
+#menu .mnote{margin:0 6px;font-size:12px;color:#cfc5a8} #menu .mnote:empty{display:none}
+#home .vpick{margin-top:-.6vh}
+}
+#lobby .verrow{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
+#lobby .verrow .vnote{flex-basis:100%;text-align:center;font-size:12px;color:#cfc5a8} #lobby .verrow .vnote:empty{display:none}
+/* the card of American hands */
+#cardSheet{width:min(560px,calc(100vw - 24px));gap:8px}
+#cardSheet .cs{font:12px var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:10px 0 2px}
+#cardSheet .ch{display:flex;gap:12px;align-items:flex-start;padding:7px 10px;border-radius:10px;background:rgba(246,241,228,.92);color:#1c1a14}
+#cardSheet .ch.close{box-shadow:0 0 0 2px #e2c27a}
+#cardSheet .ch.near{background:rgba(42,138,98,.25);color:#f6efd9;border:1px solid rgba(127,224,176,.5)}
+#cardSheet .ch.near small{opacity:.8}
+#cardSheet .cv{flex:none;min-width:46px;font:600 12px var(--body);color:#7a5a20;padding-top:3px}
+#cardSheet .ch.near .cv{color:#bff0d2}
+#cardSheet .hc{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;font:600 18px/1.25 'Oswald',var(--body);letter-spacing:.04em}
+#cardSheet .hc b{font-weight:600}
+#cardSheet .hc em{font:italic 12px var(--body);letter-spacing:0;color:#6c6455}
+#cardSheet .key{font-size:12.5px;opacity:.85}
+#rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
 </style>
 <header id="bar">
   <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu"></button>
@@ -163,6 +189,9 @@ body.focusmode #who2{top:14px}
     <option value="kitchen">Kitchen</option>
     <option value="backyard">Backyard</option>
   </select>
+  <div class="hd">Version</div>
+  <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
+  <p class="mnote" id="menuVerNote"></p>
   <div class="hd">View</div>
   <button id="zoomBtn" aria-pressed="false" title="Zoom in on your hand (or pinch, or scroll)">Zoom to hand</button>
   <button id="sortBtn" title="Put your hand back in suit order">Sort hand</button>
@@ -175,6 +204,7 @@ body.focusmode #who2{top:14px}
   <button id="inviteBtn" hidden>Invite players</button>
   <button id="shareBtn" hidden>Share this table</button>
   <button id="commentBtn" hidden>Comments</button>
+  <button id="cardBtn" hidden>The card (American hands)</button>
   <button id="rulesBtn">Rules</button>
   <button id="leaveBtn" hidden>Leave table</button>
 </div>
@@ -437,6 +467,15 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #home .coderow button{min-height:42px;padding:0 18px;font-weight:700;background:var(--jade);color:#06302a;border:0;border-radius:8px}
 #home .net{margin:0;text-align:center;font:500 13px/1.4 var(--body);color:#e9e2cf;opacity:.85;text-shadow:0 1px 3px #000;max-width:520px;min-height:1.4em}
 @media (max-width:700px){#home{width:94vw}}
+/* sideways phone: the version picker sits beside Let's play, so nothing is pushed off the bottom */
+@media (max-height:500px){
+ #home{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:14px;row-gap:1.2vh}
+ #home > *{grid-column:1 / -1;justify-self:center}
+ #home .vpick{grid-column:1;margin:0;justify-self:end} #home .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
+ #home .playbtn{grid-column:2;width:min(300px,34vw);justify-self:start}
+ #home .plaque{width:min(560px,125vh)}
+}
+
 /* the opening: the room fades up, the crest fades in large in the middle and settles at the top, then the controls arrive */
 #intro.play .sbg{animation:sbgIn 1.4s ease-out both}
 #intro.play .slogo{animation:logoIn 2.3s cubic-bezier(.45,0,.2,1) both}
@@ -457,6 +496,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
       <label for="nick" class="vh">Your name at the table</label>
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Your name at the table" autocomplete="nickname"></div>
     </div>
+    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
     <button class="playbtn" id="createBtn">Let’s play</button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
     <button class="codelnk" id="haveCode" aria-expanded="false" aria-controls="codeRow">Have a table code?</button>
@@ -520,6 +560,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
     <span class="big" id="lobbyCode"></span>
     <div class="lb2"><button id="copyCode" class="cp go">Copy invite link</button><button id="lobShare" class="cp" hidden>Share access</button></div>
   </div>
+  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
   <div id="seats"></div>
   <div class="row"><button class="deco hot" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
@@ -776,7 +817,8 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #lobby{width:min(860px,calc(100vw - 24px));top:calc(50% + 26px);max-height:calc(100% - 64px);display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr auto auto;column-gap:16px;row-gap:8px;padding:12px 14px;align-items:start}
  #lobby[hidden]{display:none!important}
  #lobby .lobback{grid-column:1;grid-row:1;margin:0;justify-self:start}
- #lobby .invite{grid-column:1;grid-row:2 / 4;padding:10px 10px 12px;align-self:stretch;justify-content:center}
+ #lobby .invite{grid-column:1;grid-row:2;padding:10px 10px 12px;align-self:stretch;justify-content:center}
+ #lobby .verrow{grid-column:1;grid-row:3;gap:8px} #lobby .verrow .il{display:none} #lobby .verrow .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
  #lobby .invite .big{font-size:clamp(30px,10vh,44px)}
  #seats{grid-column:2;grid-row:1 / 3;display:grid;gap:6px}
  #seats .cell{min-height:44px;padding-top:4px;padding-bottom:4px}
@@ -858,8 +900,15 @@ b.pn{font-weight:700;color:#fff3cf}
     </div>
   </div>
 </section>
+<section class="sheet" id="cardSheet" hidden aria-label="The card of American hands">
+  <h2>The Jade Table card</h2>
+  <p class="key">American Mahjong wins only with a hand on this card. Colours are suits: the first suit in a hand is blue, the second green, the third red, and you choose which real suits they are. F is a flower, D a dragon (it follows its colour: dots–white, bams–green, craks–red), 0 is the white dragon used as zero, N E W S are winds. Jokers fill any group of 3 or more. X: you may call discards to expose groups. C: concealed, no calling except for Mahjong.</p>
+  <div id="cardList"></div>
+  <div class="row"><button id="cardClose">Close</button></div>
+</section>
 <section class="sheet" id="rules" hidden>
   <h2>How this table plays</h2>
+  <h3>Classic</h3>
   <ul>
     <li>Classic Mahjong with 144 tiles. A winning hand is four sets and a pair. A set is a chow (three in a row in one suit), a pung (three alike) or a kong (four alike). Seven pairs and thirteen orphans also win.</li>
     <li>On your turn you draw, then tap a tile and tap it again to discard. Flowers are set aside and replaced automatically.</li>
@@ -872,6 +921,17 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>When you can claim a discard, it pops up large with the calls you can make. Tap the discarded tile on the table, the middle of the table, or press L to see it again; if you can’t take it, the card says why.</li>
     <li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li>
     <li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li>
+  </ul>
+  <h3>American</h3>
+  <ul>
+    <li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li>
+    <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
+    <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
+    <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
+    <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table has its own card in the same style. While you play, the card shows the hands nearest to your tiles.</li>
+    <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
+    <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>
+    <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except Singles and pairs, where jokers can't be used).</li>
   </ul>
   <div class="row"><button id="rulesClose">Close</button></div>
 </section>
