@@ -989,9 +989,14 @@ $('copyCode').addEventListener('click', () => shareInvite($('lobbyNote')));
   document.body.append(meas);
   const fit = () => {
     nk.classList.toggle('empty', !nk.value);
+    nk.style.fontSize = '';
     const cs = getComputedStyle(nk); meas.style.font = cs.font; meas.style.letterSpacing = cs.letterSpacing;
     meas.textContent = nk.value || nk.placeholder;
-    nk.style.width = Math.ceil(meas.getBoundingClientRect().width + 4) + 'px';
+    // a long name shrinks just enough to stay inside the plaque
+    const row = nk.parentElement, room = row.clientWidth * .96 - row.firstElementChild.offsetWidth - parseFloat(getComputedStyle(row).columnGap || 0) - 4;
+    let w = meas.getBoundingClientRect().width;
+    if (room > 0 && w > room) { nk.style.fontSize = parseFloat(cs.fontSize) * room / w + 'px'; w = room; }
+    nk.style.width = Math.ceil(w + 4) + 'px';
   };
   nk.addEventListener('input', fit); window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);

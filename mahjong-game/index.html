@@ -422,12 +422,13 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #home #namePanel .vh,.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #home .plaque{position:relative;width:100%;aspect-ratio:627/170;background:url(brand/ctl/plq.png) center/100% 100% no-repeat;container-type:inline-size;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5))}
 #home .nm{position:absolute;left:8%;right:8%;top:24%;bottom:8%;display:flex;align-items:center;justify-content:center;gap:2cqw}
-#home .nm span{font-size:5cqw;color:#e3c27a;text-shadow:0 1px 0 #3a2508}
-#home .nm input{width:6ch;max-width:84%;background:transparent;border:0;outline:0;font:700 6.4cqw/1 var(--body);color:#f0d38a;text-align:left;text-shadow:0 1px 0 #3a2508,0 0 10px rgba(247,221,146,.35);min-height:0;padding:0}
+#home .nm span{flex:none;font-size:7cqw;color:#e3c27a;text-shadow:0 1px 0 #3a2508}
+#home .nm input{width:6ch;max-width:none;background:transparent;border:0;outline:0;font:700 10cqw/1.15 var(--body);color:#f0d38a;text-align:left;text-shadow:0 1px 0 #3a2508,0 0 10px rgba(247,221,146,.35);min-height:0;padding:0}
 #home .nm input::placeholder{color:rgba(240,211,138,.5);text-shadow:none}
-#home .nm input.empty{font-size:4.4cqw;font-weight:500}
+#home .nm input.empty{font-size:5.6cqw;font-weight:500}
 #home .nm:focus-within{outline:2px solid rgba(247,221,146,.8);outline-offset:-.6cqw;border-radius:1cqw}
-#home .playbtn{width:71.5%;aspect-ratio:448/62;min-height:0;padding:0;border:0;border-radius:0;background:url(brand/ctl/create.png) center/100% 100% no-repeat;container-type:inline-size;color:#f3e6c4;font:600 clamp(16px,6.2cqw,28px)/1 var(--body);letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6);filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));transition:filter .15s,transform .15s}
+#home .playbtn{position:relative;width:50%;aspect-ratio:448/62;min-height:34px;padding:0;border:0;border-radius:0;background:url(brand/ctl/create.png) center/100% 100% no-repeat;container-type:inline-size;color:#f3e6c4;font:600 clamp(16px,1.5vw,20px)/1 var(--body);letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.6);filter:drop-shadow(0 8px 16px rgba(0,0,0,.5));transition:filter .15s,transform .15s}
+#home .playbtn::after{content:"";position:absolute;inset:-6px 0} /* a finger-sized target around a slim button */
 #home .playbtn:hover{filter:drop-shadow(0 8px 16px rgba(0,0,0,.5)) brightness(1.12)} #home .playbtn:active{transform:scale(.98)}
 #home .playbtn:focus-visible,#home .codelnk:focus-visible{outline:2px solid #f7dd92;outline-offset:3px}
 #home .codelnk{min-height:32px;padding:4px 8px;border:0;background:none;color:#e9dcb8;font-size:14px;text-decoration:underline;text-underline-offset:3px;opacity:.85}
