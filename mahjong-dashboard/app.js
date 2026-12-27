@@ -49,9 +49,15 @@ function rulesFor(email) {
 service cloud.firestore {
   match /databases/{database}/documents {
 
-// game tables: anyone playing (signed in anonymously by the game) can open and play a table
+// game tables (unchanged from the game's original rules): signed-in players read and play; a new table needs a
+// four-letter code and its creator as host; tables are never deleted
 match /tables/{code} {
-  allow read, write: if request.auth != null;
+  allow read: if request.auth != null;
+  allow create: if request.auth != null
+                && code.matches('^[A-Z]{4}$')
+                && request.resource.data.host == request.auth.uid;
+  allow update: if request.auth != null;
+  allow delete: if false;
 }
 
 // ---- Jade Table Studio ----
