@@ -29,6 +29,7 @@ if (!stage) toast('The 3D table could not start in this browser.');
 let myOrder = [];
 var callLog = [], logSeen = 0, logKeys = new Set();
 var NET = 'claude';
+var STATS = null;   // play statistics for the dashboard, website only (stats.js)
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
 var AV = { room: null, roomName: '', joining: false, stream: null, cam: false, mic: false, seat: -1, st: null,
   frames: {}, lastFrame: {}, talkUntil: {}, avEls: {}, ctl: null, vTimer: 0, actx: null, pctx: null, proc: null, next: {}, hang: 0 };
@@ -115,6 +116,7 @@ const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ?
 let actSig = '', resSig = '', lobbySig = '';
 function render() {
   const st = table && table.state;
+  if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
   const inGame = !!st && st.phase !== 'lobby';
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
@@ -830,7 +832,14 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);
       db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase';
+      import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
+    // an account the studio has blocked keeps practice games but not online tables
+    const me2 = await db.doc('customers/' + uid).get().catch(() => null);
+    if (me2 && me2.exists && me2.data() && me2.data().blocked) {
+      db = null; canWrite = false; NET = 'claude';
+      $('netNote').textContent = 'Online tables aren’t available on this account. Practice games still work. Please contact support.'; return;
+    }
     $('joinBtn').disabled = false;
     const invited = (new URLSearchParams(location.search).get('table') || '').toUpperCase();
     if (/^[A-Z]{4}$/.test(invited)) setInvite(invited); else $('netNote').textContent = '';
