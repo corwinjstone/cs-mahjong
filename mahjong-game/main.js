@@ -698,66 +698,49 @@ function renderCardSheet() {
 // ---------- the hand coach (American): which card hands your tiles are heading for, lit like piano keys ----------
 // The tiles a hand uses glow on the felt in the colour of their group (suit colours as on the card; gold for
 // flowers, winds and the white dragon as zero). Unlit tiles aren't used by that hand: good ones to pass or throw.
-const COACH_CLR = ['#58a0ff', '#45d08a', '#ff6b5a'], COACH_GOLD = '#ffd36e';
+const COACH_CLR = ['#58a0ff', '#45d08a', '#ff6b5a'], COACH_GOLD = '#ffd36e', COACH_HINT = '#ff8a5c';
 const coachOn = () => store.get('coach') !== '0';
 let coachSig = '', coachPick = 0, coachHand = -1, coachPlan = null;
 function renderCoach(st, me) {
   const box = $('coach'), pill = $('coachPill');
   const live = st && G.isAmerican(st) && me >= 0 && ['charleston', 'play', 'claim'].includes(st.phase);
-  const claimUp = !$('lastCard').hidden;
-  if (!live || !coachOn() || claimUp) {
-    box.hidden = true; pill.hidden = !(live && !coachOn()); coachSig = ''; if (stage) stage.setHints(null); return;
-  }
+  const clear = () => { coachSig = ''; if (stage) { stage.setHints(null); stage.setCoachGhost(null); } };
+  if (!live || !coachOn()) { box.hidden = true; pill.hidden = !(live && !coachOn()); clear(); return; }
   pill.hidden = true;
   const hand = st.hands[me], melds = st.melds[me];
-  const sig = [hand.slice().sort((a, b) => a - b).join(','), melds.length, coachPick, st.phase, st.turn === me, st.ch && st.ch.picks && !!st.ch.picks[me], st.ch && st.ch.stage].join('|');
+  const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !st.ch.picks[me];
+  const sig = [hand.slice().sort((a, b) => a - b).join(','), melds.length, coachPick, myTurn, passing].join('|');
   if (sig === coachSig) return;
   coachSig = sig;
-  // the three nearest different hands on the card
+  // the three nearest different hands on the card; ‹ › steps through them
   const seen = new Set(), opts = [];
   for (const f of AMH.bestFits(hand, melds, 60)) { if (seen.has(f.cc.hi)) continue; seen.add(f.cc.hi); opts.push(f); if (opts.length === 3) break; }
-  if (!opts.length) { box.hidden = true; stage && stage.setHints(null); return; }
-  // stay on the hand you were looking at while it's still among the nearest; otherwise follow the nearest
-  let i = opts.findIndex(o => o.cc.hi === coachHand);
-  if (i < 0 || coachPick === 0) i = coachPick === 0 ? 0 : Math.min(coachPick, opts.length - 1);
-  coachHand = opts[i].cc.hi;
+  if (!opts.length) { box.hidden = true; clear(); return; }
+  const i = Math.min(coachPick, opts.length - 1);
   const p = coachPlan = AMH.plan(hand, melds, opts[i].cc), hd = p.hand;
   box.hidden = false;
-  $('coIdx').textContent = (i + 1) + ' of ' + opts.length;
+  $('coIdx').textContent = (i + 1) + ' / ' + opts.length;
   $('coTitle').textContent = p.need ? hd.cat : 'Mahjong!';
-  $('coLine').textContent = 'On the card: ' + p.text;
-  $('coMeta').textContent = (p.need ? p.need + (p.need === 1 ? ' tile' : ' tiles') + ' away' : 'complete') + ' · ' + hd.v + ' points' + (hd.C ? ' · concealed' : '');
-  // the hand as groups of small tiles: yours bright, jokers marked, the ones still needed faint
-  const gs = p.groups.map(gr => {
-    const col = gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD;
-    const tiles = gr.slots.map(sl => {
-      const face = sl.id != null ? G.kindOf(sl.id) : AMH.faceOfKind(gr.k);
-      const c = faceCanvas(face); c.className = 'ct' + (sl.id == null ? ' need' : '') + (sl.joker ? ' jk' : '');
-      c.title = sl.id == null ? 'Still needed: ' + G.kindName(AMH.faceOfKind(gr.k)) : sl.joker ? 'A joker standing in for ' + G.kindName(AMH.faceOfKind(gr.k)) : 'You have this';
-      return c;
-    });
-    const tip = { Single: 'one tile, no jokers', Pair: 'two alike, no jokers', Pung: '3 alike, jokers can help', Kong: '4 alike, jokers can help', Quint: '5 alike, jokers can help' }[gr.name] || '';
-    return h('div', { className: 'cg', style: '--c:' + col, title: gr.name + ': ' + tip }, h('div', { className: 'cl', textContent: gr.name + (gr.exposed ? ' · down' : '') }), h('div', { className: 'cts' }, ...tiles));
-  });
-  $('coGroups').replaceChildren(...gs);
-  // a plain-words tip, and the lit keys on the table
+  $('coMeta').textContent = (p.need ? p.need + ' away' : 'complete') + ' · ' + hd.v + ' pts' + (hd.C ? ' · concealed' : '');
+  // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
-  const tipEl = $('coTip'); tipEl.replaceChildren();
-  if (st.phase === 'charleston' && st.ch.stage === 'pass' && !st.ch.picks[me]) {
-    const sug = AMH.suggest(hand, melds, 3);
-    tipEl.append('Unlit tiles don’t fit this hand. Good ones to pass: ' + names(sug) + '. ');
-    tipEl.append(h('button', { className: 'colink', textContent: 'Choose these', onclick: () => { chSel = sug.slice(); actSig = ''; render(); } }));
-  } else if (st.phase === 'play' && st.turn === me) {
-    const sug = AMH.suggest(hand, melds, 1);
-    if (!p.need) tipEl.append('Your tiles make this hand. Press Mahjong!');
-    else { tipEl.append('Suggested discard: ' + names(sug) + '. '); tipEl.append(h('button', { className: 'colink', textContent: 'Pick it', onclick: () => { sel = sug[0]; actSig = ''; render(); } })); }
-  } else {
+  let sug = [];
+  if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTip').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; }
+  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTip').textContent = 'Glowing coral: a good discard (' + names(sug) + ')'; }
+  else if (myTurn) $('coTip').textContent = 'Your tiles make this hand. Press Mahjong!';
+  else {
     const need = new Map(); for (const gr of p.groups) for (const sl of gr.slots) if (sl.id == null) need.set(gr.k, (need.get(gr.k) || 0) + 1);
-    tipEl.textContent = need.size ? 'Watch for: ' + [...need].map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') + '. Jokers fill groups of 3 or more.' : 'Complete! Press Mahjong on your turn.';
+    $('coTip').textContent = need.size ? 'Watch for ' + [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') : 'Complete!';
   }
   if (stage) {
+    // the hand laid flat on the felt in front of your rack, and your tiles lit in their group's colour
+    stage.setCoachGhost(p.groups.map(gr => ({
+      color: gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD, label: gr.name + (gr.exposed ? ' · down' : ''),
+      slots: gr.slots.map(sl => ({ k: sl.id != null ? G.kindOf(sl.id) : AMH.faceOfKind(gr.k), state: sl.id == null ? 'need' : sl.joker ? 'joker' : 'have' })),
+    })));
     const lit = new Map();
     for (const gr of p.groups) if (!gr.exposed) for (const sl of gr.slots) if (sl.id != null) lit.set(sl.id, sl.joker ? COACH_GOLD : gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD);
+    for (const id of sug) lit.set(id, COACH_HINT);
     stage.setHints(lit);
   }
 }

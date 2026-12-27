@@ -471,17 +471,67 @@ export class Stage {
       g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
       this._hintTex = new T.CanvasTexture(c); this._hints = new Map(); this._hintPool = [];
     }
-    const want = hints || new Map();
+    const want = hints || new Map(); this.hintColors = want;
     for (const [id, m] of this._hints) if (!want.has(id)) { m.visible = false; this._hintPool.push(m); this._hints.delete(id); }
     for (const [id, col] of want) {
       let m = this._hints.get(id);
       if (!m) {
-        m = this._hintPool.pop() || (() => { const q = new T.Mesh(new T.PlaneGeometry(W * 1.9, D * 4.2), new T.MeshBasicMaterial({ map: this._hintTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.85 })); q.rotation.x = -Math.PI / 2; q.renderOrder = 2; this.scene.add(q); return q; })();
+        m = this._hintPool.pop() || (() => { const q = new T.Mesh(new T.PlaneGeometry(W * 1.9, D * 2.2), new T.MeshBasicMaterial({ map: this._hintTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.85 })); q.rotation.x = -Math.PI / 2; q.renderOrder = 2; this.scene.add(q); return q; })();
         this._hints.set(id, m);
       }
       m.material.color.set(col); m.userData.id = id; m.visible = true;
     }
   }
+  // the coach on the felt: the target hand laid out as ghosted tiles lying flat in front of your rack, grouped,
+  // each group underlined in its colour with its name. groups: [{ color, label, slots: [{ k, state }] }] or null;
+  // state is 'have' (bright), 'joker' (a joker standing in, ringed in gold) or 'need' (faint)
+  setCoachGhost(groups) {
+    if (!this._hintTex) this.setHints(null);
+    if (!this._ghost) {
+      this._ghost = new T.Group(); this.scene.add(this._ghost);
+      this._ghostTex = new Map(); this._ghostKey = '';
+    }
+    const key = JSON.stringify(groups || []);
+    if (key === this._ghostKey) return;
+    this._ghostKey = key;
+    for (const c of (Array.isArray(this._ghost.children) ? [...this._ghost.children] : [])) { this._ghost.remove(c); if (c.material) { if (c.material.map && c.userData.ownMap) c.material.map.dispose(); c.material.dispose(); } if (c.geometry && c.userData.ownGeo) c.geometry.dispose(); }
+    if (!groups || !groups.length) return;
+    const tex = k => {
+      let t = this._ghostTex.get(k);
+      if (!t) { t = new T.Texture(); t.encoding = T.sRGBEncoding; faceImage(k).then(img => { t.image = img; t.needsUpdate = true; }).catch(() => {}); this._ghostTex.set(k, t); }
+      return t;
+    };
+    const n = groups.reduce((a, g) => a + g.slots.length, 0), gap = 0.15;
+    const tw = Math.min(W * 0.84, (4.7 - gap * (groups.length - 1)) / n), th = tw * (H / W);
+    const total = n * tw + gap * (groups.length - 1), z = HZ + 0.22 + th / 2;
+    if (!this._ghostGeo) this._ghostGeo = new T.PlaneGeometry(1, 1);
+    let x = -total / 2;
+    for (const g of groups) {
+      const x0 = x;
+      for (const sl of g.slots) {
+        const m = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: tex(sl.k), transparent: true, depthWrite: false, opacity: sl.state === 'need' ? 0.3 : 0.92, color: sl.state === 'need' ? 0xcfe0d6 : 0xffffff }));
+        m.scale.set(tw * 0.94, th * 0.94, 1); m.rotation.x = -Math.PI / 2; m.position.set(x + tw / 2, 0.006, z); m.renderOrder = 3;
+        this._ghost.add(m);
+        if (sl.state === 'joker') {
+          const ring = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: this._hintTex, color: 0xffd36e, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.9 }));
+          ring.scale.set(tw * 1.5, th * 1.35, 1); ring.rotation.x = -Math.PI / 2; ring.position.set(x + tw / 2, 0.005, z); ring.renderOrder = 2; this._ghost.add(ring);
+        }
+        x += tw;
+      }
+      // the group's colour bar and its name, just in front of it
+      const bar = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ color: g.color, transparent: true, opacity: 0.9, depthWrite: false }));
+      bar.scale.set(x - x0 - tw * 0.06, 0.03, 1); bar.rotation.x = -Math.PI / 2; bar.position.set((x0 + x) / 2, 0.006, z + th / 2 + 0.04); bar.renderOrder = 3; this._ghost.add(bar);
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d'); ctx.font = '700 34px "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = g.color; ctx.fillText(g.label.toUpperCase(), 128, 34);
+      const lt = new T.CanvasTexture(c); lt.encoding = T.sRGBEncoding;
+      const lab = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false })); lab.userData.ownMap = true;
+      const lw = Math.min(0.62, Math.max(0.42, x - x0)); lab.scale.set(lw, lw / 4, 1); lab.rotation.x = -Math.PI / 2; lab.position.set((x0 + x) / 2, 0.006, z + th / 2 + 0.04 + lw / 8 + 0.02); lab.renderOrder = 3;
+      this._ghost.add(lab);
+      x += gap;
+    }
+  }
+
   _moveHints(t) {
     if (!this._hints || !this._hints.size) return;
     const pulse = 0.62 + 0.25 * Math.sin(t / 420);
