@@ -120,28 +120,43 @@ body.focusmode #who2{top:14px}
 }
 #lobby .verrow{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
 #lobby .verrow .vnote{flex-basis:100%;text-align:center;font-size:12px;color:#cfc5a8} #lobby .verrow .vnote:empty{display:none}
-/* the card of American hands: every hand shown in real tiles */
-#cardSheet{width:min(640px,calc(100vw - 24px));gap:8px}
-#cardSheet .cs{font:500 15px Oswald,var(--display);letter-spacing:.14em;text-transform:uppercase;color:#f3d891;margin:14px 0 2px;padding-bottom:5px;border-bottom:1px solid rgba(201,165,90,.55)}
-#cardSheet .ch{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:linear-gradient(rgba(10,52,38,.92),rgba(6,38,28,.92));border:1px solid rgba(201,165,90,.35)}
+/* American winning hands: a full-screen sheet, every hand in real tiles that grow with the screen */
+#cardSheet{inset:0;left:0;top:0;transform:none;width:100%;max-width:none;height:100%;max-height:none;border-radius:0;border:0;z-index:40;gap:10px;
+  padding:0 max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:radial-gradient(120% 80% at 50% 0%,rgba(16,70,50,.97),rgba(4,26,19,.98));--mt:clamp(26px,3.3vw,54px)}
+#cardSheet > *{width:100%;max-width:1180px;margin-left:auto;margin-right:auto}
+#cardSheet .chead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 0 10px;background:linear-gradient(rgba(10,48,35,.98),rgba(10,48,35,.92));border-bottom:1.5px solid #c9a55a}
+#cardSheet .ck{font:500 13px Oswald,var(--body);letter-spacing:.2em;text-transform:uppercase;color:#cfc5a8}
+#cardSheet h2{margin:0;font:30px var(--display);color:#f3d891;letter-spacing:.02em}
+#cardSheet .cx-close{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid rgba(216,183,106,.75);background:radial-gradient(120% 90% at 50% 0%,#2f8a63,#145a40 55%,#0a3527);
+  color:#f3dc9a;font:28px/1 var(--display);box-shadow:inset 0 0 0 3px rgba(10,53,39,.9),inset 0 0 0 4px rgba(232,200,119,.45)}
+#cardSheet .key{font-size:14px;line-height:1.5;color:#e2d8bb}
+#cardSheet .key b{color:#f3d891}
+#cardSheet .cs{font:500 15px Oswald,var(--display);letter-spacing:.16em;text-transform:uppercase;color:#f3d891;margin:16px 0 2px;padding-bottom:5px;border-bottom:1px solid rgba(201,165,90,.55)}
+#cardList{display:flex;flex-direction:column;gap:8px}
+#cardSheet .ch{display:flex;gap:16px;align-items:center;padding:12px 14px;border-radius:14px;background:linear-gradient(rgba(12,58,42,.95),rgba(6,38,28,.95));border:1px solid rgba(201,165,90,.35)}
 #cardSheet .ch.close{border-color:#e2c27a;box-shadow:0 0 0 1px #e2c27a inset}
-#cardSheet .ch.near{background:linear-gradient(rgba(22,82,60,.95),rgba(10,56,40,.95));border-color:rgba(127,224,176,.55)}
-#cardSheet .vb{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;align-content:center;background:radial-gradient(circle at 35% 30%,#fbe7a8,#c9a55a 60%,#8a6a2a);color:#2a1c06;box-shadow:inset 0 0 0 2px rgba(255,240,200,.5),0 2px 6px rgba(0,0,0,.4)}
-#cardSheet .vb b{font:22px/1 var(--display)} #cardSheet .vb span{font:600 8.5px var(--body);letter-spacing:.08em;text-transform:uppercase;margin-top:1px}
+#cardSheet .ch.near{background:linear-gradient(rgba(22,86,62,.97),rgba(10,58,42,.97));border-color:rgba(127,224,176,.55)}
+/* points: a small gold plaque */
+#cardSheet .vb{flex:none;width:74px;padding:9px 4px 7px;border-radius:10px;display:grid;justify-items:center;
+  background:linear-gradient(180deg,#f6dc93,#c9a55a 55%,#9a7330);color:#2a1c06;box-shadow:inset 0 0 0 1.5px rgba(255,240,200,.6),inset 0 0 0 4px rgba(120,86,30,.35),0 3px 8px rgba(0,0,0,.4)}
+#cardSheet .vb b{font:26px/1 var(--display)} #cardSheet .vb span{font:500 10px Oswald,var(--body);letter-spacing:.16em;text-transform:uppercase;margin-top:3px}
 #cardSheet .cb{min-width:0;flex:1}
-#cardSheet .cn{font:13px var(--body);color:#dff3e8;margin-bottom:6px}
-#cardSheet .tr{display:flex;flex-wrap:wrap;gap:6px 10px}
-#cardSheet .tg{display:flex;flex-direction:column;align-items:center;gap:3px}
-#cardSheet .tts{display:flex;gap:2px}
-#cardSheet .mt{width:26px;height:33px;border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.55)}
+#cardSheet .cn{font:14px var(--body);color:#dff3e8;margin-bottom:8px}
+#cardSheet .tr{display:flex;flex-wrap:wrap;gap:8px 14px}
+#cardSheet .tg{display:flex;flex-direction:column;align-items:center;gap:4px}
+#cardSheet .tts{display:flex;gap:3px}
+#cardSheet .mt{width:var(--mt);height:calc(var(--mt) * 1.27);border-radius:calc(var(--mt) * .14);box-shadow:0 1px 3px rgba(0,0,0,.55)}
 #cardSheet .mt.need{opacity:.35}
 #cardSheet .mt.jk{box-shadow:0 0 0 2px #ffd36e}
-#cardSheet .tn{font:500 10.5px Oswald,var(--body);letter-spacing:.1em;text-transform:uppercase;color:#e9dcb8;border-top:2px solid rgba(233,220,184,.5);padding-top:2px;align-self:stretch;text-align:center}
+#cardSheet .tn{font:500 11.5px Oswald,var(--body);letter-spacing:.12em;text-transform:uppercase;color:#e9dcb8;border-top:2px solid rgba(233,220,184,.5);padding-top:3px;align-self:stretch;text-align:center}
 #cardSheet .tg.s0 .tn{border-color:#58a0ff} #cardSheet .tg.s1 .tn{border-color:#45d08a} #cardSheet .tg.s2 .tn{border-color:#ff6b5a}
-#cardSheet .cx{margin-top:6px;font:12px var(--body);color:#a9bfb2}
-#cardSheet .key{font-size:13px;color:#e2d8bb}
-#cardSheet .key b{color:#f3d891}
-@media (max-width:520px){#cardSheet .mt{width:20px;height:26px} #cardSheet .vb{width:46px;height:46px} #cardSheet .vb b{font-size:18px}}
+#cardSheet .cx{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:13px var(--body);color:#a9bfb2}
+#cardSheet .ctag{font:500 11px Oswald,var(--body);letter-spacing:.14em;text-transform:uppercase;color:#f3d891;border:1px solid rgba(216,183,106,.7);border-radius:999px;padding:2px 10px}
+#cardSheet > .row{position:sticky;bottom:0;padding-top:6px}
+@media (max-height:500px){#cardSheet .chead{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px} #cardSheet h2{font-size:22px} #cardSheet .cx-close{width:40px;height:40px} #cardSheet .key{font-size:12.5px} #cardSheet > .row{display:none}}
+@media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
 /* the hand coach: the hand itself lies on the felt in front of your rack; this is just a small label, top centre */
 #coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);max-width:min(560px,calc(100vw - 300px));
@@ -149,14 +164,15 @@ body.focusmode #who2{top:14px}
   color:#efe6cb;font:12px/1.25 var(--body);box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #coach .lamp{width:7px;height:7px;border-radius:50%;background:#ffd36e;box-shadow:0 0 8px #ffd36e}
 #coach #coTitle{font:14px var(--display);color:#f3dc9a;letter-spacing:.02em;white-space:nowrap}
-#coach #coMeta{color:#cfc5a8;white-space:nowrap}
+#coach #coMeta{color:#cfc5a8;white-space:nowrap;font:500 11.5px Oswald,var(--body);letter-spacing:.08em;text-transform:uppercase}
 #coach .conav{margin-left:auto;display:flex;align-items:center;gap:1px;color:#cfc5a8;font-size:11px}
-#coach .conav button{width:30px;height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:#f3dc9a;font:18px/1 var(--body);touch-action:manipulation}
-#coach .conav button:hover{background:rgba(255,255,255,.15)}
-#coach .conav button.cosort{width:auto;padding:0 10px;margin-right:6px;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase}
+#coach .conav button{width:30px;height:28px;border:1px solid rgba(216,183,106,.7);border-radius:8px;background:radial-gradient(120% 90% at 50% 0%,#2f8a63,#145a40 55%,#0a3527);color:#f3dc9a;font:17px/1 var(--display);touch-action:manipulation;margin-left:3px}
+#coach .conav button:hover{background:radial-gradient(120% 90% at 50% 0%,#38a174,#186a4b 55%,#0c3d2d)}
+#coach .conav button.cosort{width:auto;padding:0 12px;margin-right:6px;font:12px/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
+#coach .conav #coIdx{font:500 11px Oswald,var(--body);letter-spacing:.1em;margin-left:5px;color:#cfc5a8}
 #coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
 #coTip{flex-basis:100%;color:#e2d8bb;font-size:11.5px;padding-bottom:1px}
-#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
+#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
 @media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coach{max-width:calc(100vw - 260px);font-size:11px} #coach #coTitle{font-size:12.5px} #coTip{font-size:10.5px} #coach .conav button{width:28px;height:24px}}
 @media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
@@ -933,11 +949,11 @@ b.pn{font-weight:700;color:#fff3cf}
   <div id="coTip"></div>
 </div>
 <button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
-<section class="sheet" id="cardSheet" hidden aria-label="The card of American hands">
-  <h2>The Jade Table card</h2>
+<section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
+  <header class="chead"><div><div class="ck">American Mahjong</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>
   <div id="cardList"></div>
-  <div class="row"><button id="cardClose">Close</button></div>
+  <div class="row" hidden><button id="cardClose">Close</button></div>
 </section>
 <section class="sheet" id="rules" hidden>
   <h2>How this table plays</h2>

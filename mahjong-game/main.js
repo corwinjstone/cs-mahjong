@@ -295,8 +295,9 @@ function renderWho(st, view, me) {
 
 function btn(label, cls, fn, disabled) {
   // play calls (Mahjong, Kong, Pung, Chow, Pass) wear the logo's jade-and-gold plaque
-  const deco = /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing)/.test(label);
-  const b = h('button', { textContent: label, className: (cls || '') + (deco ? ' deco' + (/^(Pass|Keep playing)/.test(label) ? ' pass' : '') : ''), disabled: !!disabled });
+  const deco = /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing|Second Charleston|Stop and play|The card|Take joker)/.test(label);
+  const quiet = /^(Pass|Keep playing|Stop and play|The card)$/.test(label);   // the secondary choices, quieter
+  const b = h('button', { textContent: label, className: (cls || '') + (deco ? ' deco' + (quiet ? ' pass' : '') : ''), disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
@@ -662,6 +663,8 @@ function charlestonBar(st, me, out, msg) {
 // the card: every hand that wins, and the ones your tiles are nearest to
 function openCardSheet() { $('menu').hidden = true; renderCardSheet(); $('cardSheet').hidden = false; $('cardClose').focus({ preventScroll: true }); }
 $('cardClose').addEventListener('click', () => { $('cardSheet').hidden = true; });
+$('cardX').addEventListener('click', () => { $('cardSheet').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cardSheet').hidden) $('cardSheet').hidden = true; });
 $('cardBtn').addEventListener('click', openCardSheet);
 // a hand as real tiles, group by group, each group named underneath (Pair, Pung…); tiles can be marked
 // 'need' (faint) when the hand is matched against your own tiles
@@ -684,13 +687,14 @@ function renderCardSheet() {
   const best = new Map(); for (const f of near) if (!best.has(f.cc.hi)) best.set(f.cc.hi, f);
   const top3 = [...best.values()].slice(0, 3);
   const out = [];
-  const badge = hd => h('div', { className: 'vb' }, h('b', { textContent: String(hd.v) }), h('span', { textContent: hd.C ? 'concealed' : 'points' }));
+  const badge = hd => h('div', { className: 'vb' }, h('b', { textContent: String(hd.v) }), h('span', { textContent: 'points' }));
+  const tags = (hd, note) => h('div', { className: 'cx' }, ...[hd.C && h('span', { className: 'ctag', textContent: 'Concealed', title: 'No calling discards, except for Mahjong' }), note && h('span', { textContent: note })].filter(Boolean));
   if (top3.length) {
     out.push(h('div', { className: 'cs' }, 'Nearest to your tiles'));
     for (const f of top3) {
       const p = AMH.plan(st.hands[me], st.melds[me], f.cc), hd = p.hand;
       const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(sl => ({ id: sl.id, need: sl.id == null, joker: sl.joker })) }));
-      out.push(h('div', { className: 'ch near' }, badge(hd), h('div', { className: 'cb' }, h('div', { className: 'cn', textContent: hd.cat + ' · ' + (f.d ? f.d + (f.d === 1 ? ' tile' : ' tiles') + ' away' : 'complete') }), cardTileRow(groups))));
+      out.push(h('div', { className: 'ch near' }, badge(hd), h('div', { className: 'cb' }, h('div', { className: 'cn', textContent: hd.cat + ' · ' + (f.d ? f.d + (f.d === 1 ? ' tile' : ' tiles') + ' away' : 'complete') }), ...[cardTileRow(groups), hd.C && tags(hd, '')].filter(Boolean))));
     }
   }
   let cat = '';
@@ -699,7 +703,7 @@ function renderCardSheet() {
     const ex = AMH.exampleOf(hd.i), p = AMH.plan([], [], ex);
     const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(() => ({ id: null })) }));
     const note = handNote(hd);
-    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, cardTileRow(groups), note ? h('div', { className: 'cx', textContent: 'Shown in one example · ' + note }) : null)));
+    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, ...[cardTileRow(groups), (note || hd.C) && tags(hd, note ? 'Example shown · ' + note : '')].filter(Boolean))));
   }
   $('cardList').replaceChildren(...out);
 }
