@@ -80,6 +80,7 @@ function openTable(ref, initial) {
         return;
       }
       clearTimeout(slow);
+      t.heard = performance.now();
       const d = snap.data();
       if (t.state && (d.n || 0) < (t.state.n || 0)) return; // an older copy than the move we just made
       if (!t.state && d.call) lastCall = d.call.n;
@@ -90,6 +91,35 @@ function openTable(ref, initial) {
   }
   render();
 }
+// ---------- catching up when the live feed goes quiet ----------
+// A phone that sat in the lobby with its screen dimmed, or that left the game to send the invite, can take 20 or
+// 30 seconds to reconnect its live feed, so the deal (or a move) seems never to arrive. While waiting in the lobby
+// the game asks the database directly every second or so, during play whenever nothing has arrived for 4 seconds
+// on someone else's turn, and at once whenever the game comes back to the screen or the network returns.
+let catchingUp = false;
+async function catchUp(force) {
+  const t = table, st = t && t.state;
+  if (!t || t.local || !t.ref || !st || catchingUp || document.hidden) return;
+  const quiet = performance.now() - (t.heard || 0);
+  const me = mySeat(st);
+  const waiting = st.phase === 'lobby' ? quiet > 1200 : st.phase === 'over' ? quiet > 4000 : (quiet > 4000 && !(st.phase === 'play' && st.turn === me));
+  if (!force && !waiting) return;
+  catchingUp = true;
+  try {
+    const snap = await (t.ref.fetch || t.ref.get)();
+    if (table !== t || !snap || !snap.exists) return;
+    t.heard = performance.now();
+    const d = snap.data();
+    if (t.state && (d.n || 0) <= (t.state.n || 0) && d.phase === t.state.phase && JSON.stringify(d.seats) === JSON.stringify(t.state.seats) && d.variant === t.state.variant) return;
+    if (t.state && (d.n || 0) < (t.state.n || 0)) return;
+    t.state = keepNotes(d, t.state); render();
+  } catch (e) { /* the live feed will bring it */ }
+  finally { catchingUp = false; }
+}
+setInterval(() => catchUp(false), 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(true); });
+window.addEventListener('online', () => catchUp(true));
+window.addEventListener('focus', () => catchUp(true));
 // a same-move copy from the database can arrive without a call or Charleston note that the live room already brought:
 // keep those notes until the database catches up
 function keepNotes(d, old) {

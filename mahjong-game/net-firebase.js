@@ -40,6 +40,8 @@ export async function startFirebase(config) {
         set: d => fs.setDoc(ref, clean(d)),
         update: o => fs.updateDoc(ref, flatten(o)),
         get: async () => wrap(await fs.getDoc(ref)),
+        // straight from the server, skipping the local copy: used to catch up when the live feed has gone quiet
+        fetch: async () => wrap(await fs.getDocFromServer(ref)),
         // apply a move to the table as the database has it right now, so two moves made at once never erase each other;
         // fn edits a copy and returns false to make no change. Resolves the table as saved, or null.
         tx: fn => fs.runTransaction(store, async tx => {
