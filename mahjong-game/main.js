@@ -190,6 +190,7 @@ function render() {
   const st = table && table.state;
   if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
   const inGame = !!st && st.phase !== 'lobby';
+  if (inGame) callAlert(st);
   renderVersion(st || null);
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
@@ -583,7 +584,7 @@ async function sit(i) {
 
 // ---------- callouts and sound ----------
 let audio = null, muted = store.get('muted') === '1';
-window.addEventListener('pointerdown', () => { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } } }, { passive: true });
+window.addEventListener('pointerdown', () => { if (audio && audio.state === 'suspended') audio.resume().catch(() => {}); if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } } }, { passive: true });
 function clack() {
   if (!audio || muted) return;
   const n = audio.sampleRate * 0.05, buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
@@ -602,6 +603,57 @@ function chime(win) {
   });
 }
 let callTimer = 0;
+
+// ---------- the call alert: a bright little jade-bell tune when a discard is yours to call ----------
+// Calls get three rising bell notes; Mahjong gets a longer sparkle over a soft gong. It plays once per chance,
+// for you only (never for bots or other players), and phones give a short buzz too.
+let alertKey = '';
+function callAlert(st) {
+  const me = mySeat(st);
+  if (me < 0) return;
+  let kind = '', key = '';
+  if (st.phase === 'claim' && st.elig && st.elig[me] && !(st.claims && st.claims[me] && st.claims[me].n === st.n)) {
+    const o = G.claimOptions(st, me);
+    if (o && (o.win || o.pung || o.kong || o.quint || (o.chows && o.chows.length))) { kind = o.win ? 'win' : 'call'; key = 'c' + st.handNo + '.' + st.n; }
+  } else if (st.phase === 'play' && st.turn === me) {
+    const o = G.selfOptions(st, me);
+    if (o && o.win) { kind = 'win'; key = 'w' + st.handNo + '.' + st.n; }
+  }
+  if (!key || key === alertKey) return;
+  alertKey = key;
+  callSound(kind === 'win');
+  if (navigator.vibrate && !muted) try { navigator.vibrate(kind === 'win' ? [40, 60, 40, 60, 90] : [35, 50, 35]); } catch (e) {}
+}
+function callSound(win) {
+  if (!audio || muted) return;
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+  const ac = audio, now = ac.currentTime + 0.02;
+  const out = ac.createGain(); out.gain.value = 1.3; out.connect(ac.destination);
+  // a short shimmer tail, like a struck bell in a quiet room
+  const dl = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain();
+  dl.delayTime.value = 0.13; fb.gain.value = 0.28; wet.gain.value = 0.22;
+  dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(out);
+  // one bell: a pure tone plus a quieter, slightly inharmonic overtone that fades faster
+  const bell = (f, t, peak, len) => {
+    [[1, peak, len], [2.76, peak * 0.32, len * 0.45], [5.4, peak * 0.1, len * 0.22]].forEach(([m, a, l]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, t + l);
+      o.connect(g); g.connect(out); g.connect(dl); o.start(t); o.stop(t + l + 0.05);
+    });
+  };
+  if (!win) {
+    // G5, A5, D6: three steps up the pentatonic scale, quick and light
+    [[784, 0], [880, 0.09], [1175, 0.18]].forEach(([f, d], i) => bell(f, now + d, i === 2 ? 0.2 : 0.15, i === 2 ? 1.1 : 0.6));
+  } else {
+    // a soft low gong under a five-note sparkle that lands on a bright high E
+    const g = ac.createOscillator(), gg = ac.createGain();
+    g.type = 'sine'; g.frequency.setValueAtTime(196, now); g.frequency.exponentialRampToValueAtTime(188, now + 1.8);
+    gg.gain.setValueAtTime(0, now); gg.gain.linearRampToValueAtTime(0.16, now + 0.03); gg.gain.exponentialRampToValueAtTime(0.0008, now + 1.9);
+    g.connect(gg); gg.connect(out); g.start(now); g.stop(now + 2);
+    [[784, 0], [988, 0.08], [1175, 0.16], [1568, 0.24], [2637, 0.36]].forEach(([f, d], i) => bell(f, now + d, i === 4 ? 0.18 : 0.14, i === 4 ? 1.6 : 0.7));
+  }
+}
 
 // a row of tiles grouped into sets, for the scoreboard and the picture in picture
 function tileRow(groups, hi) {
