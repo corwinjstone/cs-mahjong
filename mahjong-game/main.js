@@ -208,7 +208,7 @@ function render() {
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
   if (st.phase !== 'charleston') chSel = []; else chSel = chSel.filter(id => me >= 0 && st.hands[me].includes(id));
   if (stage) stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder), me >= 0 && st.phase !== 'over' ? st.hands[me] : []);
-  if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + 3000; setTimeout(render, 3050); }
+  if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + WIN_TOUR; setTimeout(render, WIN_TOUR + 50); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
   avSync(st, me); renderWho(st, view, me); renderCoach(st, me); renderDock(me); renderActions(st, me); renderRack(st, me); renderResult(st, me); renderReview(st, me); renderChance(st, me);
@@ -669,6 +669,7 @@ function tileRow(groups, hi) {
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
 var pipTimer = 0, tourUntil = 0;
+var WIN_TOUR = 2000;   // how long the camera admires a winning hand before the score card
 // bots get a playful single name; the * marks them as bots
 const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pepper', 'Dumpling', 'Clover', 'Bao', 'Marmalade', 'Waffles', 'Sunny', 'Tofu', 'Pickles', 'Ginger', 'Lychee', 'Nutmeg', 'Boba', 'Kiwi'];
 function botName(st, taken = []) {
@@ -725,7 +726,7 @@ function announce(st) {
   if (c.type === 'deal' && G.isAmerican(st)) { toast('American Mahjong: first, the Charleston. Choose 3 tiles to pass.'); }
   if (!word) { clack(); return; }
   chime(c.type === 'win');
-  if (c.type === 'win' && c.seat >= 0) tourTo(st, c.seat, [...(st.hands[c.seat] || []), ...(st.melds[c.seat] || []).flatMap(x => x.tiles)], 3000);
+  if (c.type === 'win' && c.seat >= 0) tourTo(st, c.seat, [...(st.hands[c.seat] || []), ...(st.melds[c.seat] || []).flatMap(x => x.tiles)], WIN_TOUR);
   if (c.type === 'win' && c.seat >= 0) logCall(st, 'Mahjong', c.seat, null, st.result && st.result.self ? 'Won by self-draw' : st.result && st.result.from != null ? 'Won on ' + nameOf(st, st.result.from) + '’s discard' : 'Won the hand', true);
   if (c.type !== 'win' && c.type !== 'draw' && showPip(st, c)) return;
   const el = $('callout');
@@ -987,7 +988,11 @@ function drive() {
     });
   } else {
     const humans = Object.keys(st.elig || {}).filter(s => st.seats[s] && !st.seats[s].bot);
-    const allIn = humans.every(s => st.claims && st.claims[s] && st.claims[s].n === st.n);
+    const answered = s => st.claims && st.claims[s] && st.claims[s].n === st.n;
+    // Mahjong beats every other call, so once someone has called it, only players who could also win this tile
+    // are worth waiting for; nobody waits out the clock for a Pung that can't happen
+    const winCalled = humans.some(s => answered(s) && st.claims[s].type === 'win');
+    const allIn = humans.every(answered) || (winCalled && humans.every(s => answered(s) || !(G.claimOptions(st, +s) || {}).win));
     const wait = humans.length ? G.CLAIM_MS : 900;
     if ((host && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
       const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
@@ -1774,7 +1779,7 @@ const finger = (x, y) => `<g transform="translate(${x},${y})"><circle r="15" fil
 const TUT = [
   { t: 'Choose, then discard', p: 'Tap a tile to lift it. Tap it again to discard it. Drag a tile sideways to move it around your hand.',
     a: `<svg viewBox="0 0 260 130">${[0, 1, 2, 3, 4].map(i => tileSvg(20 + i * 46, 46, 40, i === 2 ? 16 : 0, i === 2, ['一', '二', '三', '四', '五'][i])).join('')}${finger(132, 92)}</svg>` },
-  { t: '8 seconds to call', p: 'When someone throws a tile you can use, a card offers Pung, Chow, Kong or Mahjong. You have 8 seconds to tap one, or tap Pass.',
+  { t: '15 seconds to call', p: 'When someone throws a tile you can use, a card offers Pung, Chow, Kong or Mahjong. You have 15 seconds to tap one, or tap Pass.',
     a: `<svg viewBox="0 0 260 130"><circle cx="60" cy="65" r="44" fill="none" stroke="rgba(226,194,122,.25)" stroke-width="8"/><circle cx="60" cy="65" r="44" fill="none" stroke="${G1}" stroke-width="8" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="70" transform="rotate(-90 60 65)"/><text x="60" y="76" text-anchor="middle" font-size="32" font-family="Georgia,serif" fill="${G1}">15</text><rect x="128" y="30" width="112" height="34" rx="17" fill="#1f7a56" stroke="${G1}"/><text x="184" y="53" text-anchor="middle" font-size="15" font-weight="700" font-family="sans-serif" fill="${IV}">PUNG</text><rect x="128" y="74" width="112" height="34" rx="17" fill="none" stroke="rgba(226,194,122,.6)"/><text x="184" y="97" text-anchor="middle" font-size="15" font-family="sans-serif" fill="${G1}">PASS</text></svg>` },
   { t: 'Look around the table', p: 'Double-tap any tiles to lean in, and again to go closer. Double-tap the bare felt to come back to your hand. Pinch to zoom.',
     a: `<svg viewBox="0 0 260 130"><path d="M30 110 L70 30 L190 30 L230 110 Z" fill="#0f5a41" stroke="${G1}" stroke-width="2"/>${[0, 1, 2].map(i => tileSvg(104 + i * 18, 60, 16)).join('')}<circle cx="130" cy="70" r="34" fill="none" stroke="${G2}" stroke-width="2.5" stroke-dasharray="5 5"><animate attributeName="r" values="26;38;26" dur="2s" repeatCount="indefinite"/></circle>${finger(200, 98)}${finger(60, 98)}</svg>` },
