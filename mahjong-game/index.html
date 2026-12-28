@@ -159,22 +159,43 @@ body.focusmode #who2{top:14px}
 @media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
 /* the hand coach: the hand itself lies on the felt in front of your rack; this is just a small label, top centre */
-#coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);max-width:min(560px,calc(100vw - 300px));
-  display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;background:rgba(5,30,22,.72);border:1px solid rgba(216,183,106,.45);border-radius:14px;padding:4px 6px 5px 12px;
-  color:#efe6cb;font:12px/1.25 var(--body);box-shadow:0 6px 18px rgba(0,0,0,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-#coach .lamp{width:7px;height:7px;border-radius:50%;background:#ffd36e;box-shadow:0 0 8px #ffd36e}
-#coach #coTitle{font:14px var(--display);color:#f3dc9a;letter-spacing:.02em;white-space:nowrap}
-#coach #coMeta{color:#cfc5a8;white-space:nowrap;font:500 11.5px Oswald,var(--body);letter-spacing:.08em;text-transform:uppercase}
-#coach .conav{margin-left:auto;display:flex;align-items:center;gap:1px;color:#cfc5a8;font-size:11px}
-#coach .conav button{width:30px;height:28px;border:1px solid rgba(216,183,106,.7);border-radius:8px;background:radial-gradient(120% 90% at 50% 0%,#2f8a63,#145a40 55%,#0a3527);color:#f3dc9a;font:17px/1 var(--display);touch-action:manipulation;margin-left:3px}
-#coach .conav button:hover{background:radial-gradient(120% 90% at 50% 0%,#38a174,#186a4b 55%,#0c3d2d)}
-#coach .conav button.cosort{width:auto;padding:0 12px;margin-right:6px;font:12px/1 var(--display);letter-spacing:.16em;text-transform:uppercase}
-#coach .conav #coIdx{font:500 11px Oswald,var(--body);letter-spacing:.1em;margin-left:5px;color:#cfc5a8}
+#coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 22px;width:max-content;max-width:calc(100vw - 40px);
+  border:solid transparent;border-width:14px 18px;border-image:url(ui/coach_frame.png) 60 64 fill / 14px 18px stretch;padding:4px 10px 4px;color:#efe6cb;
+  filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
 #coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
-#coTip{flex-basis:100%;color:#e2d8bb;font-size:11.5px;padding-bottom:1px}
+#coach .cohd{display:grid;gap:6px;justify-items:start}
+#coach .cot{display:flex;align-items:center;gap:8px}
+#coach .orb{width:20px;height:20px}
+#coach #coTitle{font:22px/1.1 var(--display);color:#f0d79b;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.45);white-space:nowrap}
+#coach .cochips{display:flex;gap:6px;flex-wrap:wrap}
+#coach .chip{display:inline-flex;align-items:center;gap:5px;border:solid transparent;border-width:6px 9px;padding:0 3px;font:500 13px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:#efe6cb;white-space:nowrap}
+#coach .chip.teal{border-image:url(ui/chip_teal.png) 20 24 fill / 6px 9px stretch}
+#coach .chip.gold{border-image:url(ui/chip_gold.png) 20 24 fill / 6px 9px stretch;color:#f6e3ad}
+#coach .chip img{height:16px;width:auto}
+#coach .chip[hidden]{display:none}
+#coach .conav{display:flex;align-items:center;gap:8px;justify-self:end}
+#coach .imgbtn{flex:none;border:0;background:none;padding:0;cursor:pointer;line-height:0;touch-action:manipulation;transition:transform .12s ease,filter .12s ease}
+#coach .imgbtn:hover{filter:brightness(1.12)} #coach .imgbtn:active{transform:scale(.96)}
+#coach .imgbtn.arrange img{height:44px} #coach .imgbtn.sq img{height:36px} #coach .imgbtn.x img{height:32px}
+#coach #coIdx{font:20px var(--display);color:#efe6cb;min-width:44px;text-align:center}
+#coTip{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font:15px var(--body);color:#efe6cb}
+#coTip img{height:20px} #coTip img[hidden]{display:none}
+@media (max-height:500px){#coach{border-width:10px 14px;border-image-width:10px 14px;gap:2px 14px;padding:2px 6px} #coach #coTitle{font-size:16px} #coach .orb{width:15px;height:15px}
+  #coach .chip{font-size:10.5px;border-width:4px 7px;border-image-width:4px 7px} #coach .chip img{height:12px}
+  #coach .imgbtn.arrange img{height:32px} #coach .imgbtn.sq img{height:28px} #coach .imgbtn.x img{height:25px} #coach #coIdx{font-size:15px;min-width:34px}
+  #coTip{font-size:12px} #coTip img{height:15px}}
+@media (max-width:700px) and (min-height:501px){#coach{max-width:calc(100vw - 16px)}}
+/* the Charleston buttons: Corwin's plaque design, with the words set in the game's serif */
+button.plaque{position:relative;border:solid transparent;border-width:18px 40px;border-image:url(ui/btn_frame.png) 92 196 fill / 18px 40px stretch;background:none;
+  min-height:62px;padding:2px 4px;font:21px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;
+  color:#ecd08a;text-shadow:0 1px 0 #fff3c6,0 2px 2px rgba(0,0,0,.65);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:filter .12s ease,transform .12s ease}
+button.plaque:hover{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) brightness(1.1)} button.plaque:active{transform:scale(.98)}
+button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)) saturate(.7)}
+@media (max-height:500px){button.plaque{min-height:40px;border-width:10px 22px;border-image-width:10px 22px;font-size:13px;letter-spacing:.1em}}
 #coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
-@media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coach{max-width:calc(100vw - 260px);font-size:11px} #coach #coTitle{font-size:12.5px} #coTip{font-size:10.5px} #coach .conav button{width:28px;height:24px}}
+@media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
 @media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
 </style>
 <header id="bar">
@@ -944,9 +965,12 @@ b.pn{font-weight:700;color:#fff3cf}
   </div>
 </section>
 <div id="coach" hidden role="region" aria-label="Hand coach">
-  <span class="lamp" aria-hidden="true"></span><b id="coTitle"></b><span id="coMeta"></span>
-  <span class="conav"><button id="coSort" class="cosort">Arrange</button><button id="coPrev" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" aria-label="Next hand">›</button><button id="coHide" aria-label="Hide the coach">×</button></span>
-  <div id="coTip"></div>
+  <div class="cohd">
+    <div class="cot"><img class="orb" src="ui/ic_orb.png" alt=""><b id="coTitle"></b></div>
+    <div class="cochips"><span class="chip teal"><img src="ui/ic_tile.png" alt=""><span id="coAway"></span></span><span class="chip gold"><img src="ui/ic_coin.png" alt=""><span id="coPts"></span></span><span class="chip teal" id="coConc" hidden>Concealed</span></div>
+  </div>
+  <span class="conav"><button id="coSort" class="imgbtn arrange"><img src="ui/co_arrange.png" alt="Arrange"></button><button id="coPrev" class="imgbtn sq" aria-label="Previous hand"><img src="ui/co_prev.png" alt=""></button><span id="coIdx"></span><button id="coNext" class="imgbtn sq" aria-label="Next hand"><img src="ui/co_next.png" alt=""></button><button id="coHide" class="imgbtn sq x" aria-label="Hide the coach"><img src="ui/co_close.png" alt=""></button></span>
+  <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
 </div>
 <button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">

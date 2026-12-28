@@ -295,9 +295,11 @@ function renderWho(st, view, me) {
 
 function btn(label, cls, fn, disabled) {
   // play calls (Mahjong, Kong, Pung, Chow, Pass) wear the logo's jade-and-gold plaque
-  const deco = /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing|Second Charleston|Stop and play|The card|Take joker)/.test(label);
-  const quiet = /^(Pass|Keep playing|Stop and play|The card)$/.test(label);   // the secondary choices, quieter
-  const b = h('button', { textContent: label, className: (cls || '') + (deco ? ' deco' + (quiet ? ' pass' : '') : ''), disabled: !!disabled });
+  // the Charleston's buttons wear Corwin's plaque design
+  const plaque = /^(Pass 3 |Second Charleston|Stop and play|The card)/.test(label);
+  const deco = !plaque && /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing|Take joker)/.test(label);
+  const quiet = /^(Pass|Keep playing)$/.test(label);   // the secondary choices, quieter
+  const b = h('button', { textContent: label, className: (cls || '') + (plaque ? ' plaque' : deco ? ' deco' + (quiet ? ' pass' : '') : ''), disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
@@ -734,16 +736,19 @@ function renderCoach(st, me) {
   box.hidden = false;
   $('coIdx').textContent = (i + 1) + ' / ' + opts.length;
   $('coTitle').textContent = p.need ? hd.cat : 'Mahjong!';
-  $('coMeta').textContent = (p.need ? p.need + ' away' : 'complete') + ' · ' + hd.v + ' pts' + (hd.C ? ' · concealed' : '');
+  $('coAway').textContent = p.need ? p.need + ' away' : 'complete';
+  $('coPts').textContent = hd.v + ' pts';
+  $('coConc').hidden = !hd.C;
   // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
   let sug = [];
-  if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTip').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; }
-  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTip').textContent = 'Glowing coral: a good discard (' + names(sug) + ')'; }
-  else if (myTurn) $('coTip').textContent = 'Your tiles make this hand. Press Mahjong!';
+  if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; $('coCoral').hidden = false; }
+  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTipT').textContent = 'Glowing coral: a good discard (' + names(sug) + ')'; $('coCoral').hidden = false; }
+  else if (myTurn) { $('coTipT').textContent = 'Your tiles make this hand. Press Mahjong!'; $('coCoral').hidden = true; }
   else {
     const need = new Map(); for (const gr of p.groups) for (const sl of gr.slots) if (sl.id == null) need.set(gr.k, (need.get(gr.k) || 0) + 1);
-    $('coTip').textContent = need.size ? 'Watch for ' + [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') : 'Complete!';
+    $('coCoral').hidden = true;
+    $('coTipT').textContent = need.size ? 'Watch for ' + [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') : 'Complete!';
   }
   if (stage) {
     // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
