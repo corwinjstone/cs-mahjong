@@ -14,7 +14,9 @@ const qx = a => new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), a);
 const Q_UP = qx(-Math.PI / 2), Q_DOWN = qx(Math.PI / 2), Q_MINE = qx(-0.34), Q_THEIRS = qx(-0.1);
 const Q_HIDE = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI).premultiply(qx(-0.34));
 
-export function layoutState(st, me, sel, hideOwn, order) {
+// flat: the 2D view from straight above. Every hand lies flat on the felt: yours face up so you can read it from
+// above, everyone else's face down (backs up), so their tiles are still never shown.
+export function layoutState(st, me, sel, hideOwn, order, flat = false) {
   const out = new Map();
   const act = st.active || [], len = act.length;
   const meIdx = Math.max(0, act.indexOf(me));
@@ -37,7 +39,10 @@ export function layoutState(st, me, sel, hideOwn, order) {
     const n = hand.length, total = n * P + (gap ? 0.14 : 0), x0 = -total / 2 + P / 2;
     hand.forEach((id, i) => {
       const x = x0 + i * P + (gap && i === n - 1 ? 0.14 : 0);
+      const picked = Array.isArray(sel) ? sel.includes(id) : id === sel;
       if (over) put(id, v, x, D / 2, HZ, Q_UP);
+      else if (flat && mine) put(id, v, x, D / 2 + (picked ? 0.04 : 0), HZ - 0.12 - (picked ? 0.16 : 0), hideOwn ? Q_DOWN : Q_UP, hideOwn);
+      else if (flat) put(id, v, x, D / 2, HZ - 0.12, Q_DOWN, true);
       else if (mine) put(id, v, x, H / 2 + 0.02 + ((Array.isArray(sel) ? sel.includes(id) : id === sel) ? 0.14 : 0), HZ, hideOwn ? Q_HIDE : Q_MINE, hideOwn);
       else put(id, v, x, H / 2 + 0.01, HZ, Q_THEIRS, true); // another player's concealed hand: no face, from any angle
     });
@@ -291,12 +296,20 @@ export class Stage {
   }
   // play moments: slide the picture down so your hand sits low on screen, below the call card
   setPlay(on) { this.playT = on ? 1 : 0; }
+  // the 2D view: the camera straight above the table, your side at the bottom of the screen
+  setFlat(on) {
+    on = !!on;
+    if (on === !!this.flatOn) return;
+    this.flatOn = on; this.flatT = on ? 1 : 0;
+    if (on) { this.unfocus(); this.setZoom(0); }
+  }
   setZoom(z) { this.zoomT = Math.max(0, Math.min(1, z)); if (this.onZoom) this.onZoom(this.zoomT); }
 
   // lean over one part of the table, looking from the side of the seat that owns it so its tiles read upright
   // owner: which side of the table the tiles belong to (0 you, 1 right, 2 across, 3 left, -1 nobody).
   // The camera looks from that side, so the tiles read upright.
   focusOn(p, dist, owner = -1, opts = {}) {
+    if (this.flatOn) return;   // the 2D view stays put
     this.aerial = !!opts.aerial;
     if (!opts.tour) { clearTimeout(this._tourT); this._tour = null; }
     const ax = Math.abs(p.x), az = Math.abs(p.z);
@@ -596,6 +609,7 @@ export class Stage {
 
   // hold 0: go there and stay
   tourTiles(ids, hold = 3000, shift = null) {
+    if (this.flatOn) return false;
     const c = new T.Vector3(), votes = [0, 0, 0, 0]; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const id of ids) {
       const g = this.tiles.get(id); if (!g || !g.visible) continue;
@@ -711,7 +725,20 @@ export class Stage {
       this.camPos.set(tgt.x + r * Math.sin(ang), y, tgt.z + r * Math.cos(ang));
       this.camTarget.copy(tgt);
     }
-    const amp = (this.dist + (this.closeDist - this.dist) * z) * 0.16 * (1 - z * 0.6) * (1 - f * 0.7);
+    // the 2D view: rise to straight above the middle of the table, far enough up that every side fits in the
+    // part of the screen that's free (below the top bar, above your rack)
+    this.flat = (this.flat || 0) + ((this.flatT || 0) - (this.flat || 0)) * (1 - Math.exp(-dt * 5));
+    const fl = this.flat * this.flat * (3 - 2 * this.flat);
+    if (fl > 0.0005) {
+      const w = this.canvas.clientWidth || 800, h = this.canvas.clientHeight || 600, r = (this.freeRect && this.freeRect()) || { x0: 0, x1: w, y0: 0, y1: h };
+      const rw = Math.max(120, r.x1 - r.x0), rh = Math.max(120, r.y1 - r.y0), tn = Math.tan((this.cam.fov * Math.PI) / 360);
+      // the table and its four racks span about 9.6 units each way; fit that into the free space
+      const d = Math.max((9.6 * h) / (2 * tn * rh), (9.6 * h) / (2 * tn * rw));
+      this._flP = this._flP || new T.Vector3(); this._flT = this._flT || new T.Vector3();
+      this._flP.set(0, d, 0.02); this._flT.set(0, 0, 0);
+      this.camPos.lerp(this._flP, fl); this.camTarget.lerp(this._flT, fl);
+    }
+    const amp = (this.dist + (this.closeDist - this.dist) * z) * 0.16 * (1 - z * 0.6) * (1 - f * 0.7) * (1 - fl);
     this.cam.position.set(this.camPos.x + hd.x * amp, this.camPos.y + hd.y * amp * 0.5, this.camPos.z);
     this.cam.lookAt(this.camTarget);
     this.play = (this.play || 0) + ((this.playT || 0) - (this.play || 0)) * (1 - Math.exp(-dt * 6));
@@ -721,14 +748,14 @@ export class Stage {
     // thing you're looking at sits centred in what you can see. Otherwise: the table lifted above the rack.
     const W = this.canvas.clientWidth || 1, H = this.canvas.clientHeight || 1, portrait = H > W, ks = 1 - Math.exp(-dt * 5);
     let tx = 0, ty = this.liftT || 0;
-    if ((this.focusT > 0.5 || this._tour) && this.freeRect) {
+    if ((this.focusT > 0.5 || this._tour || this.flatOn) && this.freeRect) {
       const f = this.freeRect();
       if (f) { tx = W / 2 - (f.x0 + f.x1) / 2; ty = H / 2 - (f.y0 + f.y1) / 2; }
     }
     this.offX = (this.offX || 0) + (tx - (this.offX || 0)) * ks; this.offY = (this.offY || 0) + (ty - (this.offY || 0)) * ks;
     const shifting = Math.abs(this.offX) > 0.5 || Math.abs(this.offY) > 0.5;
     if (this.play > 0.002 || shifting) {
-      this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
+      this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (1 - fl) * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
     } else if (this._offset) { this.cam.clearViewOffset(); this._offset = false; }
     if (this.plates && t - (this._plT || 0) > 240) { this._plT = t; for (const pl of this.plates) if (pl && pl.mesh.visible && pl.info.av) this._drawPlate(pl); }
     this._moveHints(t); this._moveGhost();
@@ -792,7 +819,7 @@ export class Stage {
     let down = null, pinch = null;
     const pts = new Map();
     const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    const zoomBy = dz => { if (this.focused) { this.focusDist = Math.max(1.6, Math.min(this.far || 8, this.focusDist * (1 - dz))); this._aimFocus(); } else this.setZoom(this.zoomT + dz); };
+    const zoomBy = dz => { if (this.flatOn) return; if (this.focused) { this.focusDist = Math.max(1.6, Math.min(this.far || 8, this.focusDist * (1 - dz))); this._aimFocus(); } else this.setZoom(this.zoomT + dz); };
     c.addEventListener('wheel', e => { e.preventDefault(); zoomBy(-e.deltaY * 0.0015); }, { passive: false });
     // iPhone and iPad: Safari (and Chrome, which uses Safari's engine there) take a two-finger pinch for page zoom
     // and cancel the pointer stream, so read the pinch from touch events and keep the gesture for the table
@@ -855,6 +882,8 @@ export class Stage {
             clearTimeout(this._centerTimer);
             const again = this.focused && plate.position.distanceTo(this.focusP) < 0.8;
             this.focusOn(plate.position.clone(), again ? this.focusDist * 0.72 : 2.1, (plate.userData.plateV + 2) % 4);
+          } else if (dbl && this.flatOn) {
+            /* the 2D view doesn't lean in */
           } else if (dbl) {
             // double tap on or near tiles: lean in (closer each time). On bare felt: back to your hand.
             clearTimeout(this._centerTimer);

@@ -24,6 +24,8 @@ function toast(msg) {
 // ---------- 3D stage ----------
 const sc = await import('./scene.js').catch(() => null);
 let stage = null;
+// 2D or 3D: the 2D view looks straight down on the table, with your hand big in the rack at the bottom
+var view2d = store.get('view') === '2d';
 if (sc) { try { stage = new sc.Stage($('stage')); } catch (e) { stage = null; } }
 if (!stage) toast('The 3D table could not start in this browser.');
 
@@ -34,6 +36,7 @@ var STATS = null;   // play statistics for the dashboard, website only (stats.js
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
 var AV = { room: null, roomName: '', joining: false, stream: null, cam: false, mic: false, seat: -1, st: null,
   frames: {}, lastFrame: {}, talkUntil: {}, avEls: {}, ctl: null, vTimer: 0, actx: null, pctx: null, proc: null, next: {}, hang: 0 };
+const heardCalls = new Set(); let heardHand = '', heardMax = -1;
 let db = null, canWrite = true, table = null, sel = null, chSel = [], lastCall = -1, lastN = -1, nAt = 0, pendingCode = null;
 let uid = store.get('uid') || 'p' + Math.random().toString(36).slice(2, 10);
 store.set('uid', uid);
@@ -222,12 +225,13 @@ function render() {
   const inGame = !!st && st.phase !== 'lobby';
   if (inGame) callAlert(st);
   renderVersion(st || null);
+  $('viewTog').hidden = !stage || !inGame;
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
   $('leaveBtn').hidden = !table;
   $('wallChip').hidden = !inGame; if (inGame) { $('wallChip').replaceChildren(h('b', { textContent: String(st.wall.length) })); $('wallChip').setAttribute('aria-label', st.wall.length + ' tiles left in the wall'); }
   if (!inGame) {
-    if (stage && demo) stage.show(sc.layoutState(demo, 0, null, false), []);
+    if (stage && demo) { stage.setFlat(false); stage.show(sc.layoutState(demo, 0, null, false), []); }
     for (let v = 0; v < 4; v++) $('who' + v).hidden = true;
     $('actions').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
     if (st) renderLobby(st);
@@ -237,7 +241,7 @@ function render() {
   if (sel != null && !(me >= 0 && st.hands[me].includes(sel))) sel = null;
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
   if (st.phase !== 'charleston') chSel = []; else chSel = chSel.filter(id => me >= 0 && st.hands[me].includes(id));
-  if (stage) stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder), me >= 0 && st.phase !== 'over' ? st.hands[me] : []);
+  if (stage) { stage.setFlat(view2d); stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder, view2d), me >= 0 && st.phase !== 'over' ? st.hands[me] : []); }
   if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + WIN_TOUR; setTimeout(render, WIN_TOUR + 50); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
@@ -245,7 +249,20 @@ function render() {
   if (cardOpen && cardSig && !cardSig.startsWith(st.n + '|') && !(me >= 0 && G.claimOptions(st, me))) closeCard();
   renderCard(st);
   syncPlayView();
-  if (st.call && st.call.n !== lastCall) { lastCall = st.call.n; announce(st); }
+  // each call is announced (callout, sound, camera flight) once. A copy of the table that arrives late, or a
+  // move that is undone and redone while devices agree on it, can bring the same call back several times; it
+  // is never played again, and a call older than the newest one already shown is never played at all
+  if (st.call && st.call.n !== lastCall) {
+    lastCall = st.call.n;
+    const key = st.code + '|' + st.handNo + '|' + st.call.n + '|' + st.call.type + '|' + st.call.seat;
+    const hk = st.code + '|' + st.handNo;
+    if (!heardCalls.has(key) && !(hk === heardHand && st.call.n < heardMax)) {
+      heardCalls.add(key); if (heardCalls.size > 400) heardCalls.clear();
+      if (hk !== heardHand) { heardHand = hk; heardMax = -1; }
+      heardMax = Math.max(heardMax, st.call.n);
+      announce(st);
+    }
+  }
   seedLog(st);
   if (st.n !== lastN) { lastN = st.n; nAt = performance.now(); }
 }
@@ -729,8 +746,12 @@ function botName(st, taken = []) {
 }
 // the camera flies over to whoever just completed a set (or won), you included, and looks down on it,
 // with the picture slid aside so the set isn't hidden under the call card
+let lastTour = { key: '', at: 0 };
 function tourTo(st, s, ids, hold) {
   if (!stage) return;
+  const tk = [...ids].sort((a, b) => a - b).join(',');
+  if (tk === lastTour.key && performance.now() - lastTour.at < hold + 2500) return;
+  lastTour = { key: tk, at: performance.now() };
   if (document.body.classList.contains('playing-call')) return;   // you have a play to make
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const W = innerWidth, H = innerHeight, pip = $('pip').getBoundingClientRect();
@@ -1105,6 +1126,15 @@ if (stage) {
   stage.onZoom = z => $('zoomBtn').setAttribute('aria-pressed', String(z > 0.5));
   $('zoomBtn').addEventListener('click', () => stage.setZoom(stage.zoomT > 0.5 ? 0 : 1));
   $('sortBtn').addEventListener('click', sortHand);
+  // 2D / 3D: the switch in the top bar (shown once a hand is dealt) and the same choice in the menu
+  const setView = (v, quiet) => {
+    view2d = v === '2d'; store.set('view', view2d ? '2d' : '3d');
+    for (const b of document.querySelectorAll('#viewTog button, #menuView button')) b.setAttribute('aria-checked', String(b.dataset.view === (view2d ? '2d' : '3d')));
+    document.body.classList.toggle('v2d', view2d);
+    if (!quiet) { rackSig = ''; render(); }
+  };
+  for (const b of document.querySelectorAll('#viewTog button, #menuView button')) b.addEventListener('click', () => setView(b.dataset.view));
+  setView(view2d ? '2d' : '3d', true);
   const env = store.get('env') || 'cafe';
   $('envSel').value = env;
   stage.setEnv($('envSel').value);
@@ -1431,6 +1461,15 @@ function syncPlayView() {
   const lc = $('lastCard'), ch = $('chance');
   const moment = (!lc.hidden && !!lc.querySelector('.calls')) || !ch.hidden;
   document.body.classList.toggle('playing-call', moment);
+  // the camera only moves for a moment that holds: a card that opens and closes again within a fraction of a
+  // second (a copy of the table arriving late) doesn't swing the view in and out
+  clearTimeout(playViewT);
+  if (moment !== !!playView) { playViewT = setTimeout(applyPlayView, moment ? 180 : 350); return; }
+}
+var playViewT = 0;
+function applyPlayView() {
+  const lc = $('lastCard'), ch = $('chance');
+  const moment = (!lc.hidden && !!lc.querySelector('.calls')) || !ch.hidden;
   if (moment && !playView) {
     playView = { zoom: stage.zoomT };
     if (stage.focused) stage.unfocus();
@@ -1742,7 +1781,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('namePa
 var rackSig = '', rackDrag = null;
 const UPRIGHT = matchMedia('(orientation:portrait) and (max-width:600px)');
 function renderRack(st, me) {
-  const rack = $('rack'), on = !!stage && UPRIGHT.matches && me >= 0 && st && ['play', 'claim', 'charleston'].includes(st.phase) && myOrder.length > 0;
+  const rack = $('rack'), on = !!stage && (UPRIGHT.matches || view2d) && me >= 0 && st && ['play', 'claim', 'charleston'].includes(st.phase) && myOrder.length > 0;
   document.body.classList.toggle('rackon', on);
   if (!on) { rack.hidden = true; rackSig = ''; if (stage) stage.setLift(0); return; }
   rack.hidden = false;
