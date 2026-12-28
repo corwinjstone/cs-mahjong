@@ -197,12 +197,20 @@ button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px r
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
 @media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
 @media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
+/* the 2D / 3D switch in the top bar: a small jade-and-gold pill */
+.vtog{display:flex;align-items:center;height:40px;padding:3px;border-radius:12px;border:1px solid rgba(216,183,106,.7);background:rgba(6,34,25,.82);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35);margin-right:6px}
+.vtog button{min-width:44px;height:32px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#d8c48e;font:600 14px var(--display);letter-spacing:.06em;cursor:pointer}
+.vtog button[aria-checked="true"]{background:linear-gradient(#e7cf8c,#b8923f);color:#14281f;box-shadow:0 1px 0 rgba(255,255,255,.35) inset}
+.vtog button:focus-visible{outline:2px solid #f3dc9a;outline-offset:1px}
+@media (max-height:500px){.vtog{height:34px}.vtog button{height:26px;min-width:38px;font-size:12.5px}}
+body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
 </style>
 <header id="bar">
   <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu"></button>
   <img class="brand" src="brand/wordmark2.png" alt="Mahjong at the Jade Table">
   <span class="wallp" id="wallChip" hidden></span>
   <span class="sp"></span>
+  <div class="vtog" id="viewTog" role="radiogroup" aria-label="Table view" hidden><button role="radio" data-view="2d" aria-checked="false" title="Look straight down on the table">2D</button><button role="radio" data-view="3d" aria-checked="true" title="Sit at the table">3D</button></div>
   <button id="logBtn" class="icon fsf" aria-label="Calls and scores" aria-expanded="false" aria-controls="log" title="Calls and scores">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/></svg>
     <span class="badge" id="logBadge" hidden></span>
@@ -256,6 +264,7 @@ button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px r
   <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
   <p class="mnote" id="menuVerNote"></p>
   <div class="hd">View</div>
+  <div class="vpick" id="menuView" role="radiogroup" aria-label="Table view"><button role="radio" data-view="3d" aria-checked="true">3D at the table</button><button role="radio" data-view="2d" aria-checked="false">2D from above</button></div>
   <button id="zoomBtn" aria-pressed="false" title="Zoom in on your hand (or pinch, or scroll)">Zoom to hand</button>
   <button id="sortBtn" title="Put your hand back in suit order">Sort hand</button>
   <button id="tiltBtn" aria-pressed="false" title="Move the view by tilting this device">Tilt view</button>
