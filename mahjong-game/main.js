@@ -83,12 +83,22 @@ function openTable(ref, initial) {
       const d = snap.data();
       if (t.state && (d.n || 0) < (t.state.n || 0)) return; // an older copy than the move we just made
       if (!t.state && d.call) lastCall = d.call.n;
-      t.state = d;
+      t.state = keepNotes(d, t.state);
       store.set('code', d.code || '');
       render();
     }, () => { clearTimeout(slow); if (table === t) toast('Lost the connection to this table. Leave and join again.'); });
   }
   render();
+}
+// a same-move copy from the database can arrive without a call or Charleston note that the live room already brought:
+// keep those notes until the database catches up
+function keepNotes(d, old) {
+  if (!old || (d.n || 0) !== (old.n || 0)) return d;
+  let out = null;
+  const keep = (f, ok) => { const o = old[f] || {}; for (const s in o) if (ok(o[s]) && !(d[f] && d[f][s])) { out = out || clone(d); out[f] = out[f] || {}; out[f][s] = o[s]; } };
+  keep('claims', c => c && c.n === d.n);
+  if (d.ch) { keep('chp', p => p && p.k === chKey(d)); keep('chv', v => v && v.k === chKey(d)); }
+  return out || d;
 }
 // replace the whole table (a move by whoever's turn it is, or the host settling calls)
 function commit(fn) {
@@ -97,16 +107,77 @@ function commit(fn) {
   const d = clone(t.state);
   if (fn(d) === false) return;
   t.state = d; render();
-  if (t.ref) t.q = t.q.then(() => t.ref.set(d)).catch(writeErr);
+  if (!t.ref) return;
+  fastSend({ k: 's', d });
+  // on the website the move is re-applied to the table as the database has it, so a call or move someone else
+  // saved a moment ago is never written over; Claude's database has no transactions, so there it is saved as is
+  if (t.ref.tx) t.q = t.q.then(() => t.ref.tx(fn)).then(saved => {
+    if (table !== t) return;
+    if (saved) { if (t.state && (saved.n || 0) >= (t.state.n || 0)) { t.state = saved; render(); } return; }
+    // someone else moved first and this move no longer applies: take the table as it really is
+    return t.ref.get().then(snap => { if (table === t && snap.exists) { t.state = snap.data(); render(); } });
+  }).catch(writeErr);
+  else t.q = t.q.then(() => t.ref.set(d)).catch(writeErr);
 }
 // merge a few fields (taking a seat, answering a call) so players never overwrite each other
 function patch(o) {
   const t = table;
   if (!t || !t.state) return;
-  const d = clone(t.state); merge(d, o);
+  const base = t.state.n || 0, d = clone(t.state); merge(d, o);
   t.state = d; render();
-  if (t.ref) t.q = t.q.then(() => t.ref.update(o)).catch(writeErr);
+  if (t.ref) { fastSend({ k: 'p', n: base, o }); t.q = t.q.then(() => t.ref.update(o)).catch(writeErr); }
 }
+
+// ---------- the fast lane: inside Claude, every move also goes straight to the others at the table ----------
+// The shared database can take many seconds to show one player's move to the others. Everyone at an online table
+// also joins the table's live room, and each move is sent there the moment it is made. The database stays the
+// record (it catches up anyone who joined late or missed a message); the room only makes moves show up at once.
+const FAST = { room: null, name: '', joining: false };
+function fastSend(m) {
+  const t = table, r = FAST.room;
+  if (!r || !t || !t.state || FAST.name !== fastName(t.state)) return;
+  let out = { c: String(t.state.code), ...m };
+  // a message carries at most 4 KB: a bigger table just tells the others to fetch the new move now
+  if (new Blob([JSON.stringify(out)]).size > 3900) out = { c: out.c, k: 'n', n: m.k === 's' ? m.d.n : (t.state.n || 0) };
+  try { r.emit('mv', out).catch(() => {}); } catch (e) { /* the database still carries it */ }
+}
+const fastName = st => (st && st.code ? 'mjt-' + String(st.code).toLowerCase() : '');
+function fastHear(msg) {
+  if (msg.sameTab) return;
+  const t = table, m = msg.data;
+  if (!t || !t.state || t.local || !m || typeof m !== 'object' || String(m.c) !== String(t.state.code)) return;
+  // only people seated at this table (or its host) may move it
+  const st = t.state, by = msg.by;
+  if (!by || !(st.host === by || [0, 1, 2, 3].some(i => st.seats[i] && st.seats[i].uid === by))) return;
+  if (m.k === 's' && m.d && typeof m.d === 'object' && Array.isArray(m.d.hands) && (m.d.n || 0) > (st.n || 0) && String(m.d.code) === String(st.code)) {
+    t.state = m.d; render();
+  } else if (m.k === 'p' && m.o && typeof m.o === 'object' && (m.n || 0) === (st.n || 0)) {
+    const d = clone(st); merge(d, m.o); t.state = d; render();
+  } else if (m.k === 'n' && t.ref && t.ref.get) {
+    t.ref.get().then(snap => {
+      if (table !== t || !snap || !snap.exists) return;
+      const d = snap.data(); if ((d.n || 0) >= (t.state.n || 0)) { t.state = d; render(); }
+    }).catch(() => {});
+  }
+}
+async function fastSync() {
+  const t = table, want = t && !t.local && t.state && NET === 'claude' ? fastName(t.state) : '';
+  if (want === FAST.name || FAST.joining) return;
+  if (FAST.room) { try { FAST.room.leave(); } catch (e) {} FAST.room = null; }
+  FAST.name = want; if (!want) return;
+  FAST.joining = true;
+  try {
+    const lobby = window.claude && window.claude.use ? await window.claude.use('room') : null;
+    if (lobby && FAST.name === want) {
+      const r = await lobby.join(want);
+      if (FAST.name !== want) { r.leave(); return; }
+      FAST.room = r;
+      r.on('mv', fastHear, () => { if (FAST.room === r) { FAST.room = null; FAST.name = ''; } });
+    }
+  } catch (e) { FAST.name = ''; /* no live room: the database alone carries the moves */ }
+  finally { FAST.joining = false; }
+}
+setInterval(fastSync, 1000);
 
 const nick = () => $('nick').value.trim().slice(0, 16) || 'Player';
 const mySeat = st => (table.local ? 0 : [0, 1, 2, 3].find(i => st.seats[i] && st.seats[i].uid === uid) ?? -1);
@@ -645,19 +716,43 @@ for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) b.
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
 const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
+// Online, two people often pass at the same moment. Each pass is written as that player's own note (chp / chv,
+// one field per seat, so writes never overwrite each other) and the host's device then moves the tiles.
+const chKey = st => st.handNo + '.' + st.ch.round + '.' + st.ch.step + '.' + st.ch.stage;
+const chPick = (st, s) => st.ch.picks[s] || (st.chp && st.chp[s] && st.chp[s].k === chKey(st) ? st.chp[s].ids : null);
+const chVoted = (st, s) => (s in st.ch.votes) || !!(st.chv && st.chv[s] && st.chv[s].k === chKey(st));
+function chPass(st, me, ids) {
+  if (table.local) commit(d => G.charlestonPass(d, me, ids));
+  else patch({ chp: { [me]: { k: chKey(st), ids } } });
+}
+function chVote(st, me, yes) {
+  if (table.local) commit(d => G.charlestonVote(d, me, yes));
+  else patch({ chv: { [me]: { k: chKey(st), yes } } });
+}
+// fold the players' notes into the table (host, or anyone if the host has gone quiet)
+function chApply(d) {
+  let any = false;
+  for (const s of d.active) {
+    if (d.phase !== 'charleston') break;
+    const p = d.chp && d.chp[s], v = d.chv && d.chv[s];
+    if (d.ch.stage === 'pass' && !d.ch.picks[s] && p && p.k === chKey(d)) any = G.charlestonPass(d, s, p.ids) || any;
+    else if (d.ch.stage === 'vote' && !(s in d.ch.votes) && v && v.k === chKey(d)) any = G.charlestonVote(d, s, v.yes) || any;
+  }
+  return any;
+}
 function charlestonBar(st, me, out, msg) {
   const ch = st.ch, round = ch.round === 2 ? 'Second Charleston' : 'Charleston';
-  const waiting = () => st.active.filter(s => (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes))).map(s => nameOf(st, s));
+  const waiting = () => st.active.filter(s => (ch.stage === 'pass' ? !chPick(st, s) : !chVoted(st, s))).map(s => nameOf(st, s));
   if (ch.stage === 'vote') {
-    if (me in ch.votes) { msg('Waiting for ' + waiting().join(', ') + '…'); return; }
+    if (chVoted(st, me)) { msg('Waiting for ' + waiting().join(', ') + '…'); return; }
     msg('First Charleston done. Pass again?');
-    out.push(btn('Second Charleston', 'go', () => commit(d => G.charlestonVote(d, me, true))));
-    out.push(btn('Stop and play', '', () => commit(d => G.charlestonVote(d, me, false))));
+    out.push(btn('Second Charleston', 'go', () => chVote(st, me, true)));
+    out.push(btn('Stop and play', '', () => chVote(st, me, false)));
   } else {
     const dir = G.passDir(st);
-    if (ch.picks[me]) { msg(round + ': passed ' + dir + '. Waiting for ' + waiting().join(', ') + '…'); return; }
+    if (chPick(st, me)) { msg(round + ': passed ' + dir + '. Waiting for ' + waiting().join(', ') + '…'); return; }
     msg(round + ' · choose 3 tiles to pass ' + DIR_WORD[dir] + ' (' + chSel.length + ' of 3)');
-    out.push(btn('Pass 3 ' + dir, 'go', () => { const ids = chSel; chSel = []; commit(d => G.charlestonPass(d, me, ids)); }, chSel.length !== 3));
+    out.push(btn('Pass 3 ' + dir, 'go', () => { const ids = chSel; chSel = []; chPass(st, me, ids); }, chSel.length !== 3));
   }
   out.push(btn('The card', '', openCardSheet));
 }
@@ -723,7 +818,7 @@ function renderCoach(st, me) {
   if (!live || !coachOn()) { box.hidden = true; pill.hidden = !(live && !coachOn()); clear(); return; }
   pill.hidden = true;
   const hand = st.hands[me], melds = st.melds[me];
-  const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !st.ch.picks[me];
+  const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !chPick(st, me);
   const sig = [myOrder.join(','), melds.length, coachPick, myTurn, passing].join('|');
   if (sig === coachSig) return;
   coachSig = sig;
@@ -810,6 +905,11 @@ $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '
 syncCoachBtn();
 
 // ---------- the driver: bots and settling calls run on the host's device ----------
+// When the host's phone sleeps or the game is in a background tab, its timers slow to a crawl, so if nothing has
+// moved for a moment any seated player moves the bots and settles the calls instead. Two devices doing it at once
+// is harmless: each move only applies to the table it was made from.
+const TAKEOVER = 2500;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) drive(); });
 function drive() {
   const t = table, st = t && t.state;
   if (!st || st.phase === 'lobby' || st.phase === 'over') return;
@@ -817,13 +917,15 @@ function drive() {
   if (st.phase === 'play') {
     const p = st.seats[st.turn];
     // if the host has gone quiet for 9 s, any seated player moves the bot instead
-    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && performance.now() > tourUntil) || (me >= 0 && el > 9000))) {
+    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && performance.now() > tourUntil) || (me >= 0 && el > TAKEOVER))) {
       const n = st.n;
       commit(d => (d.n !== n || d.phase !== 'play' ? false : G.act(d, d.turn, G.botTurn(d, d.turn))));
     }
   } else if (st.phase === 'charleston') {
-    if (!(host && el > 700) && !(me >= 0 && el > 9000)) return;
-    const ch = st.ch, bot = st.active.find(s => st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes)));
+    const ch = st.ch, notes = st.active.some(s => !st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] && chPick(st, s) : !(s in ch.votes) && chVoted(st, s)));
+    if (notes && (host || (me >= 0 && el > 1200))) { const n = st.n; commit(d => (d.n !== n ? false : chApply(d))); return; }
+    if (!(host && el > 700) && !(me >= 0 && el > TAKEOVER)) return;
+    const bot = st.active.find(s => st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes)));
     if (bot == null) return;
     const n = st.n;
     commit(d => {
@@ -835,8 +937,8 @@ function drive() {
     const humans = Object.keys(st.elig || {}).filter(s => st.seats[s] && !st.seats[s].bot);
     const allIn = humans.every(s => st.claims && st.claims[s] && st.claims[s].n === st.n);
     const wait = humans.length ? G.CLAIM_MS : 900;
-    if ((host && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && el > wait + 7000)) {
-      commit(d => G.resolveClaims(d, G.botClaim));
+    if ((host && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
+      const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
     }
     const left = Math.max(0, Math.ceil((G.CLAIM_MS - el) / 1000)) + ' s';
     for (const id of ['count', 'count2']) { const c = $(id); if (c) c.textContent = left; }
@@ -865,7 +967,7 @@ function pickTile(id) {
   const me = mySeat(st);
   if (me < 0 || !st.hands[me].includes(id)) return;
   if (st.phase === 'charleston') {
-    if (!st.ch || st.ch.stage !== 'pass' || st.ch.picks[me]) return;
+    if (!st.ch || st.ch.stage !== 'pass' || chPick(st, me)) return;
     if (G.kindOf(id) === 42) { toast('Jokers are never passed. Keep them!'); return; }
     if (chSel.includes(id)) chSel = chSel.filter(x => x !== id);
     else if (chSel.length < 3) chSel = [...chSel, id];
@@ -1620,7 +1722,7 @@ const finger = (x, y) => `<g transform="translate(${x},${y})"><circle r="15" fil
 const TUT = [
   { t: 'Choose, then discard', p: 'Tap a tile to lift it. Tap it again to discard it. Drag a tile sideways to move it around your hand.',
     a: `<svg viewBox="0 0 260 130">${[0, 1, 2, 3, 4].map(i => tileSvg(20 + i * 46, 46, 40, i === 2 ? 16 : 0, i === 2, ['一', '二', '三', '四', '五'][i])).join('')}${finger(132, 92)}</svg>` },
-  { t: '15 seconds to call', p: 'When someone throws a tile you can use, a card offers Pung, Chow, Kong or Mahjong. You have 15 seconds to tap one, or tap Pass.',
+  { t: '8 seconds to call', p: 'When someone throws a tile you can use, a card offers Pung, Chow, Kong or Mahjong. You have 8 seconds to tap one, or tap Pass.',
     a: `<svg viewBox="0 0 260 130"><circle cx="60" cy="65" r="44" fill="none" stroke="rgba(226,194,122,.25)" stroke-width="8"/><circle cx="60" cy="65" r="44" fill="none" stroke="${G1}" stroke-width="8" stroke-linecap="round" stroke-dasharray="276" stroke-dashoffset="70" transform="rotate(-90 60 65)"/><text x="60" y="76" text-anchor="middle" font-size="32" font-family="Georgia,serif" fill="${G1}">15</text><rect x="128" y="30" width="112" height="34" rx="17" fill="#1f7a56" stroke="${G1}"/><text x="184" y="53" text-anchor="middle" font-size="15" font-weight="700" font-family="sans-serif" fill="${IV}">PUNG</text><rect x="128" y="74" width="112" height="34" rx="17" fill="none" stroke="rgba(226,194,122,.6)"/><text x="184" y="97" text-anchor="middle" font-size="15" font-family="sans-serif" fill="${G1}">PASS</text></svg>` },
   { t: 'Look around the table', p: 'Double-tap any tiles to lean in, and again to go closer. Double-tap the bare felt to come back to your hand. Pinch to zoom.',
     a: `<svg viewBox="0 0 260 130"><path d="M30 110 L70 30 L190 30 L230 110 Z" fill="#0f5a41" stroke="${G1}" stroke-width="2"/>${[0, 1, 2].map(i => tileSvg(104 + i * 18, 60, 16)).join('')}<circle cx="130" cy="70" r="34" fill="none" stroke="${G2}" stroke-width="2.5" stroke-dasharray="5 5"><animate attributeName="r" values="26;38;26" dur="2s" repeatCount="indefinite"/></circle>${finger(200, 98)}${finger(60, 98)}</svg>` },
