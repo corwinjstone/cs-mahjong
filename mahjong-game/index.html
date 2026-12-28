@@ -144,6 +144,7 @@ body.focusmode #who2{top:14px}
 #coach .conav{margin-left:auto;display:flex;align-items:center;gap:1px;color:#cfc5a8;font-size:11px}
 #coach .conav button{width:30px;height:28px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:#f3dc9a;font:18px/1 var(--body);touch-action:manipulation}
 #coach .conav button:hover{background:rgba(255,255,255,.15)}
+#coach .conav button.cosort{width:auto;padding:0 10px;margin-right:6px;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase}
 #coTip{flex-basis:100%;color:#e2d8bb;font-size:11.5px;padding-bottom:1px}
 #coachPill{position:fixed;z-index:31;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
@@ -918,7 +919,7 @@ b.pn{font-weight:700;color:#fff3cf}
 </section>
 <div id="coach" hidden role="region" aria-label="Hand coach">
   <span class="lamp" aria-hidden="true"></span><b id="coTitle"></b><span id="coMeta"></span>
-  <span class="conav"><button id="coPrev" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" aria-label="Next hand">›</button><button id="coHide" aria-label="Hide the coach">×</button></span>
+  <span class="conav"><button id="coSort" class="cosort">Arrange</button><button id="coPrev" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" aria-label="Next hand">›</button><button id="coHide" aria-label="Hide the coach">×</button></span>
   <div id="coTip"></div>
 </div>
 <button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
@@ -950,7 +951,7 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
     <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
     <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
-    <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The hand is laid out flat on the felt in front of your rack, group by group: bright tiles are yours, faint ones are still needed, a gold ring is a joker standing in. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
+    <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
     <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table has its own card in the same style. While you play, the card shows the hands nearest to your tiles.</li>
     <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
     <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>

@@ -709,7 +709,7 @@ function renderCoach(st, me) {
   pill.hidden = true;
   const hand = st.hands[me], melds = st.melds[me];
   const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !st.ch.picks[me];
-  const sig = [hand.slice().sort((a, b) => a - b).join(','), melds.length, coachPick, myTurn, passing].join('|');
+  const sig = [myOrder.join(','), melds.length, coachPick, myTurn, passing].join('|');
   if (sig === coachSig) return;
   coachSig = sig;
   // the three nearest different hands on the card; ‹ › steps through them
@@ -733,19 +733,45 @@ function renderCoach(st, me) {
     $('coTip').textContent = need.size ? 'Watch for ' + [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') : 'Complete!';
   }
   if (stage) {
-    // the hand laid flat on the felt in front of your rack, and your tiles lit in their group's colour
-    stage.setCoachGhost(p.groups.map(gr => ({
-      color: gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD, label: gr.name + (gr.exposed ? ' · down' : ''),
-      slots: gr.slots.map(sl => ({ k: sl.id != null ? G.kindOf(sl.id) : AMH.faceOfKind(gr.k), state: sl.id == null ? 'need' : sl.joker ? 'joker' : 'have' })),
-    })));
+    // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
+    stage.setCoachGhost(mirrorEntries(p));
     const lit = new Map();
     for (const gr of p.groups) if (!gr.exposed) for (const sl of gr.slots) if (sl.id != null) lit.set(sl.id, sl.joker ? COACH_GOLD : gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD);
     for (const id of sug) lit.set(id, COACH_HINT);
     stage.setHints(lit);
   }
 }
+// which group each rack tile belongs to, and for each unused tile the needed tile it could become
+function mirrorPairs(p) {
+  const role = new Map(), needs = [];
+  p.groups.forEach((gr, g) => { if (gr.exposed) return; for (const sl of gr.slots) if (sl.id != null) role.set(sl.id, { g, k: G.kindOf(sl.id), state: sl.joker ? 'joker' : 'have' }); else needs.push({ g, k: AMH.faceOfKind(gr.k) }); });
+  return { role, needs };
+}
+function mirrorEntries(p) {
+  const { role, needs } = mirrorPairs(p), q = [...needs], out = [];
+  const meta = g => ({ color: p.groups[g].color >= 0 ? COACH_CLR[p.groups[g].color] : COACH_GOLD, label: p.groups[g].name });
+  for (const id of myOrder) {
+    const r = role.get(id);
+    if (r) out.push({ id, ...r, ...meta(r.g) });
+    else { const n = q.shift(); out.push(n ? { id, k: n.k, state: 'need', g: n.g, ...meta(n.g) } : { id, k: G.kindOf(id), state: 'need', g: -1, color: '#8a9a90', label: 'spare' }); }
+  }
+  for (const n of q) out.push({ id: null, k: n.k, state: 'need', g: n.g, ...meta(n.g) });   // still needed beyond your rack
+  return out;
+}
+// one tap puts your rack in the hand's order: each group together, with a tile to swap where a gap is
+function arrangeToCoach() {
+  if (!coachPlan) return;
+  const { role, needs } = mirrorPairs(coachPlan), unused = myOrder.filter(id => !role.has(id)), order = [];
+  coachPlan.groups.forEach((gr, g) => {
+    if (gr.exposed) return;
+    for (const sl of gr.slots) if (sl.id != null) order.push(sl.id);
+    for (let i = needs.filter(n => n.g === g).length; i > 0 && unused.length; i--) order.push(unused.shift());
+  });
+  myOrder = [...order, ...unused]; coachSig = ''; render();
+}
 $('coPrev').addEventListener('click', () => { coachPick = (coachPick + 2) % 3; coachSig = ''; render(); });
 $('coNext').addEventListener('click', () => { coachPick = (coachPick + 1) % 3; coachSig = ''; render(); });
+$('coSort').addEventListener('click', arrangeToCoach);
 $('coHide').addEventListener('click', () => { store.set('coach', '0'); coachSig = ''; syncCoachBtn(); render(); });
 $('coachPill').addEventListener('click', () => { store.set('coach', '1'); coachSig = ''; syncCoachBtn(); render(); });
 function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }

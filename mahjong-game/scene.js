@@ -482,53 +482,60 @@ export class Stage {
       m.material.color.set(col); m.userData.id = id; m.visible = true;
     }
   }
-  // the coach on the felt: the target hand laid out as ghosted tiles lying flat in front of your rack, grouped,
-  // each group underlined in its colour with its name. groups: [{ color, label, slots: [{ k, state }] }] or null;
-  // state is 'have' (bright), 'joker' (a joker standing in, ringed in gold) or 'need' (faint)
-  setCoachGhost(groups) {
+  // the coach on the felt: a mirror of your rack, lying flat just in front of it, tile for tile and full size.
+  // entries, in rack order: { id (your tile, or null for a tile you still need beyond your rack), k (the face to
+  // show), state 'have' | 'joker' | 'need', g (its group), color, label }. A tile the hand uses shows itself; a tile
+  // it doesn't use shows, faintly, the tile it should become. Neighbouring tiles of one group share a bar and name.
+  setCoachGhost(entries) {
     if (!this._hintTex) this.setHints(null);
-    if (!this._ghost) {
-      this._ghost = new T.Group(); this.scene.add(this._ghost);
-      this._ghostTex = new Map(); this._ghostKey = '';
-    }
-    const key = JSON.stringify(groups || []);
+    if (!this._ghost) { this._ghost = new T.Group(); this.scene.add(this._ghost); this._ghostTex = new Map(); this._ghostKey = ''; this._ghostItems = []; this._ghostRuns = []; }
+    const key = JSON.stringify(entries || []);
     if (key === this._ghostKey) return;
     this._ghostKey = key;
-    for (const c of (Array.isArray(this._ghost.children) ? [...this._ghost.children] : [])) { this._ghost.remove(c); if (c.material) { if (c.material.map && c.userData.ownMap) c.material.map.dispose(); c.material.dispose(); } if (c.geometry && c.userData.ownGeo) c.geometry.dispose(); }
-    if (!groups || !groups.length) return;
+    for (const c of (Array.isArray(this._ghost.children) ? [...this._ghost.children] : [])) { this._ghost.remove(c); if (c.material) { if (c.userData.ownMap && c.material.map) c.material.map.dispose(); c.material.dispose(); } }
+    this._ghostItems = []; this._ghostRuns = [];
+    if (!entries || !entries.length) return;
     const tex = k => {
       let t = this._ghostTex.get(k);
       if (!t) { t = new T.Texture(); t.encoding = T.sRGBEncoding; faceImage(k).then(img => { t.image = img; t.needsUpdate = true; }).catch(() => {}); this._ghostTex.set(k, t); }
       return t;
     };
-    const n = groups.reduce((a, g) => a + g.slots.length, 0), gap = 0.15;
-    const tw = Math.min(W * 0.84, (4.7 - gap * (groups.length - 1)) / n), th = tw * (H / W);
-    const total = n * tw + gap * (groups.length - 1), z = HZ + 0.22 + th / 2;
     if (!this._ghostGeo) this._ghostGeo = new T.PlaneGeometry(1, 1);
-    let x = -total / 2;
-    for (const g of groups) {
-      const x0 = x;
-      for (const sl of g.slots) {
-        const m = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: tex(sl.k), transparent: true, depthWrite: false, opacity: sl.state === 'need' ? 0.3 : 0.92, color: sl.state === 'need' ? 0xcfe0d6 : 0xffffff }));
-        m.scale.set(tw * 0.94, th * 0.94, 1); m.rotation.x = -Math.PI / 2; m.position.set(x + tw / 2, 0.006, z); m.renderOrder = 3;
-        this._ghost.add(m);
-        if (sl.state === 'joker') {
-          const ring = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: this._hintTex, color: 0xffd36e, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.9 }));
-          ring.scale.set(tw * 1.5, th * 1.35, 1); ring.rotation.x = -Math.PI / 2; ring.position.set(x + tw / 2, 0.005, z); ring.renderOrder = 2; this._ghost.add(ring);
-        }
-        x += tw;
-      }
-      // the group's colour bar and its name, just in front of it
-      const bar = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ color: g.color, transparent: true, opacity: 0.9, depthWrite: false }));
-      bar.scale.set(x - x0 - tw * 0.06, 0.03, 1); bar.rotation.x = -Math.PI / 2; bar.position.set((x0 + x) / 2, 0.006, z + th / 2 + 0.04); bar.renderOrder = 3; this._ghost.add(bar);
+    const flat = (mat, w, h) => { const m = new T.Mesh(this._ghostGeo, mat); m.scale.set(w, h, 1); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this._ghost.add(m); return m; };
+    for (const e of entries) {
+      const face = flat(new T.MeshBasicMaterial({ map: tex(e.k), transparent: true, depthWrite: false, opacity: e.state === 'need' ? 0.34 : 0.9, color: e.state === 'need' ? 0xd6e6dc : 0xffffff }), W * 0.94, H * 0.94);
+      const ring = e.state === 'joker' ? flat(new T.MeshBasicMaterial({ map: this._hintTex, color: 0xffd36e, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.9 }), W * 1.5, H * 1.3) : null;
+      if (ring) ring.renderOrder = 2;
+      this._ghostItems.push({ id: e.id, face, ring });
+    }
+    // one bar and name for each run of neighbouring tiles from the same group
+    for (let i = 0; i < entries.length;) {
+      let j = i; while (j + 1 < entries.length && entries[j + 1].g === entries[i].g) j++;
+      const e = entries[i];
+      const bar = flat(new T.MeshBasicMaterial({ color: e.color, transparent: true, opacity: 0.9, depthWrite: false }), 1, 0.03);
       const c = document.createElement('canvas'); c.width = 256; c.height = 64;
       const ctx = c.getContext('2d'); ctx.font = '700 34px "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = g.color; ctx.fillText(g.label.toUpperCase(), 128, 34);
+      ctx.fillStyle = e.color; ctx.fillText(e.label.toUpperCase(), 128, 34);
       const lt = new T.CanvasTexture(c); lt.encoding = T.sRGBEncoding;
-      const lab = new T.Mesh(this._ghostGeo, new T.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false })); lab.userData.ownMap = true;
-      const lw = Math.min(0.62, Math.max(0.42, x - x0)); lab.scale.set(lw, lw / 4, 1); lab.rotation.x = -Math.PI / 2; lab.position.set((x0 + x) / 2, 0.006, z + th / 2 + 0.04 + lw / 8 + 0.02); lab.renderOrder = 3;
-      this._ghost.add(lab);
-      x += gap;
+      const lab = flat(new T.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false }), 0.5, 0.125); lab.userData.ownMap = true;
+      this._ghostRuns.push({ from: i, to: j, bar, lab });
+      i = j + 1;
+    }
+  }
+  _moveGhost() {
+    if (!this._ghostItems || !this._ghostItems.length) return;
+    const z = HZ + 0.24 + H / 2;
+    let lastX = null;
+    const xs = this._ghostItems.map(it => {
+      const g = it.id != null ? this.tiles.get(it.id) : null;
+      const x = g ? g.position.x : lastX != null ? lastX + P : 0;
+      lastX = x; return x;
+    });
+    this._ghostItems.forEach((it, i) => { it.face.position.set(xs[i], 0.006, z); if (it.ring) it.ring.position.set(xs[i], 0.005, z); });
+    for (const r of this._ghostRuns) {
+      const x0 = xs[r.from] - W / 2, x1 = xs[r.to] + W / 2, w = x1 - x0 - 0.04;
+      r.bar.scale.set(Math.max(0.05, w), 0.03, 1); r.bar.position.set((x0 + x1) / 2, 0.006, z + H / 2 + 0.04);
+      const lw = Math.min(0.6, Math.max(0.36, w)); r.lab.scale.set(lw, lw / 4, 1); r.lab.position.set((x0 + x1) / 2, 0.006, z + H / 2 + 0.06 + lw / 8);
     }
   }
 
@@ -705,7 +712,7 @@ export class Stage {
       this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
     } else if (this._offset) { this.cam.clearViewOffset(); this._offset = false; }
     if (this.plates && t - (this._plT || 0) > 240) { this._plT = t; for (const pl of this.plates) if (pl && pl.mesh.visible && pl.info.av) this._drawPlate(pl); }
-    this._moveHints(t);
+    this._moveHints(t); this._moveGhost();
     if (this.glow) {
       const on = performance.now() < (this.glowUntil || 0) ? 1 : 0;
       this.glowA += (on - this.glowA) * (1 - Math.exp(-dt * (on ? 4 : 2.5)));
