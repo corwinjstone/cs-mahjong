@@ -40,6 +40,14 @@ export async function startFirebase(config) {
         set: d => fs.setDoc(ref, clean(d)),
         update: o => fs.updateDoc(ref, flatten(o)),
         get: async () => wrap(await fs.getDoc(ref)),
+        // apply a move to the table as the database has it right now, so two moves made at once never erase each other;
+        // fn edits a copy and returns false to make no change. Resolves the table as saved, or null.
+        tx: fn => fs.runTransaction(store, async tx => {
+          const s = await tx.get(ref); if (!s.exists()) return null;
+          const d = JSON.parse(JSON.stringify(s.data()));
+          if (fn(d) === false) return null;
+          tx.set(ref, clean(d)); return d;
+        }),
         // take seat i for this player, leaving any other seat they held; false if someone got there first
         claimSeat: (i, seat) => fs.runTransaction(store, async tx => {
           const s = await tx.get(ref); if (!s.exists()) return false;

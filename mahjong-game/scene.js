@@ -38,7 +38,7 @@ export function layoutState(st, me, sel, hideOwn, order) {
     hand.forEach((id, i) => {
       const x = x0 + i * P + (gap && i === n - 1 ? 0.14 : 0);
       if (over) put(id, v, x, D / 2, HZ, Q_UP);
-      else if (mine) put(id, v, x, H / 2 + 0.02 + (id === sel ? 0.14 : 0), HZ, hideOwn ? Q_HIDE : Q_MINE, hideOwn);
+      else if (mine) put(id, v, x, H / 2 + 0.02 + ((Array.isArray(sel) ? sel.includes(id) : id === sel) ? 0.14 : 0), HZ, hideOwn ? Q_HIDE : Q_MINE, hideOwn);
       else put(id, v, x, H / 2 + 0.01, HZ, Q_THEIRS, true); // another player's concealed hand: no face, from any angle
     });
     let x = 4.3;
@@ -461,6 +461,116 @@ export class Stage {
     return hit ? hit.object.parent : null;
   }
 
+  // the coach's "lit keys": a soft coloured light on the felt at the foot of each tile it points to.
+  // hints: Map id -> CSS colour (or null to clear)
+  setHints(hints) {
+    if (!this._hintTex) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      this._hintTex = new T.CanvasTexture(c); this._hints = new Map(); this._hintPool = [];
+    }
+    const want = hints || new Map(); this.hintColors = want;
+    for (const [id, m] of this._hints) if (!want.has(id)) { m.visible = false; this._hintPool.push(m); this._hints.delete(id); }
+    for (const [id, col] of want) {
+      let m = this._hints.get(id);
+      if (!m) {
+        m = this._hintPool.pop() || (() => { const q = new T.Mesh(new T.PlaneGeometry(W * 1.9, D * 2.2), new T.MeshBasicMaterial({ map: this._hintTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.85 })); q.rotation.x = -Math.PI / 2; q.renderOrder = 2; this.scene.add(q); return q; })();
+        this._hints.set(id, m);
+      }
+      m.material.color.set(col); m.userData.id = id; m.visible = true;
+    }
+  }
+  // the coach on the felt: a mirror of your rack, lying flat just in front of it, tile for tile and full size.
+  // entries, in rack order: { id (your tile, or null for a tile you still need beyond your rack), k (the face to
+  // show), state 'have' | 'joker' | 'need', g (its group), color, label }. A tile the hand uses shows itself; a tile
+  // it doesn't use shows, faintly, the tile it should become. Neighbouring tiles of one group share a bar and name.
+  setCoachGhost(entries) {
+    if (!this._hintTex) this.setHints(null);
+    if (!this._ghost) { this._ghost = new T.Group(); this.scene.add(this._ghost); this._ghostTex = new Map(); this._ghostKey = ''; this._ghostItems = []; this._ghostRuns = []; }
+    const key = JSON.stringify(entries || []);
+    if (key === this._ghostKey) return;
+    this._ghostKey = key;
+    for (const c of (Array.isArray(this._ghost.children) ? [...this._ghost.children] : [])) { this._ghost.remove(c); if (c.material) { if (c.userData.ownMap && c.material.map) c.material.map.dispose(); c.material.dispose(); } }
+    this._ghostItems = []; this._ghostRuns = [];
+    if (!entries || !entries.length) return;
+    const tex = k => {
+      let t = this._ghostTex.get(k);
+      if (!t) { t = new T.Texture(); t.encoding = T.sRGBEncoding; faceImage(k).then(img => { t.image = img; t.needsUpdate = true; }).catch(() => {}); this._ghostTex.set(k, t); }
+      return t;
+    };
+    if (!this._ghostGeo) this._ghostGeo = new T.PlaneGeometry(1, 1);
+    if (!this._ghostMask) {
+      // rounded corners like the real tiles
+      const c = document.createElement('canvas'); c.width = 128; c.height = 156;
+      const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 156); g.fillStyle = '#fff';
+      const r = 16; g.beginPath(); g.moveTo(r, 2); g.arcTo(126, 2, 126, 154, r); g.arcTo(126, 154, 2, 154, r); g.arcTo(2, 154, 2, 2, r); g.arcTo(2, 2, 126, 2, r); g.fill();
+      this._ghostMask = new T.CanvasTexture(c);
+    }
+    const flat = (mat, w, h) => { const m = new T.Mesh(this._ghostGeo, mat); m.scale.set(w, h, 1); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this._ghost.add(m); return m; };
+    for (const e of entries) {
+      const face = flat(new T.MeshBasicMaterial({ map: tex(e.k), alphaMap: this._ghostMask, transparent: true, depthWrite: false, opacity: e.state === 'need' ? 0.34 : 0.9, color: e.state === 'need' ? 0xd6e6dc : 0xffffff }), W * 0.94, H * 0.94);
+      const ring = e.state === 'joker' ? flat(new T.MeshBasicMaterial({ map: this._hintTex, color: 0xffd36e, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.9 }), W * 1.5, H * 1.3) : null;
+      if (ring) ring.renderOrder = 2;
+      this._ghostItems.push({ id: e.id, face, ring });
+    }
+    // one bar and name for each run of neighbouring tiles from the same group
+    for (let i = 0; i < entries.length;) {
+      let j = i; while (j + 1 < entries.length && entries[j + 1].g === entries[i].g) j++;
+      const e = entries[i];
+      const bar = flat(new T.MeshBasicMaterial({ color: e.color, transparent: true, opacity: 0.9, depthWrite: false }), 1, 0.03);
+      // the group's name in the game's heading type, plain and clear
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const lt = new T.CanvasTexture(c); lt.encoding = T.sRGBEncoding; lt.anisotropy = 4;
+      const draw = () => {
+        const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 512, 128);
+        ctx.font = '600 64px Oswald, "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+        ctx.fillStyle = '#f1e6c6'; ctx.fillText(e.label.toUpperCase(), 256, 68); lt.needsUpdate = true;
+      };
+      draw(); if (document.fonts && document.fonts.load) document.fonts.load('600 64px Oswald').then(draw).catch(() => {});
+      const lab = flat(new T.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false }), 0.5, 0.125); lab.userData.ownMap = true;
+      this._ghostRuns.push({ from: i, to: j, bar, lab });
+      i = j + 1;
+    }
+  }
+  // where the top of your rack is on screen (CSS pixels), so screen labels can sit just above your tiles
+  rackTopScreen() {
+    if (!this.cam || !this.canvas) return null;
+    const v = new T.Vector3(0, H + 0.06, HZ - D).project(this.cam), r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+  _moveGhost() {
+    if (!this._ghostItems || !this._ghostItems.length) return;
+    const z = HZ + 0.24 + H / 2;
+    let lastX = null;
+    const xs = this._ghostItems.map(it => {
+      const g = it.id != null ? this.tiles.get(it.id) : null;
+      const x = g ? g.position.x : lastX != null ? lastX + P : 0;
+      lastX = x; return x;
+    });
+    this._ghostItems.forEach((it, i) => { it.face.position.set(xs[i], 0.006, z); if (it.ring) it.ring.position.set(xs[i], 0.005, z); });
+    for (const r of this._ghostRuns) {
+      const x0 = xs[r.from] - W / 2, x1 = xs[r.to] + W / 2, w = x1 - x0 - 0.04;
+      r.bar.scale.set(Math.max(0.05, w), 0.03, 1); r.bar.position.set((x0 + x1) / 2, 0.006, z + H / 2 + 0.04);
+      const lw = Math.min(0.6, Math.max(0.36, w)); r.lab.scale.set(lw, lw / 4, 1); r.lab.position.set((x0 + x1) / 2, 0.006, z + H / 2 + 0.06 + lw / 8);
+    }
+  }
+
+  _moveHints(t) {
+    if (!this._hints || !this._hints.size) return;
+    const pulse = 0.62 + 0.25 * Math.sin(t / 420);
+    for (const [id, m] of this._hints) {
+      const g = this.tiles.get(id);
+      if (!g || !g.visible) { m.visible = false; continue; }
+      m.visible = true; m.material.opacity = pulse;
+      // under the tile's foot, turned with its seat so the light spreads along the rack
+      m.position.set(g.position.x, 0.004, g.position.z);
+      const e = new T.Euler().setFromQuaternion(g.quaternion, 'YXZ'); m.rotation.set(-Math.PI / 2, 0, e.y);
+    }
+  }
+
   // a soft golden halo on the felt under a set that was just laid down, with a fine gold rim
   _glowAt(x0, x1, z0, z1, ids, hold) {
     if (!this.glow) {
@@ -621,6 +731,7 @@ export class Stage {
       this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
     } else if (this._offset) { this.cam.clearViewOffset(); this._offset = false; }
     if (this.plates && t - (this._plT || 0) > 240) { this._plT = t; for (const pl of this.plates) if (pl && pl.mesh.visible && pl.info.av) this._drawPlate(pl); }
+    this._moveHints(t); this._moveGhost();
     if (this.glow) {
       const on = performance.now() < (this.glowUntil || 0) ? 1 : 0;
       this.glowA += (on - this.glowA) * (1 - Math.exp(-dt * (on ? 4 : 2.5)));

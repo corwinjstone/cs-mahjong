@@ -108,6 +108,95 @@ body.focusmode #who2{top:14px}
 #menu button[aria-pressed]::after{content:"Off";float:right;font-size:12px;opacity:.7;padding-top:2px}
 #menu button[aria-pressed="true"]::after{content:"On";color:var(--jade);opacity:1}
 #menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+/* version picker: Classic | American */
+.vpick{display:inline-flex;padding:3px;border-radius:999px;background:rgba(3,28,20,.6);border:1px solid rgba(216,183,106,.55);gap:2px}
+.vpick button{min-height:34px;padding:4px 16px;border:0;border-radius:999px;background:none;color:#e9dcb8;font:600 14px var(--body);letter-spacing:.02em}
+.vpick button[aria-checked="true"]{background:linear-gradient(#f3d891,#c9a55a);color:#1c1405;box-shadow:inset 0 0 0 1px rgba(90,60,15,.4)}
+.vpick button:disabled{opacity:.6;cursor:default}
+#menu .vpick{width:100%} #menu .vpick button{flex:1;width:auto;min-height:38px;text-align:center;background:none;border:0;padding:4px 8px}
+#menu .vpick button[aria-checked="true"]{background:linear-gradient(#f3d891,#c9a55a)} #menu .vpick button::after{content:none!important}
+#menu .mnote{margin:0 6px;font-size:12px;color:#cfc5a8} #menu .mnote:empty{display:none}
+#home .vpick{margin-top:-.6vh}
+}
+#lobby .verrow{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap}
+#lobby .verrow .vnote{flex-basis:100%;text-align:center;font-size:12px;color:#cfc5a8} #lobby .verrow .vnote:empty{display:none}
+/* American winning hands: a full-screen sheet, every hand in real tiles that grow with the screen */
+#cardSheet{inset:0;left:0;top:0;transform:none;width:100%;max-width:none;height:100%;max-height:none;border-radius:0;border:0;z-index:40;gap:10px;
+  padding:0 max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:radial-gradient(120% 80% at 50% 0%,rgba(16,70,50,.97),rgba(4,26,19,.98));--mt:clamp(26px,3.3vw,54px)}
+#cardSheet > *{width:100%;max-width:1180px;margin-left:auto;margin-right:auto}
+#cardSheet .chead{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 0 10px;background:linear-gradient(rgba(10,48,35,.98),rgba(10,48,35,.92));border-bottom:1.5px solid #c9a55a}
+#cardSheet .ck{font:500 13px Oswald,var(--body);letter-spacing:.2em;text-transform:uppercase;color:#cfc5a8}
+#cardSheet h2{margin:0;font:30px var(--display);color:#f3d891;letter-spacing:.02em}
+#cardSheet .cx-close{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid rgba(216,183,106,.75);background:radial-gradient(120% 90% at 50% 0%,#2f8a63,#145a40 55%,#0a3527);
+  color:#f3dc9a;font:28px/1 var(--display);box-shadow:inset 0 0 0 3px rgba(10,53,39,.9),inset 0 0 0 4px rgba(232,200,119,.45)}
+#cardSheet .key{font-size:14px;line-height:1.5;color:#e2d8bb}
+#cardSheet .key b{color:#f3d891}
+#cardSheet .cs{font:500 15px Oswald,var(--display);letter-spacing:.16em;text-transform:uppercase;color:#f3d891;margin:16px 0 2px;padding-bottom:5px;border-bottom:1px solid rgba(201,165,90,.55)}
+#cardList{display:flex;flex-direction:column;gap:8px}
+#cardSheet .ch{display:flex;gap:16px;align-items:center;padding:12px 14px;border-radius:14px;background:linear-gradient(rgba(12,58,42,.95),rgba(6,38,28,.95));border:1px solid rgba(201,165,90,.35)}
+#cardSheet .ch.close{border-color:#e2c27a;box-shadow:0 0 0 1px #e2c27a inset}
+#cardSheet .ch.near{background:linear-gradient(rgba(22,86,62,.97),rgba(10,58,42,.97));border-color:rgba(127,224,176,.55)}
+/* points: a small gold plaque */
+#cardSheet .vb{flex:none;width:74px;padding:9px 4px 7px;border-radius:10px;display:grid;justify-items:center;
+  background:linear-gradient(180deg,#f6dc93,#c9a55a 55%,#9a7330);color:#2a1c06;box-shadow:inset 0 0 0 1.5px rgba(255,240,200,.6),inset 0 0 0 4px rgba(120,86,30,.35),0 3px 8px rgba(0,0,0,.4)}
+#cardSheet .vb b{font:26px/1 var(--display)} #cardSheet .vb span{font:500 10px Oswald,var(--body);letter-spacing:.16em;text-transform:uppercase;margin-top:3px}
+#cardSheet .cb{min-width:0;flex:1}
+#cardSheet .cn{font:14px var(--body);color:#dff3e8;margin-bottom:8px}
+#cardSheet .tr{display:flex;flex-wrap:wrap;gap:8px 14px}
+#cardSheet .tg{display:flex;flex-direction:column;align-items:center;gap:4px}
+#cardSheet .tts{display:flex;gap:3px}
+#cardSheet .mt{width:var(--mt);height:calc(var(--mt) * 1.27);border-radius:calc(var(--mt) * .14);box-shadow:0 1px 3px rgba(0,0,0,.55)}
+#cardSheet .mt.need{opacity:.35}
+#cardSheet .mt.jk{box-shadow:0 0 0 2px #ffd36e}
+#cardSheet .tn{font:500 11.5px Oswald,var(--body);letter-spacing:.12em;text-transform:uppercase;color:#e9dcb8;border-top:2px solid rgba(233,220,184,.5);padding-top:3px;align-self:stretch;text-align:center}
+#cardSheet .tg.s0 .tn{border-color:#58a0ff} #cardSheet .tg.s1 .tn{border-color:#45d08a} #cardSheet .tg.s2 .tn{border-color:#ff6b5a}
+#cardSheet .cx{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font:13px var(--body);color:#a9bfb2}
+#cardSheet .ctag{font:500 11px Oswald,var(--body);letter-spacing:.14em;text-transform:uppercase;color:#f3d891;border:1px solid rgba(216,183,106,.7);border-radius:999px;padding:2px 10px}
+#cardSheet > .row{position:sticky;bottom:0;padding-top:6px}
+@media (max-height:500px){#cardSheet .chead{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px} #cardSheet h2{font-size:22px} #cardSheet .cx-close{width:40px;height:40px} #cardSheet .key{font-size:12.5px} #cardSheet > .row{display:none}}
+@media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
+#rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
+/* the hand coach: the hand itself lies on the felt in front of your rack; this is just a small label, top centre */
+#coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 22px;width:max-content;max-width:calc(100vw - 40px);
+  border:solid transparent;border-width:14px 18px;border-image:url(ui/coach_frame.png) 60 64 fill / 14px 18px stretch;padding:4px 10px 4px;color:#efe6cb;
+  filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
+#coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
+#coach .cohd{display:grid;gap:6px;justify-items:start}
+#coach .cot{display:flex;align-items:center;gap:8px}
+#coach .orb{width:20px;height:20px}
+#coach #coTitle{font:22px/1.1 var(--display);color:#f0d79b;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.45);white-space:nowrap}
+#coach .cochips{display:flex;gap:6px;flex-wrap:wrap}
+#coach .chip{display:inline-flex;align-items:center;gap:5px;border:solid transparent;border-width:6px 9px;padding:0 3px;font:500 13px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:#efe6cb;white-space:nowrap}
+#coach .chip.teal{border-image:url(ui/chip_teal.png) 20 24 fill / 6px 9px stretch}
+#coach .chip.gold{border-image:url(ui/chip_gold.png) 20 24 fill / 6px 9px stretch;color:#f6e3ad}
+#coach .chip img{height:16px;width:auto}
+#coach .chip[hidden]{display:none}
+#coach .conav{display:flex;align-items:center;gap:8px;justify-self:end}
+#coach .imgbtn{flex:none;border:0;background:none;padding:0;cursor:pointer;line-height:0;touch-action:manipulation;transition:transform .12s ease,filter .12s ease}
+#coach .imgbtn:hover{filter:brightness(1.12)} #coach .imgbtn:active{transform:scale(.96)}
+#coach .imgbtn.arrange img{height:44px} #coach .imgbtn.sq img{height:36px} #coach .imgbtn.x img{height:32px}
+#coach #coIdx{font:20px var(--display);color:#efe6cb;min-width:44px;text-align:center}
+#coTip{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font:15px var(--body);color:#efe6cb}
+#coTip img{height:20px} #coTip img[hidden]{display:none}
+@media (max-height:500px){#coach{border-width:10px 14px;border-image-width:10px 14px;gap:2px 14px;padding:2px 6px} #coach #coTitle{font-size:16px} #coach .orb{width:15px;height:15px}
+  #coach .chip{font-size:10.5px;border-width:4px 7px;border-image-width:4px 7px} #coach .chip img{height:12px}
+  #coach .imgbtn.arrange img{height:32px} #coach .imgbtn.sq img{height:28px} #coach .imgbtn.x img{height:25px} #coach #coIdx{font-size:15px;min-width:34px}
+  #coTip{font-size:12px} #coTip img{height:15px}}
+@media (max-width:700px) and (min-height:501px){#coach{max-width:calc(100vw - 16px)}}
+/* the Charleston buttons: Corwin's plaque design, with the words set in the game's serif */
+button.plaque{position:relative;border:solid transparent;border-width:18px 40px;border-image:url(ui/btn_frame.png) 92 196 fill / 18px 40px stretch;background:none;
+  min-height:62px;padding:2px 4px;font:21px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;
+  color:#ecd08a;text-shadow:0 1px 0 #fff3c6,0 2px 2px rgba(0,0,0,.65);filter:drop-shadow(0 6px 10px rgba(0,0,0,.45));transition:filter .12s ease,transform .12s ease}
+button.plaque:hover{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) brightness(1.1)} button.plaque:active{transform:scale(.98)}
+button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)) saturate(.7)}
+@media (max-height:500px){button.plaque{min-height:40px;border-width:10px 22px;border-image-width:10px 22px;font-size:13px;letter-spacing:.1em}}
+#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
+  border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
+@media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
+@media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
 </style>
 <header id="bar">
   <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu"></button>
@@ -163,6 +252,9 @@ body.focusmode #who2{top:14px}
     <option value="kitchen">Kitchen</option>
     <option value="backyard">Backyard</option>
   </select>
+  <div class="hd">Version</div>
+  <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
+  <p class="mnote" id="menuVerNote"></p>
   <div class="hd">View</div>
   <button id="zoomBtn" aria-pressed="false" title="Zoom in on your hand (or pinch, or scroll)">Zoom to hand</button>
   <button id="sortBtn" title="Put your hand back in suit order">Sort hand</button>
@@ -175,6 +267,8 @@ body.focusmode #who2{top:14px}
   <button id="inviteBtn" hidden>Invite players</button>
   <button id="shareBtn" hidden>Share this table</button>
   <button id="commentBtn" hidden>Comments</button>
+  <button id="cardBtn" hidden>The card (American hands)</button>
+  <button id="coachBtn">Hand coach: on</button>
   <button id="rulesBtn">Rules</button>
   <button id="leaveBtn" hidden>Leave table</button>
 </div>
@@ -437,6 +531,15 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #home .coderow button{min-height:42px;padding:0 18px;font-weight:700;background:var(--jade);color:#06302a;border:0;border-radius:8px}
 #home .net{margin:0;text-align:center;font:500 13px/1.4 var(--body);color:#e9e2cf;opacity:.85;text-shadow:0 1px 3px #000;max-width:520px;min-height:1.4em}
 @media (max-width:700px){#home{width:94vw}}
+/* sideways phone: the version picker sits beside Let's play, so nothing is pushed off the bottom */
+@media (max-height:500px){
+ #home{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:14px;row-gap:1.2vh}
+ #home > *{grid-column:1 / -1;justify-self:center}
+ #home .vpick{grid-column:1;margin:0;justify-self:end} #home .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
+ #home .playbtn{grid-column:2;width:min(300px,34vw);justify-self:start}
+ #home .plaque{width:min(560px,125vh)}
+}
+
 /* the opening: the room fades up, the crest fades in large in the middle and settles at the top, then the controls arrive */
 #intro.play .sbg{animation:sbgIn 1.4s ease-out both}
 #intro.play .slogo{animation:logoIn 2.3s cubic-bezier(.45,0,.2,1) both}
@@ -457,6 +560,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
       <label for="nick" class="vh">Your name at the table</label>
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Your name at the table" autocomplete="nickname"></div>
     </div>
+    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
     <button class="playbtn" id="createBtn">Let’s play</button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
     <button class="codelnk" id="haveCode" aria-expanded="false" aria-controls="codeRow">Have a table code?</button>
@@ -520,6 +624,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
     <span class="big" id="lobbyCode"></span>
     <div class="lb2"><button id="copyCode" class="cp go">Copy invite link</button><button id="lobShare" class="cp" hidden>Share access</button></div>
   </div>
+  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
   <div id="seats"></div>
   <div class="row"><button class="deco hot" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
@@ -776,7 +881,8 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #lobby{width:min(860px,calc(100vw - 24px));top:calc(50% + 26px);max-height:calc(100% - 64px);display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr auto auto;column-gap:16px;row-gap:8px;padding:12px 14px;align-items:start}
  #lobby[hidden]{display:none!important}
  #lobby .lobback{grid-column:1;grid-row:1;margin:0;justify-self:start}
- #lobby .invite{grid-column:1;grid-row:2 / 4;padding:10px 10px 12px;align-self:stretch;justify-content:center}
+ #lobby .invite{grid-column:1;grid-row:2;padding:10px 10px 12px;align-self:stretch;justify-content:center}
+ #lobby .verrow{grid-column:1;grid-row:3;gap:8px} #lobby .verrow .il{display:none} #lobby .verrow .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
  #lobby .invite .big{font-size:clamp(30px,10vh,44px)}
  #seats{grid-column:2;grid-row:1 / 3;display:grid;gap:6px}
  #seats .cell{min-height:44px;padding-top:4px;padding-bottom:4px}
@@ -858,12 +964,28 @@ b.pn{font-weight:700;color:#fff3cf}
     </div>
   </div>
 </section>
+<div id="coach" hidden role="region" aria-label="Hand coach">
+  <div class="cohd">
+    <div class="cot"><img class="orb" src="ui/ic_orb.png" alt=""><b id="coTitle"></b></div>
+    <div class="cochips"><span class="chip teal"><img src="ui/ic_tile.png" alt=""><span id="coAway"></span></span><span class="chip gold"><img src="ui/ic_coin.png" alt=""><span id="coPts"></span></span><span class="chip teal" id="coConc" hidden>Concealed</span></div>
+  </div>
+  <span class="conav"><button id="coSort" class="imgbtn arrange"><img src="ui/co_arrange.png" alt="Arrange"></button><button id="coPrev" class="imgbtn sq" aria-label="Previous hand"><img src="ui/co_prev.png" alt=""></button><span id="coIdx"></span><button id="coNext" class="imgbtn sq" aria-label="Next hand"><img src="ui/co_next.png" alt=""></button><button id="coHide" class="imgbtn sq x" aria-label="Hide the coach"><img src="ui/co_close.png" alt=""></button></span>
+  <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
+</div>
+<button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
+<section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
+  <header class="chead"><div><div class="ck">American Mahjong</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
+  <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>
+  <div id="cardList"></div>
+  <div class="row" hidden><button id="cardClose">Close</button></div>
+</section>
 <section class="sheet" id="rules" hidden>
   <h2>How this table plays</h2>
+  <h3>Classic</h3>
   <ul>
     <li>Classic Mahjong with 144 tiles. A winning hand is four sets and a pair. A set is a chow (three in a row in one suit), a pung (three alike) or a kong (four alike). Seven pairs and thirteen orphans also win.</li>
     <li>On your turn you draw, then tap a tile and tap it again to discard. Flowers are set aside and replaced automatically.</li>
-    <li>When someone discards, you may call Pung, Kong or Mahjong from any seat, and Chow only from the player before you. Mahjong beats Pung and Kong, which beat Chow. You have 15 seconds to call.</li>
+    <li>When someone discards, you may call Pung, Kong or Mahjong from any seat, and Chow only from the player before you. Mahjong beats Pung and Kong, which beat Chow. You have 8 seconds to call.</li>
     <li>Scoring is simplified Hong Kong style: each fan doubles the points (1 point at 0 fan, up to 256). Only the winner gains. A self-drawn win is paid by every other player; a win on a discard is paid double by the player who discarded, and nobody else pays.</li>
     <li>Drag tiles in your hand to arrange your own sets and pairs. Sort hand puts them back in suit order.</li>
     <li>Look around by moving the mouse, dragging empty space, or tilting your phone with Tilt view on.</li>
@@ -872,6 +994,18 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>When you can claim a discard, it pops up large with the calls you can make. Tap the discarded tile on the table, the middle of the table, or press L to see it again; if you can’t take it, the card says why.</li>
     <li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li>
     <li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li>
+  </ul>
+  <h3>American</h3>
+  <ul>
+    <li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li>
+    <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
+    <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
+    <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
+    <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
+    <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table has its own card in the same style. While you play, the card shows the hands nearest to your tiles.</li>
+    <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
+    <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>
+    <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except Singles and pairs, where jokers can't be used).</li>
   </ul>
   <div class="row"><button id="rulesClose">Close</button></div>
 </section>
