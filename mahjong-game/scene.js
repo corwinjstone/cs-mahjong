@@ -501,9 +501,16 @@ export class Stage {
       return t;
     };
     if (!this._ghostGeo) this._ghostGeo = new T.PlaneGeometry(1, 1);
+    if (!this._ghostMask) {
+      // rounded corners like the real tiles
+      const c = document.createElement('canvas'); c.width = 128; c.height = 156;
+      const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 128, 156); g.fillStyle = '#fff';
+      const r = 16; g.beginPath(); g.moveTo(r, 2); g.arcTo(126, 2, 126, 154, r); g.arcTo(126, 154, 2, 154, r); g.arcTo(2, 154, 2, 2, r); g.arcTo(2, 2, 126, 2, r); g.fill();
+      this._ghostMask = new T.CanvasTexture(c);
+    }
     const flat = (mat, w, h) => { const m = new T.Mesh(this._ghostGeo, mat); m.scale.set(w, h, 1); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; this._ghost.add(m); return m; };
     for (const e of entries) {
-      const face = flat(new T.MeshBasicMaterial({ map: tex(e.k), transparent: true, depthWrite: false, opacity: e.state === 'need' ? 0.34 : 0.9, color: e.state === 'need' ? 0xd6e6dc : 0xffffff }), W * 0.94, H * 0.94);
+      const face = flat(new T.MeshBasicMaterial({ map: tex(e.k), alphaMap: this._ghostMask, transparent: true, depthWrite: false, opacity: e.state === 'need' ? 0.34 : 0.9, color: e.state === 'need' ? 0xd6e6dc : 0xffffff }), W * 0.94, H * 0.94);
       const ring = e.state === 'joker' ? flat(new T.MeshBasicMaterial({ map: this._hintTex, color: 0xffd36e, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.9 }), W * 1.5, H * 1.3) : null;
       if (ring) ring.renderOrder = 2;
       this._ghostItems.push({ id: e.id, face, ring });
@@ -513,14 +520,26 @@ export class Stage {
       let j = i; while (j + 1 < entries.length && entries[j + 1].g === entries[i].g) j++;
       const e = entries[i];
       const bar = flat(new T.MeshBasicMaterial({ color: e.color, transparent: true, opacity: 0.9, depthWrite: false }), 1, 0.03);
-      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
-      const ctx = c.getContext('2d'); ctx.font = '700 34px "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = e.color; ctx.fillText(e.label.toUpperCase(), 128, 34);
-      const lt = new T.CanvasTexture(c); lt.encoding = T.sRGBEncoding;
+      // the group's name in the game's heading type, plain and clear
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+      const lt = new T.CanvasTexture(c); lt.encoding = T.sRGBEncoding; lt.anisotropy = 4;
+      const draw = () => {
+        const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 512, 128);
+        ctx.font = '600 64px Oswald, "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+        ctx.fillStyle = '#f1e6c6'; ctx.fillText(e.label.toUpperCase(), 256, 68); lt.needsUpdate = true;
+      };
+      draw(); if (document.fonts && document.fonts.load) document.fonts.load('600 64px Oswald').then(draw).catch(() => {});
       const lab = flat(new T.MeshBasicMaterial({ map: lt, transparent: true, depthWrite: false }), 0.5, 0.125); lab.userData.ownMap = true;
       this._ghostRuns.push({ from: i, to: j, bar, lab });
       i = j + 1;
     }
+  }
+  // where the top of your rack is on screen (CSS pixels), so screen labels can sit just above your tiles
+  rackTopScreen() {
+    if (!this.cam || !this.canvas) return null;
+    const v = new T.Vector3(0, H + 0.06, HZ - D).project(this.cam), r = this.canvas.getBoundingClientRect();
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
   }
   _moveGhost() {
     if (!this._ghostItems || !this._ghostItems.length) return;

@@ -663,34 +663,43 @@ function charlestonBar(st, me, out, msg) {
 function openCardSheet() { $('menu').hidden = true; renderCardSheet(); $('cardSheet').hidden = false; $('cardClose').focus({ preventScroll: true }); }
 $('cardClose').addEventListener('click', () => { $('cardSheet').hidden = true; });
 $('cardBtn').addEventListener('click', openCardSheet);
-const SUIT_CLR = ['#2e6fd0', '#2a8a4f', '#c23b2f'];
-function handChips(hd) {
-  // written like the card: groups of tiles, with the suits shown as colours (first suit blue, second green,
-  // third red). Numbers that can be any value are shown from 1, with a note.
-  const wrap = h('span', { className: 'hc' });
-  const order = [...new Set(hd.h.split(' ').map(t => t.split('/')[1]).filter(Boolean))];
-  for (const tok of hd.h.split(' ')) {
-    const [body, sv] = tok.split('/');
-    wrap.append(h('b', { textContent: body.replace(/[xyzuv]/g, ch => String('xyzuv'.indexOf(ch) + 1)), style: sv ? 'color:' + SUIT_CLR[order.indexOf(sv)] : '' }));
+// a hand as real tiles, group by group, each group named underneath (Pair, Pung…); tiles can be marked
+// 'need' (faint) when the hand is matched against your own tiles
+function cardTileRow(groups) {
+  const row = h('div', { className: 'tr' });
+  for (const gr of groups) {
+    const g = h('div', { className: 'tg' + (gr.color >= 0 ? ' s' + gr.color : '') });
+    const ts = h('div', { className: 'tts' });
+    for (const sl of gr.slots) { const c = faceCanvas(sl.id != null ? G.kindOf(sl.id) : AMH.faceOfKind(gr.k)); c.className = 'mt' + (sl.need ? ' need' : '') + (sl.joker ? ' jk' : ''); ts.append(c); }
+    g.append(ts, h('div', { className: 'tn', textContent: gr.name }));
+    row.append(g);
   }
-  const note = /[yzuv]/.test(hd.h) ? 'any numbers in a row' : /x/.test(hd.h) ? 'any one number' : '';
-  if (note) wrap.append(h('em', { textContent: note }));
-  return wrap;
+  return row;
 }
+const handNote = hd => [/\/c/.test(hd.h) ? 'any 3 suits' : /\/b/.test(hd.h) ? 'any 2 suits' : /\/a/.test(hd.h) ? 'any suit' : '',
+  /[yzuv]/.test(hd.h) ? 'any numbers in a row' : /x/.test(hd.h) ? 'any one number' : ''].filter(Boolean).join(' · ');
 function renderCardSheet() {
   const st = table && table.state, me = st ? mySeat(st) : -1;
-  const near = st && G.isAmerican(st) && me >= 0 && st.phase !== 'lobby' ? AMH.bestFits(st.hands[me], st.melds[me], 40) : [];
+  const near = st && G.isAmerican(st) && me >= 0 && st.phase !== 'lobby' ? AMH.bestFits(st.hands[me], st.melds[me], 60) : [];
   const best = new Map(); for (const f of near) if (!best.has(f.cc.hi)) best.set(f.cc.hi, f);
   const top3 = [...best.values()].slice(0, 3);
   const out = [];
+  const badge = hd => h('div', { className: 'vb' }, h('b', { textContent: String(hd.v) }), h('span', { textContent: hd.C ? 'concealed' : 'points' }));
   if (top3.length) {
     out.push(h('div', { className: 'cs' }, 'Nearest to your tiles'));
-    for (const f of top3) out.push(h('div', { className: 'ch near' }, h('span', { className: 'cv', textContent: f.d ? f.d + ' away' : 'Complete!' }), h('span', {}, h('div', { textContent: AMH.describe(f.cc) }), h('small', { textContent: AMH.HANDS[f.cc.hi].cat + ' · ' + AMH.HANDS[f.cc.hi].v + ' points' + (AMH.HANDS[f.cc.hi].C ? ' · concealed' : '') }))));
+    for (const f of top3) {
+      const p = AMH.plan(st.hands[me], st.melds[me], f.cc), hd = p.hand;
+      const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(sl => ({ id: sl.id, need: sl.id == null, joker: sl.joker })) }));
+      out.push(h('div', { className: 'ch near' }, badge(hd), h('div', { className: 'cb' }, h('div', { className: 'cn', textContent: hd.cat + ' · ' + (f.d ? f.d + (f.d === 1 ? ' tile' : ' tiles') + ' away' : 'complete') }), cardTileRow(groups))));
+    }
   }
   let cat = '';
   for (const hd of AMH.HANDS) {
     if (hd.cat !== cat) { cat = hd.cat; out.push(h('div', { className: 'cs' }, cat)); }
-    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, h('span', { className: 'cv', textContent: hd.v + (hd.C ? ' C' : ' X') }), handChips(hd)));
+    const ex = AMH.exampleOf(hd.i), p = AMH.plan([], [], ex);
+    const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(() => ({ id: null })) }));
+    const note = handNote(hd);
+    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, cardTileRow(groups), note ? h('div', { className: 'cx', textContent: 'Shown in one example · ' + note }) : null)));
   }
   $('cardList').replaceChildren(...out);
 }
@@ -772,6 +781,19 @@ function arrangeToCoach() {
 $('coPrev').addEventListener('click', () => { coachPick = (coachPick + 2) % 3; coachSig = ''; render(); });
 $('coNext').addEventListener('click', () => { coachPick = (coachPick + 1) % 3; coachSig = ''; render(); });
 $('coSort').addEventListener('click', arrangeToCoach);
+// the coach label sits just above your tiles, and steps aside while a card, call, message or panel is up
+function placeCoach() {
+  const box = $('coach'), pill = $('coachPill'), el = !box.hidden ? box : !pill.hidden ? pill : null;
+  if (!el) return;
+  const busy = !$('cardSheet').hidden || !$('rules').hidden || !$('menu').hidden || !$('log').hidden || !$('result').hidden
+    || !$('lastCard').hidden || !$('toast').hidden || !$('chance').hidden || !$('tut').hidden;
+  box.classList.toggle('away', busy); pill.classList.toggle('away', busy);
+  const r = stage && stage.rackTopScreen && stage.rackTopScreen();
+  if (!r) return;
+  const top = Math.max(64, Math.min(innerHeight - el.offsetHeight - 90, r.y - el.offsetHeight - 10));
+  for (const x of [box, pill]) x.style.top = top + 'px';
+}
+setInterval(placeCoach, 200);
 $('coHide').addEventListener('click', () => { store.set('coach', '0'); coachSig = ''; syncCoachBtn(); render(); });
 $('coachPill').addEventListener('click', () => { store.set('coach', '1'); coachSig = ''; syncCoachBtn(); render(); });
 function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }

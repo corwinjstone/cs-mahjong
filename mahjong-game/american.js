@@ -444,3 +444,10 @@ export function plan(ids, melds, cc) {
 export const faceOfKind = k => (k === F ? 34 : k);
 // the tiles a bot would let go: 3 for a Charleston pass, 1 for a discard
 export function suggest(ids, melds, n) { return worstTiles(ids, melds, n); }
+
+// a hand shown in real tiles for the card: the first suit as Dots, the second Bams, the third Craks, and the
+// numbers that can be anything starting from 1
+export function exampleOf(hi) {
+  return CONCRETE.find(cc => cc.hi === hi && Object.entries(cc.sv).every(([v, s]) => s === 'abc'.indexOf(v)) && (cc.x === 0 || cc.x === 1))
+    || CONCRETE.find(cc => cc.hi === hi);
+}
