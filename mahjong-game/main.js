@@ -288,12 +288,19 @@ function renderCard(st) {
       row.append(btn('Chow ' + ranks, 'go', call('chow', p)));
     }
     row.append(btn('Pass', '', call('pass')));
-    kids.push(row, h('div', { className: 'by' }, 'Time to call: ', h('span', { className: 't', id: 'count2', textContent: '' })));
+    // tapping anywhere on the card but Pass takes the tile with the best call (Mahjong, then Quint, Kong, Pung, or
+    // the only Chow); with a choice of Chows only, the buttons decide
+    const best = o.win ? ['win', 'Mahjong'] : o.quint ? ['quint', 'Quint'] : o.kong ? ['kong', 'Kong'] : o.pung ? ['pung', 'Pung'] : o.chows.length === 1 ? ['chow', 'Chow'] : null;
+    cardTake = best ? call(best[0], best[0] === 'chow' ? o.chows[0] : undefined) : null;
+    kids.push(row, h('div', { className: 'by' }, best ? 'Tap the tile to take it for ' + (best[0] === 'win' ? '' : 'a ') + best[1] + ' · ' : '', 'Time to call: ', h('span', { className: 't', id: 'count2', textContent: '' })));
   } else {
     if (me >= 0 && st.phase !== 'over' && !answered) kids.push(h('div', { className: 'why', textContent: whyNot(st, me) }));
     cardTimer = setTimeout(closeCard, 4000);
   }
+  if (!claimable) cardTake = null;
   card.replaceChildren(...kids);
+  card.classList.toggle('takes', !!cardTake);
+  card.setAttribute('role', cardTake ? 'button' : 'dialog');
   card.hidden = false; cardShownAt = Date.now(); cardClaimable = claimable;
 }
 // watchdog: whatever happens, a card that isn't offering you a claim right now is gone within 5 seconds,
@@ -304,8 +311,16 @@ setInterval(() => {
   const still = !!(st && st.phase === 'claim' && me >= 0 && G.claimOptions(st, me) && !(st.claims && st.claims[me] && st.claims[me].n === st.n));
   if ((cardClaimable && !still) || (!still && Date.now() - cardShownAt > 5000)) closeCard();
 }, 500);
-$('lastCard').addEventListener('click', e => { if (!e.target.closest('button')) { const st = table && table.state, me = st ? mySeat(st) : -1; if (!(st && me >= 0 && G.claimOptions(st, me))) closeCard(); } });
+var cardTake = null;
+$('lastCard').addEventListener('click', e => {
+  if (e.target.closest('button')) return;
+  const st = table && table.state, me = st ? mySeat(st) : -1;
+  if (st && me >= 0 && G.claimOptions(st, me) && !(st.claims && st.claims[me] && st.claims[me].n === st.n)) { if (cardTake) { const f = cardTake; cardTake = null; f(); } }
+  else closeCard();
+});
 
+var chanceTake = null;
+$('chance').addEventListener('click', e => { if (e.target.closest('button') || !chanceTake) return; const f = chanceTake; chanceTake = null; f(); });
 // your own big moment: the tile you drew wins, or completes a kong. Shown large in the centre.
 let chanceSig = '', chanceDismissed = -1;
 function renderChance(st, me) {
@@ -324,6 +339,11 @@ function renderChance(st, me) {
   if (o.win) row.append(btn('Mahjong!', 'hot', () => { chanceDismissed = st.n; commit(d => G.selfWin(d, me)); }));
   for (const k of o.kongs) row.append(btn('Kong ' + G.kindName(k), 'go', () => { chanceDismissed = st.n; commit(d => G.selfKong(d, me, k)); }));
   row.append(btn('Keep playing', '', () => { chanceDismissed = st.n; el.hidden = true; chanceSig = ''; syncPlayView(); }));
+  // tapping the card (not Keep playing) declares: Mahjong, or the Kong when it's the only one
+  chanceTake = o.win ? () => { chanceDismissed = st.n; commit(d => G.selfWin(d, me)); }
+    : o.kongs.length === 1 ? () => { chanceDismissed = st.n; commit(d => G.selfKong(d, me, o.kongs[0])); } : null;
+  if (chanceTake) kids.push(h('div', { className: 'by', textContent: 'Tap the tile to declare ' + (o.win ? 'Mahjong' : 'the Kong') + '.' }));
+  el.classList.toggle('takes', !!chanceTake);
   kids.push(row);
   el.replaceChildren(...kids);
   el.hidden = false;
