@@ -5,7 +5,7 @@
 import * as AM from './american.js';
 const am = st => !!st && st.variant === 'american';
 
-export const CLAIM_MS = 8000;   // how long a player who can call a discard has to decide
+export const CLAIM_MS = 15000;   // how long a player who can call a discard has to decide
 export const WINDS = ['East', 'South', 'West', 'North'];
 const SUITS = ['Dot', 'Bam', 'Crak'];
 const HONORS = ['East', 'South', 'West', 'North', 'Red dragon', 'Green dragon', 'White dragon'];
