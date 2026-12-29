@@ -234,6 +234,12 @@ function render() {
   if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
   const inGame = !!st && st.phase !== 'lobby';
   if (inGame) { callAlert(st); preloadWinLogo(); }
+  // American: as soon as the tiles are dealt, lean in to your rack so you can pick tiles for the Charleston
+  if (inGame && stage && G.isAmerican(st) && st.phase === 'charleston' && mySeat(st) >= 0 && chZoomHand !== st.code + '|' + st.handNo) {
+    chZoomHand = st.code + '|' + st.handNo;
+    if (stage.focused) stage.unfocus();
+    stage.setZoom(1);
+  }
   renderVersion(st || null);
   $('viewTog').hidden = !VIEW_2D || !stage || !inGame;
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
@@ -825,6 +831,7 @@ function announce(st) {
 // Everyone at the table sees it; the winner's own screen gets the bigger show. A hand that ends with the wall
 // empty gets the same big title, saying nobody won, with no fireworks.
 let winTitleT = 0;
+let chZoomHand = '';
 let winLogoReady = false;
 function preloadWinLogo() { if (winLogoReady) return; winLogoReady = true; for (const f of ['base', 'dragons', 'logo', 'T0', 'T1', 'T2', 'T3']) { const i = new Image(); i.src = 'brand/winlogo/' + f + '.webp'; } }
 function winTitle(st, c) {
