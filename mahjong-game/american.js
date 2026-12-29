@@ -6,7 +6,9 @@
 //  • Before play, the Charleston: everyone passes 3 tiles right, across, then left; then, if nobody stops it,
 //    left, across, right again. Jokers are never passed.
 //  • You win only with a hand from the card (CARD below). The official league card is copyrighted and changes
-//    every year, so this is the Jade Table's own card, written in the same style.
+//    every year, so this is the Jade Table's own card: Corwin's Jade Table Practice Card (2027 Edition), kept in
+//    his "Jade Table - American Mahjong Practice Card Configs" sheet. Each line keeps the sheet's Hand_ID, hint
+//    and bot weight; a sheet row allowing "1 or 2 suits" is two lines here with the same id.
 //  • Discards can only be called to complete a group of 3, 4 or 5 identical tiles (exposed face up), or for Mahjong.
 //    Jokers stand in for any tile in a group of 3 or more, never in a single or a pair.
 //  • On your turn you may take a joker from any exposed group by giving the real tile it stands for.
@@ -24,51 +26,60 @@ const SUIT_NAME = ['Dot', 'Bam', 'Crak'];
 
 // ---------------------------------------------------------------- the card
 // Each hand is written in tiles: F flower, 0 soap (white dragon used as zero), E S W N winds, D a dragon,
-// 1-9 numbers, x y z u v five numbers in a row (x, x+1, …). "/a" "/b" "/c" give the suit: different letters are
+// 1-9 numbers, x y z u v w six numbers in a row (x, x+1, …), p q r three numbers that can each be anything
+// (all different). "/a" "/b" "/c" give the suit: different letters are
 // different suits, and a dragon follows the suit of its letter (dots-soap, bams-green, craks-red).
 // A token of one repeated tile is a group; jokers can fill groups of 3 or more. C = concealed (no calling to expose).
 export const CARD_YEAR = 2027;
+export const CARD_NAME = 'Jade Table Practice Card (2027 Edition)';
 export const CARD = [
-  // the year
-  { cat: '2027', h: 'FFFF 2027/a 222/b 777/b', v: 25 },
-  { cat: '2027', h: 'FF 2027/a 2222/b 7777/c', v: 25 },
-  { cat: '2027', h: '222/a 000 2222/b 7777/a', v: 30 },
-  { cat: '2027', h: 'FFF 2027/a 222/b 0000', v: 30 },
-  // evens
-  { cat: '2468', h: '222/a 4444/a 666/a 8888/a', v: 25 },
-  { cat: '2468', h: 'FF 2222/a 44/a 66/a 8888/a', v: 25 },
-  { cat: '2468', h: '22/a 44/a 666/b 888/b DDDD/c', v: 25 },
-  { cat: '2468', h: 'FFFF 2468/a 222/b 888/b', v: 30 },
-  { cat: '2468', h: '22/a 44/a 66/a 88/a 22/b 44/b 66/b', v: 50, C: true },
+  // 2027
+  { id: 'YR-01', cat: '2027', h: 'FF 2027/a 2222/b 7777/b', v: 25, w: 1.2, hint: 'Two Flowers, 2-0-2-7 in one suit, plus a Kong of 2s and a Kong of 7s in a second suit.' },
+  { id: 'YR-02', cat: '2027', h: '222/a 000 2222/b 7777/c', v: 25, w: 1.2, hint: 'Pung of 2s, Pung of White Dragons (0s), Kong of 2s, and Kong of 7s.' },
+  { id: 'YR-03', cat: '2027', h: 'FF 2027/a 2027/b 0000', v: 50, C: true, nj: true, w: 0.6, hint: 'Two Flowers, two matching 2-0-2-7 sequences in separate suits, and a Kong of White Dragons.' },
+  { id: 'YR-04', cat: '2027', h: '2027/a NNNN EEEE WW', v: 30, w: 1.0, hint: '2-0-2-7 in one suit, Kong of Norths, Kong of Easts, and a pair of Wests.' },
+  // even numbers
+  { id: 'EV-01', cat: 'Even numbers', h: '222/a 444/a 6666/a 8888/a', v: 25, w: 1.3, hint: 'Pung of 2s, Pung of 4s, Kong of 6s, and Kong of 8s, all in one suit.' },
+  { id: 'EV-01', cat: 'Even numbers', h: '222/a 444/a 6666/b 8888/b', v: 25, w: 1.3, hint: 'Pung of 2s, Pung of 4s, Kong of 6s, and Kong of 8s, in two suits.' },
+  { id: 'EV-02', cat: 'Even numbers', h: 'FF 222/a 444/a 666/b 888/b', v: 25, w: 1.3, hint: 'Two Flowers plus Pungs of 2, 4, 6, and 8 split across two suits.' },
+  { id: 'EV-03', cat: 'Even numbers', h: '22/a 44/a 666/b 888/b DDDD/c', v: 30, w: 1.0, hint: 'Pairs of 2 and 4, Pungs of 6 and 8, and a Kong of any Dragon.' },
+  { id: 'EV-04', cat: 'Even numbers', h: '2222/a 44/a 66/a 8888/a FF', v: 30, w: 1.0, hint: 'Kongs of 2 and 8, pairs of 4 and 6, plus two Flowers, all in one suit.' },
+  { id: 'EV-05', cat: 'Even numbers', h: 'FF 2222/a 4444/b 6666/c', v: 25, w: 1.2, hint: 'Two Flowers and Kongs of 2, 4, and 6 (one rank per suit).' },
+  // odd numbers
+  { id: 'OD-01', cat: 'Odd numbers', h: '111/a 333/a 5555/a 7777/a', v: 25, w: 1.3, hint: 'Pungs of 1 and 3, Kongs of 5 and 7, all in one suit.' },
+  { id: 'OD-01', cat: 'Odd numbers', h: '111/a 333/a 5555/b 7777/b', v: 25, w: 1.3, hint: 'Pungs of 1 and 3, Kongs of 5 and 7, in two suits.' },
+  { id: 'OD-02', cat: 'Odd numbers', h: 'FF 111/a 333/a 555/b 999/b', v: 25, w: 1.3, hint: 'Two Flowers plus Pungs of 1, 3, 5, and 9 across two suits.' },
+  { id: 'OD-03', cat: 'Odd numbers', h: '11/a 33/a 555/b 777/b 9999/b', v: 30, w: 1.0, hint: 'Pairs of 1 and 3, Pungs of 5 and 7, and a Kong of 9.' },
+  { id: 'OD-04', cat: 'Odd numbers', h: '3333/a 55/a 77/a 9999/a FF', v: 30, w: 1.0, hint: 'Kongs of 3 and 9, pairs of 5 and 7, and two Flowers, all in one suit.' },
+  { id: 'OD-05', cat: 'Odd numbers', h: '1111/a 55/b 5555/c 9999/a', v: 45, C: true, nj: true, w: 0.7, hint: 'Kongs of 1 and 9, plus a Kong and pair of 5s across three suits.' },
   // like numbers
-  { cat: 'Like numbers', h: 'FF xxxx/a xxxx/b xxxx/c', v: 25 },
-  { cat: 'Like numbers', h: 'xxx/a DDDD/a xxx/b DDDD/b', v: 25 },
-  { cat: 'Like numbers', h: 'FFFF xx/a xxx/b xxxxx/c', v: 35 },
-  // quints
-  { cat: 'Quints', h: 'FF xxxxx/a yyyyy/a zz/a', v: 40 },
-  { cat: 'Quints', h: 'xxxxx/a DDDD/a yyyyy/b', v: 40 },
-  // numbers in a row
-  { cat: 'In a row', h: 'xx/a yyy/a zzzz/a uuuuu/a', v: 30 },
-  { cat: 'In a row', h: 'FFF xxx/a yyy/a zzz/a uu/a', v: 25 },
-  { cat: 'In a row', h: 'FF xxxx/a yyyy/b zzzz/c', v: 25 },
-  { cat: 'In a row', h: 'xx/a yy/a xxx/b yyy/b DDDD/c', v: 30 },
-  // odds
-  { cat: '13579', h: '11/a 333/a 55/a 777/a 9999/a', v: 25 },
-  { cat: '13579', h: 'FFF 135/a 7777/b 9999/c', v: 30 },
-  { cat: '13579', h: '111/a 999/a 111/b 999/b DD/c', v: 25 },
-  // threes, sixes and nines
-  { cat: '369', h: 'FFFF 333/a 666/a 9999/a', v: 25 },
-  { cat: '369', h: '33/a 66/a 99/a 3333/b 6666/c', v: 25 },
-  { cat: '369', h: 'FF 333/a 666/a 999/a DDD/a', v: 30 },
+  { id: 'LK-01', cat: 'Like numbers', h: 'FF xxxx/a xxxx/b xxxx/c', v: 25, w: 1.2, hint: 'Two Flowers and a Kong of the same number in all three suits.' },
+  { id: 'LK-02', cat: 'Like numbers', h: 'FF xxxx/a xxx/b xxx/c DD/a', v: 30, w: 1.0, hint: 'Two Flowers, Kong and two Pungs of the same number across 3 suits, plus a Dragon pair.' },
+  { id: 'LK-03', cat: 'Like numbers', h: 'xxx/a xxxx/b xxx/c DDDD/b', v: 30, w: 1.0, hint: 'Pung, Kong, and Pung of the same number across all 3 suits, plus a matching Dragon Kong.' },
+  { id: 'LK-04', cat: 'Like numbers', h: 'FF xx/a xxx/b xxxx/c DDD/c', v: 50, C: true, nj: true, w: 0.6, hint: 'Two Flowers, pair/Pung/Kong of the same number across 3 suits, plus a Dragon Pung.' },
+  // in a row
+  { id: 'CR-01', cat: 'In a row', h: 'xxx/a yyy/a zzzz/a uuuu/a', v: 25, w: 1.3, hint: 'Any 4 consecutive numbers in one suit: Pungs of the first two, Kongs of the last two.' },
+  { id: 'CR-01', cat: 'In a row', h: 'xxx/a yyy/a zzzz/b uuuu/b', v: 25, w: 1.3, hint: 'Any 4 consecutive numbers in two suits: Pungs of the first two, Kongs of the last two.' },
+  { id: 'CR-02', cat: 'In a row', h: 'FF xxx/a yyy/a zzz/b uuu/b', v: 25, w: 1.3, hint: 'Two Flowers plus Pungs of any 4 consecutive numbers across two suits.' },
+  { id: 'CR-03', cat: 'In a row', h: 'xx/a yy/a zzz/a uuu/a vvvv/a', v: 30, w: 1.0, hint: 'Any 5 consecutive numbers in one suit: pairs of the first two, Pungs of 3rd & 4th, Kong of 5th.' },
+  { id: 'CR-04', cat: 'In a row', h: 'xxxx/a yy/a zz/a uuuu/a FF', v: 30, w: 1.0, hint: 'Any 4 consecutive numbers in one suit: Kongs on the ends, pairs in the middle, plus two Flowers.' },
+  { id: 'CR-05', cat: 'In a row', h: 'xxx/a yyy/a zzz/a uuu/a vv/a', v: 45, C: true, nj: true, w: 0.7, hint: 'Any 5 consecutive numbers in one suit: four Pungs and a pair.' },
+  { id: 'CR-06', cat: 'In a row', h: 'FF xyzu/a vvvv/a wwww/a', v: 30, w: 1.0, hint: 'Two Flowers, a 4-tile straight run, plus Kongs of the next two consecutive numbers.' },
   // winds and dragons
-  { cat: 'Winds and dragons', h: 'NNNN EEE WWW SSSS', v: 25 },
-  { cat: 'Winds and dragons', h: 'FF DDDD/a DDDD/b DDDD/c', v: 25 },
-  { cat: 'Winds and dragons', h: 'NN EEE WWW SS DDDD/a', v: 30 },
-  { cat: 'Winds and dragons', h: 'FFFF NEWS DDD/a DDD/b', v: 30 },
-  // singles and pairs (concealed; jokers can't be used)
-  { cat: 'Singles and pairs', h: 'NN EE WW SS 11/a 11/b 11/c', v: 50, C: true },
-  { cat: 'Singles and pairs', h: 'FF 11/a 22/a 33/a 44/a 55/a 66/a', v: 50, C: true },
-  { cat: 'Singles and pairs', h: 'FF 2027/a 2027/b 77/c 22/c', v: 75, C: true },
+  { id: 'WD-01', cat: 'Winds and dragons', h: 'NNNN EEEE WWWW SS', v: 25, w: 1.2, hint: 'Kongs of North, East, and West plus a pair of Souths.' },
+  { id: 'WD-02', cat: 'Winds and dragons', h: 'FF NNN EEE WWW SSS', v: 25, w: 1.2, hint: 'Two Flowers and a Pung of each Wind.' },
+  { id: 'WD-03', cat: 'Winds and dragons', h: 'FF DDDD/a DDDD/b DDDD/c', v: 30, w: 1.0, hint: 'Two Flowers and a Kong of Red, Green, and White Dragons.' },
+  { id: 'WD-04', cat: 'Winds and dragons', h: 'NN EE WW SS DDD/a DDD/b', v: 35, w: 0.9, hint: 'A pair of all four Winds plus Pungs of any two Dragons.' },
+  // quints
+  { id: 'QT-01', cat: 'Quints', h: 'FF xxxxx/a yyyyy/a zz/a', v: 40, w: 0.8, hint: 'Two Flowers, Quints of any two consecutive numbers, and a pair of the third.' },
+  { id: 'QT-02', cat: 'Quints', h: 'ppppp/a qqqq/b rrrrr/c', v: 40, w: 0.8, hint: 'Quint, Kong, and Quint of any three numbers across three suits.' },
+  { id: 'QT-03', cat: 'Quints', h: 'FF NNNNN SSSSS DD/a', v: 45, w: 0.7, hint: 'Two Flowers, Quint of Norths, Quint of Souths, and a Dragon pair.' },
+  { id: 'QT-04', cat: 'Quints', h: 'xxxxx/a yy/a zz/a uuuuu/a', v: 45, w: 0.7, hint: 'Quints on the ends (1st & 4th) and pairs in the middle (2nd & 3rd) of 4 consecutive numbers.' },
+  // singles and pairs
+  { id: 'SP-01', cat: 'Singles and pairs', h: 'FF 22/a 44/a 66/a 88/a 22/b 44/b', v: 60, C: true, nj: true, w: 0.5, hint: 'Two Flowers plus six pairs of even numbers (four in one suit, two in another).' },
+  { id: 'SP-02', cat: 'Singles and pairs', h: '11/a 33/a 55/a 77/a 99/a NN SS', v: 65, C: true, nj: true, w: 0.5, hint: 'Odd number pairs 1-3-5-7-9 in one suit plus pairs of North and South.' },
+  { id: 'SP-03', cat: 'Singles and pairs', h: 'FF 123456/a 123456/b', v: 75, C: true, nj: true, w: 0.4, hint: 'Two Flowers plus two matching 1-to-6 straight runs in two different suits.' },
+  { id: 'SP-04', cat: 'Singles and pairs', h: 'NN EE WW SS DD/a DD/b DD/c', v: 75, C: true, nj: true, w: 0.4, hint: 'One pair of every Wind and one pair of every Dragon (no Jokers allowed).' },
 ];
 
 // parse each hand into groups { n, ch, sv }
@@ -81,7 +92,16 @@ function parse(h) {
   }
   return groups;
 }
-const OFF = { x: 0, y: 1, z: 2, u: 3, v: 4 };
+const OFF = { x: 0, y: 1, z: 2, u: 3, v: 4, w: 5 };
+const IND = ['p', 'q', 'r'];   // numbers that can each be anything (all different)
+// every way to give the free numbers p q r distinct ranks 1-9
+function freeRanks(chs) { if (!chs.length) return [{}]; const out = []; const go = (i, used, cur) => { if (i === chs.length) { out.push({ ...cur }); return; } for (let r = 1; r <= 9; r++) if (!used.has(r)) { used.add(r); cur[chs[i]] = r; go(i + 1, used, cur); used.delete(r); } }; go(0, new Set(), {}); return out; }
+// the tile kind one group of a concrete hand needs
+function groupKind(g, cc) {
+  const s = cc.sv[g.sv];
+  return g.ch === 'F' ? F : g.ch === '0' ? SOAP : g.ch in WIND_K ? WIND_K[g.ch] : g.ch === 'D' ? DRAGON_OF[s]
+    : g.ch in OFF ? s * 9 + (cc.x + OFF[g.ch]) - 1 : IND.includes(g.ch) ? s * 9 + cc.r[g.ch] - 1 : s * 9 + (+g.ch) - 1;
+}
 const WIND_K = { E: 27, S: 28, W: 29, N: 30 };
 function perms(a) { return a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p])); }
 
@@ -95,12 +115,11 @@ for (const hd of HANDS) {
   const seen = new Set();
   for (const p of perms([0, 1, 2]).map(p => p.slice(0, vars.length))) {
     const sv = Object.fromEntries(vars.map((v, i) => [v, p[i]]));
-    for (const x of xs) {
+    const frees = freeRanks(IND.filter(c => hd.groups.some(g => g.ch === c)));
+    for (const x of xs) for (const fr of frees) {
       const req = {}; let ok = true;
       for (const g of hd.groups) {
-        const s = sv[g.sv];
-        const k = g.ch === 'F' ? F : g.ch === '0' ? SOAP : g.ch in WIND_K ? WIND_K[g.ch] : g.ch === 'D' ? DRAGON_OF[s]
-          : g.ch in OFF ? s * 9 + (x + OFF[g.ch]) - 1 : s * 9 + (+g.ch) - 1;
+        const k = groupKind(g, { sv, x, r: fr });
         const r = req[k] || (req[k] = { small: 0, big: 0 });
         if (g.n >= 3) { if (r.big) ok = false; r.big = g.n; } else r.small += g.n;
       }
@@ -108,7 +127,7 @@ for (const hd of HANDS) {
       const key = JSON.stringify(Object.entries(req).sort());
       if (seen.has(key)) continue;   // a suit swap that changes nothing (e.g. only one suit letter)
       seen.add(key);
-      CONCRETE.push({ hi: hd.i, req, x, sv });
+      CONCRETE.push({ hi: hd.i, req, x, sv, r: fr });
     }
   }
 }
@@ -136,7 +155,9 @@ function fit(cc, c, melds, total) {
     deficit += Math.max(0, big - left);
   }
   for (let k = 0; k < 35; k++) if (c[k] && !(k in cc.req)) extra += c[k];
-  const jokers = c[J];
+  // a hand marked nj (Jokers_Allowed = No on the card) takes no jokers at all: any joker held is a tile to lose
+  const jokers = hd.nj ? 0 : c[J];
+  if (hd.nj && c[J]) { if (total) return Infinity; extra += c[J]; }
   // a complete hand uses every tile exactly: jokers fill the groups' gaps
   if (total) return missing === 0 && extra === 0 && deficit === jokers ? 0 : Infinity;
   return missing + Math.max(0, deficit - jokers);
@@ -163,8 +184,8 @@ export function describe(cc) {
   return hd.h.split(' ').map(tok => {
     const [body, sv] = tok.split('/');
     const s = sv ? cc.sv[sv] : null;
-    const shown = [...body].map(ch => (ch in OFF ? String(cc.x + OFF[ch]) : ch === '0' ? '0' : ch)).join('');
-    return s != null && /[0-9xyzuv]/.test(body) ? `${shown} ${SUIT_NAME[s]}${shown.length > 1 ? 's' : ''}` : s != null && body.includes('D') ? `${shown} (${['Soap', 'Green', 'Red'][s]})` : shown;
+    const shown = [...body].map(ch => (ch in OFF ? String(cc.x + OFF[ch]) : IND.includes(ch) ? String(cc.r[ch]) : ch === '0' ? '0' : ch)).join('');
+    return s != null && /[0-9xyzuvwpqr]/.test(body) ? `${shown} ${SUIT_NAME[s]}${shown.length > 1 ? 's' : ''}` : s != null && body.includes('D') ? `${shown} (${['Soap', 'Green', 'Red'][s]})` : shown;
   }).join(' · ');
 }
 
@@ -336,7 +357,7 @@ export function resolveClaims(st, decide) {
 function finish(st, s, self, from) {
   const cc = winningHand(st.hands[s], st.melds[s]), hd = HANDS[cc.hi];
   const all = [...st.hands[s], ...st.melds[s].flatMap(m => m.tiles)];
-  const jokerFree = !all.some(isJoker) && hd.cat !== 'Singles and pairs';
+  const jokerFree = !all.some(isJoker) && !hd.nj && hd.cat !== 'Singles and pairs';
   const value = hd.v * (jokerFree ? 2 : 1);
   const items = [{ label: `${hd.cat}: ${describe(cc)}`, val: hd.v }];
   if (jokerFree) items.push({ label: 'No jokers', val: 'double' });
@@ -361,7 +382,8 @@ function finish(st, s, self, from) {
 // a bot aims at the card hands its tiles are nearest to, and keeps what those hands use
 function keepScore(ids, melds) {
   const fits = bestFits(ids, melds, 4);
-  return fits.length ? fits.reduce((a, f, i) => a + f.d * (i ? 0.25 : 1), 0) : 99;
+  // the card's bot weight: a bot leans toward the hands Corwin marked as good to chase early
+  return fits.length ? fits.reduce((a, f, i) => a + (f.d / (HANDS[f.cc.hi].w || 1)) * (i ? 0.25 : 1), 0) : 99;
 }
 function worstTiles(ids, melds, n, banned = isJoker) {
   const out = [], pool = [...ids];
@@ -426,16 +448,14 @@ export function plan(ids, melds, cc) {
   const take = (pred, n) => { const out = []; for (let i = 0; i < pool.length && out.length < n; i++) if (pred(pool[i])) { out.push(pool[i]); pool.splice(i--, 1); } return out; };
   const order = [...new Set(hd.groups.filter(g => g.sv).map(g => g.sv))];
   for (const g of hd.groups) {
-    const s = cc.sv[g.sv];
-    const k = g.ch === 'F' ? F : g.ch === '0' ? SOAP : g.ch in WIND_K ? WIND_K[g.ch] : g.ch === 'D' ? DRAGON_OF[s]
-      : g.ch in OFF ? s * 9 + (cc.x + OFF[g.ch]) - 1 : s * 9 + (+g.ch) - 1;
-    groups.push({ n: g.n, k, name: GROUP_NAME[g.n] || g.n + ' alike', color: /[0-9xyzuvD]/.test(g.ch) && g.ch !== '0' ? order.indexOf(g.sv) : -1, slots: [], exposed: false });
+    const k = groupKind(g, cc);
+    groups.push({ n: g.n, k, name: GROUP_NAME[g.n] || g.n + ' alike', color: /[0-9xyzuvwpqrD]/.test(g.ch) && g.ch !== '0' ? order.indexOf(g.sv) : -1, slots: [], exposed: false });
   }
   // exposed groups first, then singles and pairs (real tiles only), then the bigger groups, then jokers
   for (const m of melds) { const k = meldKind(m), gr = groups.find(x => x.k === k && x.n === m.tiles.length && !x.exposed); if (gr) { gr.exposed = true; gr.slots = m.tiles.map(id => ({ id, joker: isJoker(id) })); } }
   for (const gr of groups) if (!gr.exposed && gr.n < 3) gr.slots = take(id => ak(id) === gr.k, gr.n).map(id => ({ id, joker: false }));
   for (const gr of groups) if (!gr.exposed && gr.n >= 3) gr.slots = take(id => ak(id) === gr.k, gr.n).map(id => ({ id, joker: false }));
-  for (const gr of groups) if (!gr.exposed && gr.n >= 3) gr.slots.push(...take(isJoker, gr.n - gr.slots.length).map(id => ({ id, joker: true })));
+  if (!hd.nj) for (const gr of groups) if (!gr.exposed && gr.n >= 3) gr.slots.push(...take(isJoker, gr.n - gr.slots.length).map(id => ({ id, joker: true })));
   for (const gr of groups) while (gr.slots.length < gr.n) gr.slots.push({ id: null, joker: false });
   const need = groups.reduce((a, gr) => a + gr.slots.filter(x => x.id == null).length, 0);
   return { hand: hd, cc, groups, unused: pool, need, text: describe(cc) };
@@ -448,6 +468,6 @@ export function suggest(ids, melds, n) { return worstTiles(ids, melds, n); }
 // a hand shown in real tiles for the card: the first suit as Dots, the second Bams, the third Craks, and the
 // numbers that can be anything starting from 1
 export function exampleOf(hi) {
-  return CONCRETE.find(cc => cc.hi === hi && Object.entries(cc.sv).every(([v, s]) => s === 'abc'.indexOf(v)) && (cc.x === 0 || cc.x === 1))
+  return CONCRETE.find(cc => cc.hi === hi && Object.entries(cc.sv).every(([v, s]) => s === 'abc'.indexOf(v)) && (cc.x === 0 || cc.x === 1) && Object.entries(cc.r).every(([c, r]) => r === IND.indexOf(c) * 3 + 2))
     || CONCRETE.find(cc => cc.hi === hi);
 }

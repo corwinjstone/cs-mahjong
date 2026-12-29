@@ -40,6 +40,6 @@ Online tables work in two places: inside Claude (the artifact, using Claude's `d
 ## Versions
 Players choose **Classic** or **American** on the start screen, in the lobby (host) or in the menu (a change during a game starts with the next deal). The table keeps it in `variant` (`nextVariant` for a change waiting for the next deal).
 
-American hands come from `CARD` in `american.js`, the Jade Table's own card (the official league card is copyrighted and changes every year). Each hand is written in tiles, e.g. `FF 2027/a 2222/b 7777/c`; the notation is explained at the top of the list. Edit or add hands there; every hand must have 14 tiles.
+American hands come from `CARD` in `american.js`: the Jade Table Practice Card (2027 Edition), 36 original hands kept in Corwin's sheet "Jade Table - American Mahjong Practice Card Configs" (the official league card is copyrighted and changes every year). Each line keeps the sheet's `id` (Hand_ID), `hint` and bot weight `w`; `nj: true` marks a hand that takes no jokers; a row that allows "1 or 2 suits" is two lines with the same id. Each hand is written in tiles, e.g. `FF 2027/a 2222/b 7777/c`; the notation is explained at the top of the list. Edit or add hands there; every hand must have 14 tiles.
 
 The joker's face is `faces/42.jpg` (with `42_h.png` and `42_n.jpg` for its relief). Replace them with your own design whenever you like.
