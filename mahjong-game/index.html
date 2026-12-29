@@ -166,6 +166,9 @@ body.focusmode #who2{top:14px}
   border:solid transparent;border-width:14px 18px;border-image:url(ui/coach_frame.png) 60 64 fill / 14px 18px stretch;padding:4px 10px 4px;color:#efe6cb;
   filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
 #coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
+/* moved by hand: sits where it was dropped; a grab cursor shows it can be dragged */
+#coach{cursor:grab;touch-action:none} #coach button{cursor:pointer} #coach.dragging{cursor:grabbing;transition:opacity .35s ease}
+#coach.moved{transform:none} #coach.moved.away{transform:translateY(-14px)}
 #coach .cohd{display:grid;gap:6px;justify-items:start}
 #coach .cot{display:flex;align-items:center;gap:8px}
 #coach .orb{width:20px;height:20px}

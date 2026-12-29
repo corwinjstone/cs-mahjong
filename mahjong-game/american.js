@@ -145,6 +145,11 @@ function fit(cc, c, melds, total) {
 export function bestFits(ids, melds, n = 5) {
   const c = countsA(ids), out = [];
   for (const cc of CONCRETE) { const d = fit(cc, c, melds, false); if (d < Infinity) out.push({ d, cc }); }
+  // shown sets that no single card hand can hold (a dead hand): still point at the nearest hands for the tiles
+  // in the rack, so the coach never goes dark; the caller is told it can't win
+  if (!out.length && melds.length) {
+    for (const cc of CONCRETE) { if (HANDS[cc.hi].C) continue; const d = fit(cc, c, [], false); if (d < Infinity) out.push({ d, cc, dead: true }); }
+  }
   out.sort((a, b) => a.d - b.d || HANDS[b.cc.hi].v - HANDS[a.cc.hi].v);
   return out.slice(0, n);
 }
@@ -272,8 +277,11 @@ export function claimOptions(st, s) {
   const t = st.last.tile; if (isJoker(t)) return null;
   const k = ak(t), hand = st.hands[s], c = countsA(hand), have = c[k] + c[J];
   const win = !!winningHand([...hand, t], st.melds[s]);
-  const o = { win, pung: have >= 2, kong: have >= 3, quint: have >= 4, chows: [] };
-  return o.win || o.pung ? o : null;
+  // an exposure has to belong to a hand on the card, together with the sets already shown: offer only the
+  // Pung, Kong or Quint that still leave at least one hand you can make
+  const fitsCard = n => { const m = [...st.melds[s], { tiles: new Array(n).fill(t) }]; return CONCRETE.some(cc => fit(cc, c, m, false) < Infinity); };
+  const o = { win, pung: have >= 2 && fitsCard(3), kong: have >= 3 && fitsCard(4), quint: have >= 4 && fitsCard(5), chows: [] };
+  return o.win || o.pung || o.kong || o.quint ? o : null;
 }
 export function discard(st, s, id) {
   if (st.phase !== 'play' || st.turn !== s) return false;
