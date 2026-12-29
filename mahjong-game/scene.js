@@ -339,6 +339,7 @@ export class Stage {
   // during the flight takes over, and the camera stays where you put it.
   // slide the whole picture up by px (the close-up rack covers the bottom of an upright phone)
   setLift(px) { this.liftT = px; }
+  setCoachLift(px) { this.coachLiftT = px; }
 
   // ---------- seat winds printed into the felt ----------
   // EAST / SOUTH / WEST / NORTH woven faintly into the mat in front of every rack, facing that seat like a
@@ -754,7 +755,7 @@ export class Stage {
     // space that's actually free (below the top bar, above the close-up rack, beside the call card), so the
     // thing you're looking at sits centred in what you can see. Otherwise: the table lifted above the rack.
     const W = this.canvas.clientWidth || 1, H = this.canvas.clientHeight || 1, portrait = H > W, ks = 1 - Math.exp(-dt * 5);
-    let tx = 0, ty = this.liftT || 0;
+    let tx = 0, ty = (this.liftT || 0) + (this.coachLiftT || 0);
     if ((this.focusT > 0.5 || this._tour || this.flatOn) && this.freeRect) {
       const f = this.freeRect();
       if (f) { tx = W / 2 - (f.x0 + f.x1) / 2; ty = H / 2 - (f.y0 + f.y1) / 2; }

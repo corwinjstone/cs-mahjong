@@ -161,37 +161,38 @@ body.focusmode #who2{top:14px}
 @media (max-height:500px){#cardSheet .chead{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px} #cardSheet h2{font-size:22px} #cardSheet .cx-close{width:40px;height:40px} #cardSheet .key{font-size:12.5px} #cardSheet > .row{display:none}}
 @media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
-/* the hand coach: the hand itself lies on the felt in front of your rack; this is just a small label, top centre */
-#coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;left:50%;transform:translateX(-50%);
-  display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 22px;width:max-content;max-width:calc(100vw - 40px);
-  border:solid transparent;border-width:14px 18px;border-image:url(ui/coach_frame.png) 60 64 fill / 14px 18px stretch;padding:4px 10px 4px;color:#efe6cb;
-  filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
-#coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
-/* moved by hand: sits where it was dropped; a grab cursor shows it can be dragged */
-#coach{cursor:grab;touch-action:none} #coach button{cursor:pointer} #coach.dragging{cursor:grabbing;transition:opacity .35s ease}
-#coach.moved{transform:none} #coach.moved.away{transform:translateY(-14px)}
-#coach .cohd{display:grid;gap:6px;justify-items:start}
-#coach .cot{display:flex;align-items:center;gap:8px}
-#coach .orb{width:20px;height:20px}
-#coach #coTitle{font:22px/1.1 var(--display);color:#f0d79b;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.45);white-space:nowrap}
-#coach .cochips{display:flex;gap:6px;flex-wrap:wrap}
-#coach .chip{display:inline-flex;align-items:center;gap:5px;border:solid transparent;border-width:6px 9px;padding:0 3px;font:500 13px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:#efe6cb;white-space:nowrap}
-#coach .chip.teal{border-image:url(ui/chip_teal.png) 20 24 fill / 6px 9px stretch}
-#coach .chip.gold{border-image:url(ui/chip_gold.png) 20 24 fill / 6px 9px stretch;color:#f6e3ad}
-#coach .chip img{height:16px;width:auto}
-#coach .chip[hidden]{display:none}
-#coach .conav{display:flex;align-items:center;gap:8px;justify-self:end}
-#coach .imgbtn{flex:none;border:0;background:none;padding:0;cursor:pointer;line-height:0;touch-action:manipulation;transition:transform .12s ease,filter .12s ease}
-#coach .imgbtn:hover{filter:brightness(1.12)} #coach .imgbtn:active{transform:scale(.96)}
-#coach .imgbtn.arrange img{height:44px} #coach .imgbtn.sq img{height:36px} #coach .imgbtn.x img{height:32px}
-#coach #coIdx{font:20px var(--display);color:#efe6cb;min-width:44px;text-align:center}
-#coTip{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font:15px var(--body);color:#efe6cb}
-#coTip img{height:20px} #coTip img[hidden]{display:none}
-@media (max-height:500px){#coach{border-width:10px 14px;border-image-width:10px 14px;gap:2px 14px;padding:2px 6px} #coach #coTitle{font-size:16px} #coach .orb{width:15px;height:15px}
-  #coach .chip{font-size:10.5px;border-width:4px 7px;border-image-width:4px 7px} #coach .chip img{height:12px}
-  #coach .imgbtn.arrange img{height:32px} #coach .imgbtn.sq img{height:28px} #coach .imgbtn.x img{height:25px} #coach #coIdx{font-size:15px;min-width:34px}
-  #coTip{font-size:12px} #coTip img{height:15px}}
-@media (max-width:700px) and (min-height:501px){#coach{max-width:calc(100vw - 16px)}}
+/* the coach: one bar at the bottom. Off, it's just the word Coach. Tap it and it opens nearly full width: one short
+   line on the left (the hand, how far, what to do now), the controls on the right, and the ghost tiles appear on the
+   felt. Close it (×, or tap the line) and the ghost tiles go too. */
+#coach{position:fixed;z-index:8;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#efe6cb;transition:transform .3s ease,opacity .25s ease,width .3s ease}
+#coach[hidden]{display:none}
+#coach.away{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+#coOpen{min-height:42px;padding:6px 26px;border-radius:21px;border:1px solid rgba(232,200,119,.7);background:rgba(10,24,22,.92);color:#f0d79b;font:16px var(--display);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#coach .cobar{display:none}
+#coach.on{width:calc(100vw - 24px);max-width:1100px}
+#coach.on #coOpen{display:none}
+#coach.on .cobar{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px 6px 22px;border-radius:28px;background:rgba(14,22,22,.94);border:1px solid rgba(232,200,119,.45);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#coLine{flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:15px var(--body);color:#efe6cb;cursor:pointer}
+#coLine #coTitle{font:17px var(--display);font-weight:400;color:#f0d79b}
+#coLine #coAway{color:#9fc8b3;margin:0 10px 0 6px}
+#coach .coctl{display:flex;align-items:center;gap:8px;flex:none}
+#coach .coctl button{min-height:40px;padding:2px 16px;border-radius:20px;border:0;background:rgba(255,255,255,.08);color:#f0d79b;font:14px var(--display);letter-spacing:.06em;cursor:pointer}
+#coach .coctl button:hover{background:rgba(232,200,119,.16)}
+#coach .coctl button.arr{width:40px;padding:0;font-size:19px;line-height:1}
+#coClose{background:rgba(232,200,119,.9)!important;color:#14201c!important;font-size:22px!important}
+#coIdx{min-width:30px;text-align:center;font:14px var(--display);color:#cfe7da}
+@media (max-height:500px){#coach{bottom:calc(6px + env(safe-area-inset-bottom,0px))} #coOpen{min-height:34px;font-size:14px}
+  #coach.on .cobar{min-height:44px;padding:4px 6px 4px 16px} #coLine{font-size:13px} #coLine #coTitle{font-size:15px} #coach .coctl button{min-height:34px;font-size:12.5px;padding:1px 12px} #coach .coctl button.arr{width:34px}}
+@media (max-width:760px){#coLine #coAway{display:none} #coach .coctl{gap:5px} #coach .coctl button{padding:1px 10px}}
+body.playing-call #coach{opacity:0;pointer-events:none}
+/* with the coach tab showing, the bottom bar's buttons sit just above it; an empty bar takes no room */
+body.coach-dock #actions{bottom:calc(var(--dockH,0px) + 10px + env(safe-area-inset-bottom,0px))}
+#actions:empty{display:none}
+/* small news (whose turn, who we're waiting for, the timer) lives in the top bar's empty middle */
+#topMsg{flex:1;min-width:0;text-align:center;font:15px var(--body);color:#efe6cb;text-shadow:0 1px 3px rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
+#topMsg .t{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+#topMsg.note{color:#f6e3ad;animation:noteIn .3s ease} @keyframes noteIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (max-height:500px){#topMsg{font-size:13px}}
 /* the Charleston buttons: Corwin's plaque design, with the words set in the game's serif */
 button.plaque{position:relative;border:solid transparent;border-width:18px 40px;border-image:url(ui/btn_frame.png) 92 196 fill / 18px 40px stretch;background:none;
   min-height:62px;padding:2px 4px;font:21px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;
@@ -199,10 +200,7 @@ button.plaque{position:relative;border:solid transparent;border-width:18px 40px;
 button.plaque:hover{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) brightness(1.1)} button.plaque:active{transform:scale(.98)}
 button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)) saturate(.7)}
 @media (max-height:500px){button.plaque{min-height:40px;border-width:10px 22px;border-image-width:10px 22px;font-size:13px;letter-spacing:.1em}}
-#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
-@media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
-@media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
 /* the 2D / 3D switch in the top bar: a small jade-and-gold pill */
 .vtog{display:flex;align-items:center;height:40px;padding:3px;border-radius:12px;border:1px solid rgba(216,183,106,.7);background:rgba(6,34,25,.82);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35);margin-right:6px}
 .vtog button{min-width:44px;height:32px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#d8c48e;font:600 14px var(--display);letter-spacing:.06em;cursor:pointer}
@@ -215,7 +213,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
   <button id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu"></button>
   <img class="brand" src="brand/wordmark2.png" alt="Mahjong at the Jade Table">
   <span class="wallp" id="wallChip" hidden></span>
-  <span class="sp"></span>
+  <div id="topMsg" role="status" aria-live="polite"></div>
   <div class="vtog" id="viewTog" hidden role="radiogroup" aria-label="Table view"><button role="radio" data-view="2d" aria-checked="false" title="Look straight down on the table">2D</button><button role="radio" data-view="3d" aria-checked="true" title="Sit at the table">3D</button></div>
   <button id="logBtn" class="icon fsf" aria-label="Calls and scores" aria-expanded="false" aria-controls="log" title="Calls and scores">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/></svg>
@@ -450,11 +448,11 @@ body.playing-call #actions{opacity:0;pointer-events:none}
    hangs a foot above it; a dark veil sits between the table and the fireworks */
 #stage{transition:filter .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 body.celebrating #stage{filter:blur(6px) brightness(.5) saturate(.85);transform:scale(.92)}
-#winVeil{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .6s ease;background:radial-gradient(ellipse at 50% 42%,rgba(4,18,13,.25) 0,rgba(2,10,8,.55) 60%,rgba(0,0,0,.72) 100%)}
+#winVeil{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .6s ease;background:radial-gradient(ellipse at 50% 42%,rgba(4,18,13,.25) 0,rgba(2,10,8,.55) 60%,rgba(0,0,0,.72) 100%)}
 body.celebrating #winVeil{opacity:1}
 @media (prefers-reduced-motion:reduce){body.celebrating #stage{transform:none}}
-#fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
-#winTitle{position:fixed;z-index:8;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
+#fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:41;pointer-events:none}
+#winTitle{position:fixed;z-index:42;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
 #winTitle[hidden]{display:none}
 #winTitle .wt-han{font:clamp(64px,13vh,130px)/1 "Noto Serif SC","Songti SC","STSong",serif;color:#e8403a;text-shadow:0 0 0 #fff,0 2px 0 #7a1410,0 0 30px rgba(255,90,60,.65),0 0 60px rgba(255,190,90,.35);margin-bottom:.06em}
 #winTitle .wt-word{font:clamp(52px,12vw,124px)/1 var(--display);letter-spacing:.04em;background:linear-gradient(#fff6cf 0%,#f3d68a 40%,#c9973e 62%,#f6e2a2 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #4a2d08) drop-shadow(0 0 24px rgba(247,210,120,.55)) drop-shadow(0 10px 30px rgba(0,0,0,.6))}
@@ -1036,15 +1034,13 @@ b.pn{font-weight:700;color:#fff3cf}
     </div>
   </div>
 </section>
-<div id="coach" hidden role="region" aria-label="Hand coach">
-  <div class="cohd">
-    <div class="cot"><img class="orb" src="ui/ic_orb.png" alt=""><b id="coTitle"></b></div>
-    <div class="cochips"><span class="chip teal"><img src="ui/ic_tile.png" alt=""><span id="coAway"></span></span><span class="chip gold"><img src="ui/ic_coin.png" alt=""><span id="coPts"></span></span><span class="chip teal" id="coConc" hidden>Concealed</span></div>
+<section id="coach" hidden role="region" aria-label="Hand coach">
+  <button id="coOpen" type="button">Coach</button>
+  <div class="cobar">
+    <p id="coLine" title="Tap to close the coach"><b id="coTitle"></b><span id="coAway"></span><span id="coNudge"></span></p>
+    <div class="coctl"><button id="coPrev" class="arr" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" class="arr" aria-label="Next hand">›</button><button id="coSort">Arrange</button><button id="coCard">The card</button><button id="coClose" class="arr" aria-label="Close the coach">×</button></div>
   </div>
-  <span class="conav"><button id="coSort" class="imgbtn arrange"><img src="ui/co_arrange.png" alt="Arrange"></button><button id="coPrev" class="imgbtn sq" aria-label="Previous hand"><img src="ui/co_prev.png" alt=""></button><span id="coIdx"></span><button id="coNext" class="imgbtn sq" aria-label="Next hand"><img src="ui/co_next.png" alt=""></button><button id="coHide" class="imgbtn sq x" aria-label="Hide the coach"><img src="ui/co_close.png" alt=""></button></span>
-  <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
-</div>
-<button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
+</section>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
   <header class="chead"><div><div class="ck">Jade Table Practice Card · 2027 Edition</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>
