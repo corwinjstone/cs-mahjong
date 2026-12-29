@@ -825,9 +825,10 @@ function winTitle(st, c) {
   el.querySelector('.wt-how').textContent = !win ? 'A draw: nobody scores' : r.self ? 'Self-drawn' : r.from != null ? 'On ' + (r.from === me ? 'your' : nameOf(st, r.from) + '’s') + ' discard' : '';
   el.classList.toggle('logo', win);   // a win shows the animated logo; no winner keeps the 流 title
   el.classList.remove('on', 'out'); el.hidden = false; void el.offsetWidth; el.classList.add('on');
+  document.body.classList.add('celebrating');
   clearTimeout(winTitleT);
   const hold = win ? WIN_TOUR : DRAW_HOLD;
-  winTitleT = setTimeout(() => { el.classList.add('out'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, hold - 150);
+  winTitleT = setTimeout(() => { el.classList.add('out'); document.body.classList.remove('celebrating'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, hold - 150);
   if (win) fireworks(mine ? 14 : 8, mine);
 }
 
