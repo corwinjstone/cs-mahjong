@@ -940,7 +940,13 @@ function crackle(n, big) {
 }
 
 // ---------- versions: Classic and American ----------
-const variant = () => (store.get('variant') === 'american' ? 'american' : 'classic');
+// American Mahjong is on hold while it gets more work: the version choice is hidden everywhere and every new
+// table plays Classic. Set AMERICAN_ON to true to bring the choice back; all the American code stays in place.
+const AMERICAN_ON = false;
+const variant = () => (AMERICAN_ON && store.get('variant') === 'american' ? 'american' : 'classic');
+for (const id of ['homeVer', 'menuVer', 'menuVerNote', 'lobVerRow']) { const el = document.getElementById(id); if (el) el.hidden = !AMERICAN_ON; }
+if (!AMERICAN_ON) { const hd = document.getElementById('menuVer'); if (hd && hd.previousElementSibling && hd.previousElementSibling.classList.contains('hd')) hd.previousElementSibling.hidden = true; }
+if (!AMERICAN_ON) for (const el of document.querySelectorAll('.am-only')) el.hidden = true;
 function setVariantPick(v) {
   store.set('variant', v);
   for (const b of document.querySelectorAll('.vpick button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
@@ -961,6 +967,7 @@ function renderVersion(st) {
   $('cardBtn').hidden = !(st ? G.isAmerican(st) || st.nextVariant === 'american' : variant() === 'american');
 }
 function chooseVersion(v) {
+  if (!AMERICAN_ON) v = 'classic';
   const st = table && table.state;
   setVariantPick(v);
   if (!st) { verSig = ''; renderVersion(null); return; }

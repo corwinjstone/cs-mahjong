@@ -684,7 +684,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
     <span class="big" id="lobbyCode"></span>
     <div class="lb2"><button id="copyCode" class="cp go">Copy invite link</button><button id="lobShare" class="cp" hidden>Share access</button></div>
   </div>
-  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
+  <div class="verrow" id="lobVerRow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
   <div id="seats"></div>
   <div class="row"><button class="deco hot" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
@@ -1048,7 +1048,7 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>When someone discards, you may call Pung, Kong or Mahjong from any seat, and Chow only from the player before you. Mahjong beats Pung and Kong, which beat Chow. You have 15 seconds to call.</li>
     <li>Scoring is simplified Hong Kong style: each fan doubles the points (1 point at 0 fan, up to 256). Only the winner gains. A self-drawn win is paid by every other player; a win on a discard is paid double by the player who discarded, and nobody else pays.</li>
     <li>Drag tiles in your hand to arrange your own sets and pairs. Sort hand puts them back in suit order.</li>
-    <li>Look around by moving the mouse, dragging empty space, or tilting your phone with Tilt view on.</li>
+    <li>Look around by moving the mouse, or tilting your phone with Tilt view on.</li>
     <li>Double-tap on or near any tiles to lean in and read them from their owner’s side; double-tap again to get closer. While leaning in, drag to slide around the table like a map, and pinch or scroll to zoom. Double-tap bare green felt (or press Esc) to return to your hand.</li>
     <li>Something covering the board? Drag any empty part of the table to slide the whole board around the screen. Double-tap bare felt, or choose Center the table in the menu, to put it back.</li>
     <li>Other players’ concealed hands always show blank faces, from any angle.</li>
@@ -1056,8 +1056,8 @@ b.pn{font-weight:700;color:#fff3cf}
     <li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li>
     <li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li>
   </ul>
-  <h3>American</h3>
-  <ul>
+  <h3 class="am-only">American</h3>
+  <ul class="am-only">
     <li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li>
     <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
     <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
