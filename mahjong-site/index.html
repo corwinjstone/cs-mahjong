@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mahjong at the Jade Table</title>
-<meta name="claude:search" content="Website for Mahjong at the Jade Table, a 3D Mahjong game for two to four players on phones and computers, in Classic and American styles. Visitors spin 3D tiles to learn what each one means, switch between Classic and American and swipe through four small puzzles for each (runs, three of a kind, four of a kind and a winning hand; or the card, jokers and a winning card hand), try the hand coach, look around the three rooms, see how a game works and open the free game. Dark jade green and gold with photographs and ivory tiles. Also called: game landing page.">
+<meta name="claude:search" content="Website for Mahjong at the Jade Table, a 3D Mahjong game for two to four players on phones and computers, in Classic and American styles. Visitors spin 3D tiles to learn what each one means, switch between Classic and American and swipe through four small puzzles for each (Chow, Pung, Kong and Mahjong, each with its plain-English meaning; or the card, jokers and a winning card hand), try the hand coach, look around the three rooms, see how a game works and open the free game. Dark jade green and gold with photographs and ivory tiles. Also called: game landing page.">
 <meta name="description" content="Classic and American Mahjong around one beautiful 3D table, with family and friends on their own phones and computers. A built-in coach for beginners. Free to play.">
 <meta property="og:title" content="Mahjong at the Jade Table">
 <meta property="og:description" content="Classic and American Mahjong around one 3D table, with everyone on their own phone or computer. A built-in coach for beginners. Free to play.">
@@ -71,6 +71,8 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:28px 0 0}
 .tabs button,.seg button{min-height:48px;padding:8px 20px;border:1.5px solid var(--gold);border-radius:4px;background:rgba(6,42,32,.75);color:var(--gold)}
 .tabs button[aria-current=true],.seg button[aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:700}
+.tabs button small{display:block;font-size:12.5px;font-weight:400;opacity:.85;line-height:1.2;margin-top:1px}
+.slide h3 small{display:block;font:500 16px/1.3 "DM Sans",sans-serif;letter-spacing:.04em;color:var(--gold);margin-top:6px}
 .car{position:relative}
 .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain} .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;padding:36px 64px 8px;display:flex;flex-direction:column;align-items:center}
@@ -209,7 +211,7 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <section class="know"><div class="wrap">
   <h2>A proper set, and proper manners</h2>
   <dl>
-    <div><dt>Classic or American</dt><dd>Classic uses all 144 tiles, with runs, three of a kind, four of a kind and flowers, scored in a simplified Hong Kong style. American adds 8 jokers and the Charleston, and you win with a hand from our own card. Pick one when you start a table, and the game works out the score.</dd></div>
+    <div><dt>Classic or American</dt><dd>Classic uses all 144 tiles, with Chows (runs), Pungs (three of a kind), Kongs (four of a kind) and flowers, scored in a simplified Hong Kong style. American adds 8 jokers and the Charleston, and you win with a hand from our own card. Pick one when you start a table, and the game works out the score.</dd></div>
     <div><dt>A coach for beginners</dt><dd>In American games, the coach shows the three card hands you’re closest to and lights up the tiles that fit. It’s the friendliest way we know to learn the card.</dd></div>
     <div><dt>Nobody can peek</dt><dd>Lean in to read any tile on the table. Other players’ hands stay blank from every angle.</dd></div>
     <div><dt>Good company when you’re alone</dt><dd>Play against bots whenever you like. Once you’ve played a game on your device, that works without a connection.</dd></div>
@@ -241,9 +243,9 @@ footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:fl
     <h3>The goal</h3>
     <p>Be first to build a winning hand: four sets and a pair. A set is any of these.</p>
     <ul>
-      <li><b>“Chow”</b> A run: three numbers in a row, in the same suit.</li>
-      <li><b>“Pung”</b> Three of a kind.</li>
-      <li><b>“Kong”</b> Four of a kind. You draw an extra tile when you make one.</li>
+      <li><b>“Chow”</b> (a run) Three numbers in a row, in the same suit.</li>
+      <li><b>“Pung”</b> (three of a kind) Three matching tiles.</li>
+      <li><b>“Kong”</b> (four of a kind) All four matching tiles. You draw an extra tile when you make one.</li>
     </ul>
     <p>Two special hands also win: seven pairs, and thirteen orphans. For thirteen orphans you need every 1, every 9, each wind and each dragon, plus one match.</p>
     <h3>Your turn</h3>
@@ -287,8 +289,8 @@ footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:fl
     </ul>
     <h3>Calling and jokers</h3>
     <ul>
-      <li>Call a discard only to finish a group of 3, 4 or 5 alike (<b>“Pung”</b>, <b>“Kong”</b>, <b>“Quint”</b>) that fits a hand on the card, or for <b>“Mahjong”</b>.</li>
-      <li>Jokers fill any group of 3 or more, never a single or a pair, and never in hands marked no jokers.</li>
+      <li>Call a discard only to finish a <b>“Pung”</b> (three of a kind), <b>“Kong”</b> (four of a kind) or <b>“Quint”</b> (five of a kind) that fits a hand on the card, or for <b>“Mahjong”</b>.</li>
+      <li>Jokers fill any Pung, Kong or Quint, never a single or a pair, and never in hands marked no jokers.</li>
       <li>On your turn, you can swap a real tile for a joker in anyone’s shown group.</li>
     </ul>
     <h3>Points</h3>
@@ -313,29 +315,29 @@ const NAMES = Array.from({ length: 42 }, (_, k) => k < 27 ? `${(k % 9) + 1} of $
 const NAMES2 = [...NAMES, 'joker'];
 // Classic: four hands to finish. [tab, title, explanation, sets (0 = the missing tile), [tile, answer] ..., the right tile]
 const CLASSIC = [
-  ['Run', 'A run: three in a row', 'Three numbers in order, all in the same suit. Like 3, 4, 5 in cards.', [[11, 12, 0]],
-    [[4, 'Right number, wrong suit. That’s a 5 of dots, and this run is bamboo.'], [13, '<b>“Run!”</b> That’s 3, 4, 5 of bamboo. In the game you’d call <b>“Chow!”</b>'], [17, 'Right suit, but 9 doesn’t come after 4. You need the next number.']], 13],
-  ['3 of a kind', 'Three of a kind', 'Three tiles that match exactly. When someone throws away the one you need, you can grab it.', [[30, 30, 0]],
-    [[30, '<b>“Pung!”</b> That’s three North winds. Call it to take the tile you need.'], [27, 'That’s East. All three have to be the same tile, and these are North.'], [6, 'That’s a 7 of dots. You need one that matches the North winds.']], 30],
-  ['4 of a kind', 'Four of a kind', 'All four copies of the same tile. It counts as one set, and you draw an extra tile for making it.', [[31, 31, 31, 0]],
-    [[32, 'That’s the green dragon. These three are red.'], [33, 'That’s the white dragon. These three are red.'], [31, '<b>“Kong!”</b> That’s all four red dragons.']], 31],
-  ['Winning hand', 'Put it together and win', 'A winning hand is four sets and a pair. Runs, three of a kind and four of a kind all count as sets.', [[1, 2, 3], [13, 13, 13], [24, 25, 26], [5, 0, 7], [31, 31]],
-    [[30, 'North would need more Norths, and there aren’t any here. Try again.'], [9, 'The bamboo is already three of a kind. Look at the dots.'], [6, '<b>“Mahjong!”</b> 6, 7, 8 of dots is your fourth set, and the two dragons are your pair.'], [32, 'You already have your pair of dragons. It’s a run that’s unfinished.']], 6],
+  ['Chow|a run', 'Chow|a run: three in a row', 'Three numbers in order, all in the same suit. Like 3, 4, 5 in cards.', [[11, 12, 0]],
+    [[4, 'Right number, wrong suit. That’s a 5 of dots, and this Chow is bamboo.'], [13, '<b>“Chow!”</b> That’s 3, 4, 5 of bamboo, a run.'], [17, 'Right suit, but 9 doesn’t come after 4. You need the next number.']], 13],
+  ['Pung|three of a kind', 'Pung|three of a kind', 'Three tiles that match exactly. When someone throws away the one you need, you can grab it.', [[30, 30, 0]],
+    [[30, '<b>“Pung!”</b> That’s three North winds, three of a kind. Call it to take the tile you need.'], [27, 'That’s East. All three have to be the same tile, and these are North.'], [6, 'That’s a 7 of dots. You need one that matches the North winds.']], 30],
+  ['Kong|four of a kind', 'Kong|four of a kind', 'All four copies of the same tile. It counts as one set, and you draw an extra tile for making it.', [[31, 31, 31, 0]],
+    [[32, 'That’s the green dragon. These three are red.'], [33, 'That’s the white dragon. These three are red.'], [31, '<b>“Kong!”</b> That’s all four red dragons, four of a kind.']], 31],
+  ['Mahjong|a winning hand', 'Mahjong|put it together and win', 'A winning hand is four sets and a pair. Chows (runs), Pungs (three of a kind) and Kongs (four of a kind) all count as sets.', [[1, 2, 3], [13, 13, 13], [24, 25, 26], [5, 0, 7], [31, 31]],
+    [[30, 'North would need more Norths, and there aren’t any here. Try again.'], [9, 'The bamboo is already a Pung (three of a kind). Look at the dots.'], [6, '<b>“Mahjong!”</b> 6, 7, 8 of dots is your fourth set, a Chow, and the two dragons are your pair.'], [32, 'You already have your pair of dragons. It’s a Chow (a run) that’s unfinished.']], 6],
 
 ];
 // American: the same game of finding the missing tile, on hands from the Jade Table's own card
 const AMERICAN = [
-  ['The card', 'Every hand comes from the card', 'In American Mahjong you can only win with a hand printed on the card. This one is 2027: two Flowers, 2-0-2-7 in one suit (the white dragon is the 0), a Kong of 2s and a Kong of 7s.', [[34, 35], [1, 33, 1, 0], [10, 10, 10, 10], [15, 15, 15, 15]],
+  ['The card|the hands that win', 'The card|every hand comes from it', 'In American Mahjong you can only win with a hand printed on the card. This one is 2027: two Flowers, 2-0-2-7 in one suit (the white dragon is the 0), a Kong of 2s and a Kong of 7s (four of a kind each).', [[34, 35], [1, 33, 1, 0], [10, 10, 10, 10], [15, 15, 15, 15]],
     [[15, 'Right number, wrong suit. The 2-0-2-7 has to be all one suit, and it’s dots.'], [6, '<b>“Mahjong!”</b> 2-0-2-7 of dots. That’s hand YR-01 on our card.'], [33, 'The white dragon is the 0, and you already have it. You still need the 7.']], 6],
-  ['Jokers', 'A joker fills a group', 'Jokers stand in for any tile in a group of three, four or five of a kind. Here, a Kong of Norths is one tile short.', [[30, 30, 30, 0]],
+  ['Joker|fills a Pung or Kong', 'Joker|fills a Pung, Kong or Quint', 'Jokers stand in for any tile in a Pung, Kong or Quint (three, four or five of a kind). Here, a Kong of Norths (four of a kind) is one tile short.', [[30, 30, 30, 0]],
     [[27, 'That’s East. A Kong needs four of the same tile.'], [42, '<b>“Joker!”</b> It stands in for the fourth North. A player holding a real North can swap it later.'], [34, 'A flower can’t join a group of winds.']], 42],
-  ['No jokers in pairs', 'Never a joker in a pair', 'Jokers only work in groups of three or more. A pair, or a single tile, has to be the real thing.', [[31, 0]],
+  ['Pair|two alike, no jokers', 'Pair|never a joker in a pair', 'Jokers only work in a Pung, Kong or Quint (three or more alike). A pair, or a single tile, has to be the real thing.', [[31, 0]],
     [[42, 'Not here. A joker can never fill a pair or a single tile.'], [32, 'That’s the green dragon. A pair has to match exactly.'], [31, '<b>“Pair!”</b> Two red dragons, the real thing.']], 31],
-  ['Winning hand', 'Put it together and win', 'Like numbers: two Flowers and a Kong of the same number in all three suits. Hand LK-01 on our card.', [[34, 36], [4, 4, 4, 4], [13, 13, 13, 13], [22, 22, 22, 0]],
+  ['Mahjong|a winning hand', 'Mahjong|put it together and win', 'Like numbers: two Flowers and a Kong (four of a kind) of the same number in all three suits. Hand LK-01 on our card.', [[34, 36], [4, 4, 4, 4], [13, 13, 13, 13], [22, 22, 22, 0]],
     [[21, 'Like numbers means every Kong is the same number. That’s a 6.'], [4, 'You already have four 5s of dots. The last Kong is characters.'], [22, '<b>“Mahjong!”</b> A 5 in every suit. A joker would have finished it too.']], 22],
 ];
 const VS = {
-  c: 'Classic: four sets and a pair, any way you like. Call Chow, Pung or Kong on a discard. Scored in a simplified Hong Kong style.',
+  c: 'Classic: four sets and a pair, any way you like. Call Chow (a run), Pung (three of a kind) or Kong (four of a kind) on a discard. Scored in a simplified Hong Kong style.',
   a: 'American: 152 tiles with 8 jokers, a Charleston to pass tiles first, and only hands from our card can win. The coach shows you which ones you’re closest to.',
 };
 let HANDS = CLASSIC, slides = [], tabs = [], pools = [];
@@ -409,11 +411,12 @@ function mount(style) {
   HANDS = style === 'a' ? AMERICAN : CLASSIC;
   $('#vs').textContent = VS[style];
   $$('.style button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.s === style)));
-  $('#tabs').innerHTML = HANDS.map(h => `<button>${h[0]}</button>`).join('');
-  track.innerHTML = HANDS.map(([, title, text, sets, picks], i) => `<article class="slide" aria-label="${title}"><h3>${title}</h3><p>${text}</p>
+  const two = t => { const [g, pl] = t.split('|'); return pl ? `${g}<small>(${pl})</small>` : g; };
+  $('#tabs').innerHTML = HANDS.map(h => `<button>${two(h[0])}</button>`).join('');
+  track.innerHTML = HANDS.map(([, title, text, sets, picks], i) => `<article class="slide" aria-label="${title.replace('|', ', ')}"><h3>${two(title)}</h3><p>${text}</p>
   <div class="hand${sets.length > 1 ? '' : ' one'}">${sets.map(s => `<div class="set">${s.map(n => n ? `<span class="tile" role="img" aria-label="${NAMES2[n]}" style="background-image:${sv(n)}"></span>` : '<span class="gap" role="img" aria-label="Missing tile">?</span>').join('')}</div>`).join('')}</div>
   <div class="pick">${picks.map(([n], j) => `<button aria-label="${NAMES2[n]}" style="--i:${j}"><span class="tile" style="background-image:${sv(n)}"></span><span class="bk"></span></button>`).join('')}</div>
-  <p class="say" role="status">Which one finishes it?</p><div class="pool">${HANDS[i + 1] ? `<button class="next off">Next: ${HANDS[i + 1][0]}</button>` : `<a class="next off" href="${GAME}">Play ${style === 'a' ? 'American' : 'Classic'} now</a>`}</div></article>`).join('');
+  <p class="say" role="status">Which one finishes it?</p><div class="pool">${HANDS[i + 1] ? `<button class="next off">Next: ${HANDS[i + 1][0].split('|')[0]}</button>` : `<a class="next off" href="${GAME}">Play ${style === 'a' ? 'American' : 'Classic'} now</a>`}</div></article>`).join('');
   if (!apple) for (const a of $$(`#track a[href="${GAME}"]`)) a.target = '_blank';
   slides = $$('.slide'); tabs = $$('#tabs button');
   pools = slides.map(s => makePool(s.querySelector('.pool')));
@@ -463,13 +466,13 @@ $('#cPrev').addEventListener('click', () => coachShow(ci - 1)); $('#cNext').addE
 coachShow(0);
 
 // meet the tiles: [tab, first tile, how many, how many in the set, what they are, how you use them]
-const SETS = '<b>“Pung”</b> is three of a kind and <b>“Kong”</b> is four of a kind.';
+const SETS = 'make a <b>“Pung”</b> (three of a kind) or a <b>“Kong”</b> (four of a kind).';
 const KINDS = [
-  ['Dots', 0, 9, '36 tiles, numbered 1 to 9', 'Count the round medallions. Five medallions is a 5 of dots.', 'Make a run, like 4, 5, 6 of dots, and call <b>“Chow”</b>. Or match them: ' + SETS],
-  ['Bamboo', 9, 9, '36 tiles, numbered 1 to 9', 'Count the bamboo sticks. The 1 is the odd one out: it’s a bird.', 'Make a run, like 2, 3, 4 of bamboo, and call <b>“Chow”</b>. Or match them: ' + SETS],
-  ['Characters', 18, 9, '36 tiles, numbered 1 to 9', 'The blue character on top is the number, and the red one below means ten thousand. The corner number helps while you learn.', 'Make a run, like 7, 8, 9 of characters, and call <b>“Chow”</b>. Or match them: ' + SETS],
-  ['Winds', 27, 4, '16 tiles: East, South, West and North', 'Every player sits at one of the winds. The letter in the corner tells you which tile is which.', 'Winds have no numbers, so they can’t make a run. Match them: ' + SETS + ' Three of your own wind scores a bonus.'],
-  ['Dragons', 31, 3, '12 tiles: red, green and white', 'The most prized tiles on the table. In this set, the green dragon is drawn in black.', 'Dragons can’t make a run either. Match them: ' + SETS + ' Three of any dragon scores a bonus.'],
+  ['Dots', 0, 9, '36 tiles, numbered 1 to 9', 'Count the round medallions. Five medallions is a 5 of dots.', 'Make a <b>“Chow”</b> (a run), like 4, 5, 6 of dots. Or match them to ' + SETS],
+  ['Bamboo', 9, 9, '36 tiles, numbered 1 to 9', 'Count the bamboo sticks. The 1 is the odd one out: it’s a bird.', 'Make a <b>“Chow”</b> (a run), like 2, 3, 4 of bamboo. Or match them to ' + SETS],
+  ['Characters', 18, 9, '36 tiles, numbered 1 to 9', 'The blue character on top is the number, and the red one below means ten thousand. The corner number helps while you learn.', 'Make a <b>“Chow”</b> (a run), like 7, 8, 9 of characters. Or match them to ' + SETS],
+  ['Winds', 27, 4, '16 tiles: East, South, West and North', 'Every player sits at one of the winds. The letter in the corner tells you which tile is which.', 'Winds have no numbers, so they can’t make a Chow (a run). Match them to ' + SETS + ' A Pung of your own wind scores a bonus.'],
+  ['Dragons', 31, 3, '12 tiles: red, green and white', 'The most prized tiles on the table. In this set, the green dragon is drawn in black.', 'Dragons can’t make a Chow (a run) either. Match them to ' + SETS + ' A Pung of any dragon scores a bonus.'],
   ['Flowers', 34, 8, '8 tiles, one of each', 'The lucky extras. They’re the only tiles that don’t come in fours.', 'You never play them. When you draw one, the game sets it beside your hand and gives you another tile. Win without any flowers and you score a bonus.'],
 ];
 let kind = 4, pick = 0, stage = null;
