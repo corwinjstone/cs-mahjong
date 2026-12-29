@@ -171,26 +171,31 @@ body.focusmode #who2{top:14px}
 #coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
 #coach{position:fixed;z-index:8;left:50%;bottom:0;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);color:#efe6cb;
   background:linear-gradient(180deg,rgba(17,78,58,.97),rgba(6,34,25,.98));border:1px solid rgba(232,200,119,.75);border-bottom:0;border-radius:14px 14px 0 0;
-  box-shadow:inset 0 0 0 3px rgba(6,34,25,.9),inset 0 0 0 4px rgba(232,200,119,.25),0 -6px 20px rgba(0,0,0,.35);transition:transform .3s ease,opacity .25s ease}
-#coach.open{width:90vw;max-width:1000px}
+  box-shadow:inset 0 0 0 3px rgba(6,34,25,.9),inset 0 0 0 4px rgba(232,200,119,.25),0 -6px 20px rgba(0,0,0,.35);transition:transform .3s ease,opacity .25s ease;
+  padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px))}
+#coach.open{width:90vw;max-width:1000px;padding:6px 16px calc(8px + env(safe-area-inset-bottom,0px))}
 #coach[hidden]{display:none}
 #coach.away{transform:translate(-50%,110%);opacity:0;pointer-events:none}
-#coHandle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:36px;padding:6px 18px calc(6px + env(safe-area-inset-bottom,0px));border:0;background:none;color:inherit;cursor:pointer;font:15px var(--body)}
-#coach.open #coHandle{padding-bottom:4px}
-#coHandle #coTitle{font:17px/1.1 var(--display);color:#f0d79b;white-space:nowrap}
-#coHandle #coAway{font-size:14px;color:#bfe0cf;white-space:nowrap}
-#coHandle .chev{flex:none;width:8px;height:8px;margin-left:4px;border-left:2px solid #e8c877;border-top:2px solid #e8c877;transform:translateY(2px) rotate(45deg);transition:transform .3s ease}
-#coach.open #coHandle .chev{transform:translateY(-2px) rotate(225deg)}
-#coBody{display:grid;justify-items:center;text-align:center;gap:8px;padding:0 20px;max-height:0;overflow:hidden;opacity:0;transition:max-height .35s ease,opacity .25s ease,padding .35s ease}
-#coach:not(.open) #coBody{display:none}
-#coach.open #coBody{max-height:260px;opacity:1;padding:0 20px calc(14px + env(safe-area-inset-bottom,0px))}
-#coBody p{margin:0;max-width:62ch;font:15.5px/1.45 var(--body);color:#efe6cb}
-#coBody #coLine{color:#bfe0cf;font-size:14px}
-#coTrick{cursor:pointer;color:#d9ecdf}
-#coBody .corow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:2px}
-#coBody .corow button{min-height:32px;padding:3px 14px;border-radius:16px;border:1px solid rgba(232,200,119,.7);background:none;color:#f0d79b;font:14px var(--display);letter-spacing:.06em;cursor:pointer}
-#coBody .corow button.arr{width:32px;padding:0;font-size:18px;line-height:1}
-#coIdx{min-width:40px;font:15px var(--display);color:#efe6cb}
+/* line 1: the hand, how far, its points; the controls; the open/close chevron */
+#coach .corow1{display:flex;align-items:center;gap:10px;min-height:32px}
+#coHandle{display:flex;align-items:baseline;gap:2px;min-width:0;padding:2px 4px;border:0;background:none;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden}
+#coHandle #coTitle{font:17px/1.1 var(--display);color:#f0d79b}
+#coHandle #coAway{font-size:13.5px;color:#bfe0cf;overflow:hidden;text-overflow:ellipsis}
+#coach .coctl{display:none;align-items:center;gap:8px;margin-left:auto}
+#coach.open .coctl{display:flex}
+#coach .coctl button{min-height:30px;padding:2px 13px;border-radius:15px;border:1px solid rgba(232,200,119,.7);background:none;color:#f0d79b;font:13.5px var(--display);letter-spacing:.06em;cursor:pointer}
+#coach .coctl button.arr{width:30px;padding:0;font-size:17px;line-height:1}
+#coIdx{min-width:34px;text-align:center;font:14px var(--display);color:#efe6cb}
+#coChev{flex:none;width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+#coach:not(.open) #coChev{margin-left:2px}
+#coChev .chev{width:8px;height:8px;border-left:2px solid #e8c877;border-top:2px solid #e8c877;transform:translateY(2px) rotate(45deg);transition:transform .3s ease}
+#coach.open #coChev .chev{transform:translateY(-2px) rotate(225deg)}
+/* line 2: one short sentence; tap it for a tip */
+#coLine{display:none;margin:2px 0 0;text-align:center;font:15px/1.35 var(--body);color:#efe6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#coach.open #coLine{display:block}
+@media (max-height:500px){#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coHandle #coTitle{font-size:15px} #coHandle #coAway{font-size:12px} #coLine{font-size:13px}
+  #coach .coctl button{min-height:26px;font-size:12px;padding:1px 10px} #coach .coctl button.arr{width:26px} #coach .corow1{min-height:28px}}
+@media (max-width:700px){#coach .coctl{gap:5px} #coach .coctl button{padding:1px 9px}}
 body.playing-call #coach{opacity:0;pointer-events:none}
 @media (max-height:500px){#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coHandle{min-height:30px;padding-top:4px} #coHandle #coTitle{font-size:15px}
   #coach.open #coBody{max-height:150px} #coBody{gap:4px} #coBody p{font-size:13px} #coBody #coLine{font-size:12.5px} #coBody .corow button{min-height:28px;font-size:12.5px}}
@@ -456,11 +461,11 @@ body.playing-call #actions{opacity:0;pointer-events:none}
    hangs a foot above it; a dark veil sits between the table and the fireworks */
 #stage{transition:filter .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
 body.celebrating #stage{filter:blur(6px) brightness(.5) saturate(.85);transform:scale(.92)}
-#winVeil{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .6s ease;background:radial-gradient(ellipse at 50% 42%,rgba(4,18,13,.25) 0,rgba(2,10,8,.55) 60%,rgba(0,0,0,.72) 100%)}
+#winVeil{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;transition:opacity .6s ease;background:radial-gradient(ellipse at 50% 42%,rgba(4,18,13,.25) 0,rgba(2,10,8,.55) 60%,rgba(0,0,0,.72) 100%)}
 body.celebrating #winVeil{opacity:1}
 @media (prefers-reduced-motion:reduce){body.celebrating #stage{transform:none}}
-#fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
-#winTitle{position:fixed;z-index:8;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
+#fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:41;pointer-events:none}
+#winTitle{position:fixed;z-index:42;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
 #winTitle[hidden]{display:none}
 #winTitle .wt-han{font:clamp(64px,13vh,130px)/1 "Noto Serif SC","Songti SC","STSong",serif;color:#e8403a;text-shadow:0 0 0 #fff,0 2px 0 #7a1410,0 0 30px rgba(255,90,60,.65),0 0 60px rgba(255,190,90,.35);margin-bottom:.06em}
 #winTitle .wt-word{font:clamp(52px,12vw,124px)/1 var(--display);letter-spacing:.04em;background:linear-gradient(#fff6cf 0%,#f3d68a 40%,#c9973e 62%,#f6e2a2 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #4a2d08) drop-shadow(0 0 24px rgba(247,210,120,.55)) drop-shadow(0 10px 30px rgba(0,0,0,.6))}
@@ -1043,13 +1048,12 @@ b.pn{font-weight:700;color:#fff3cf}
   </div>
 </section>
 <section id="coach" hidden role="region" aria-label="Hand coach">
-  <button id="coHandle" type="button" aria-expanded="false" aria-controls="coBody"><span id="coTitle"></span><span id="coAway"></span><span class="chev" aria-hidden="true"></span></button>
-  <div id="coBody">
-    <p id="coLine"></p>
-    <p id="coTipT"></p>
-    <p id="coTrick" title="Tap for another tip"></p>
-    <div class="corow"><button id="coPrev" class="arr" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" class="arr" aria-label="Next hand">›</button><button id="coSort">Arrange</button><button id="coCard">The card</button></div>
+  <div class="corow1">
+    <button id="coHandle" type="button" aria-expanded="false"><span id="coTitle"></span><span id="coAway"></span></button>
+    <div class="coctl"><button id="coPrev" class="arr" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" class="arr" aria-label="Next hand">›</button><button id="coSort">Arrange</button><button id="coCard">The card</button></div>
+    <button id="coChev" type="button" aria-label="Open or close the coach"><span class="chev" aria-hidden="true"></span></button>
   </div>
+  <p id="coLine" title="Tap for a tip"></p>
 </section>
 <button id="coachPill" hidden aria-pressed="false" title="Hand coach: ghost tiles and tips">Coach</button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">

@@ -1093,23 +1093,26 @@ function renderCoach(st, me) {
   box.hidden = false;
   $('coIdx').textContent = (i + 1) + ' / ' + opts.length;
   $('coTitle').textContent = p.need ? hd.cat : 'Mahjong!';
-  $('coAway').textContent = p.need ? '· ' + p.need + ' away' : '· complete';
-  $('coLine').textContent = (p.need ? 'You are ' + p.need + (p.need === 1 ? ' tile' : ' tiles') + ' away from this hand.' : 'Your tiles make this hand.') + ' It’s worth ' + hd.v + ' points.' + (hd.C ? ' It’s concealed, so you can only call a discard to win.' : '');
+  $('coAway').textContent = (p.need ? ' · ' + p.need + ' away' : ' · complete') + ' · ' + hd.v + ' pts' + (hd.C ? ' · concealed' : '');
   trickCtx = { phase: st.phase, passing, myTurn, jokers: hand.some(id => G.kindOf(id) === 42), shown: melds.length > 0, conc: !!hd.C, dead, need: p.need };
-  { const key = [passing, trickCtx.jokers, trickCtx.shown, trickCtx.conc, dead].join(); if (key !== trickKey || !$('coTrick').textContent) { trickKey = key; trickI = 0; nextTrick(true); } }
+
   // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
   let sug = [];
   const and = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
-  if (dead) $('coTipT').textContent = 'Your shown sets don’t fit one hand on the card, so this hand can’t win. These are the nearest hands for the tiles you hold.';
-  else if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Good tiles to pass are glowing: ' + and(sug.map(id => G.kindName(G.kindOf(id)))) + '.'; }
-  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTipT').textContent = 'A good tile to throw away is glowing: ' + and(sug.map(id => G.kindName(G.kindOf(id)))) + '.'; }
-  else if (myTurn) $('coTipT').textContent = 'Your tiles make this hand. Press Mahjong!';
+  // one short line for the player: what to do right now
+  const nm = ids => and(ids.map(id => G.kindName(G.kindOf(id))));
+  let nudge = '';
+  if (dead) nudge = 'Your shown sets can’t win together. Play it safe.';
+  else if (passing) { sug = AMH.suggest(hand, melds, 3); nudge = 'Pass the glowing tiles: ' + nm(sug) + '.'; }
+  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); nudge = 'Throw the glowing ' + nm(sug) + '.'; }
+  else if (myTurn) nudge = 'You have it. Press Mahjong!';
   else {
     const need = new Map(); for (const gr of p.groups) for (const sl of gr.slots) if (sl.id == null) need.set(gr.k, (need.get(gr.k) || 0) + 1);
     const want = [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + ' × ' : '') + G.kindName(AMH.faceOfKind(k)));
-    $('coTipT').textContent = need.size ? 'Watch the discards for ' + and(want) + '.' : 'Your hand is complete.';
+    nudge = need.size ? 'Watch for ' + and(want.slice(0, 3)) + '.' : 'Your hand is complete.';
   }
+  coachNudge = nudge; if (!tipShowing) $('coLine').textContent = nudge;
   if (stage) {
     // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
     stage.setCoachGhost(ghostOn() ? mirrorEntries(p) : null);
@@ -1170,34 +1173,31 @@ function placeCoach() {
 setInterval(placeCoach, 150);
 const coachOpen = () => store.get('coachOpen') === '1';
 function syncCoachOpen() { $('coach').classList.toggle('open', coachOpen()); $('coHandle').setAttribute('aria-expanded', String(coachOpen())); setTimeout(placeCoach, 360); placeCoach(); }
-$('coHandle').addEventListener('click', () => { store.set('coachOpen', coachOpen() ? '0' : '1'); syncCoachOpen(); });
+const flipCoach = () => { store.set('coachOpen', coachOpen() ? '0' : '1'); syncCoachOpen(); };
+$('coHandle').addEventListener('click', flipCoach); $('coChev').addEventListener('click', flipCoach);
 syncCoachOpen();
 $('coCard').addEventListener('click', () => openCardSheet());
 // the Coach switch: on brings the ghost tiles and the drawer, off clears both
 $('coachPill').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); placeCoach(); });
 const ghostOn = () => true;
-// tips and tricks: a short one in the coach, picked for the moment (passing, holding jokers, sets shown, a
-// concealed hand) and mixed with general ones; it changes every 10 seconds, or tap it for the next
-let trickCtx = {}, trickI = 0, trickAt = 0, trickLast = '', trickKey = '';
+// tips: the coach's one line says what to do now; tap it for a short tip, which shows for a few seconds. Tips are
+// picked for the moment (passing, holding jokers, sets shown, a concealed hand) and mixed with general ones.
+let trickCtx = {}, trickI = 0, coachNudge = '', tipShowing = false, tipT = 0;
 const TRICKS = {
-  pass: ['Pass tiles that none of your closest hands use. The coral glow marks good ones.', 'Never pass a joker. The game won’t let you, and you’d want it back.', 'Hold on to flowers early: lots of hands on the card use two of them.', 'Pairs are precious in a Charleston. They can grow into a Pung or Kong.', 'Look at all three suggested hands before you pass. Keep tiles two of them share.'],
-  joker: ['A joker fills any Pung, Kong or Quint, never a pair or a single tile.', 'Save jokers for the big groups. A Kong with a joker is still a Kong.', 'Hands marked “no jokers” on the card can’t use them at all.'],
-  shown: ['Your shown sets lock in your hand. The coach now only suggests hands that can hold them.', 'On your turn, you can swap a real tile for a joker in anyone’s shown set. Take it!', 'Others can see your shown sets. Don’t throw them the tiles they’re missing.'],
-  conc: ['Concealed hands can’t call discards, except the tile that wins. Draw and keep quiet.'],
-  dead: ['A hand that can’t win still matters: throw tiles nobody else seems to want.'],
-  general: ['Count what’s gone: if three of a tile are already thrown, stop waiting for the fourth.', 'Watch what others pick up. Their shown sets tell you which tiles to hold back.', 'Two hands close together? Keep tiles they share until one pulls ahead.', 'Hands worth more points are harder to make. Easy ones still win games.', 'Open The card any time from the menu to see every winning hand.', 'Tap the coach card at the bottom to open or close it.'],
+  pass: ['Keep flowers. Many hands use them.', 'Keep pairs. They can grow into a Pung.', 'Jokers never get passed.'],
+  joker: ['Jokers fill Pungs and Kongs, never pairs.', 'Save jokers for the big groups.'],
+  shown: ['On your turn, swap a real tile for a joker.', 'Don’t throw others the tiles they need.'],
+  conc: ['Concealed: call a discard only to win.'],
+  dead: ['Throw tiles nobody else seems to want.'],
+  general: ['Three of a tile gone? Stop waiting for it.', 'Watch what others pick up.', 'Easy hands still win games.', 'Open The card to see every hand.'],
 };
-function nextTrick(force) {
-  const c = trickCtx, now = performance.now();
-  if (!force && now - trickAt < 10000) return;
+function showTip() {
+  const c = trickCtx;
   const pool = [...(c.passing ? TRICKS.pass : []), ...(c.jokers ? TRICKS.joker : []), ...(c.shown ? TRICKS.shown : []), ...(c.conc ? TRICKS.conc : []), ...(c.dead ? TRICKS.dead : []), ...TRICKS.general];
-  let t = pool[trickI++ % pool.length]; if (t === trickLast && pool.length > 1) t = pool[trickI++ % pool.length];
-  trickAt = now; trickLast = t;
-  const el = $('coTrick'); el.classList.add('swap');
-  setTimeout(() => { el.textContent = t; el.classList.remove('swap'); }, force ? 0 : 250);
+  $('coLine').textContent = 'Tip: ' + pool[trickI++ % pool.length]; tipShowing = true;
+  clearTimeout(tipT); tipT = setTimeout(() => { tipShowing = false; $('coLine').textContent = coachNudge; }, 6000);
 }
-$('coTrick').addEventListener('click', () => nextTrick(true));
-setInterval(() => { if (!$('coach').hidden) nextTrick(false); }, 1000);
+$('coLine').addEventListener('click', showTip);
 function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }
 $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); });
 syncCoachBtn();
