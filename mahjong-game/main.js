@@ -244,7 +244,7 @@ function render() {
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
   if (st.phase !== 'charleston') chSel = []; else chSel = chSel.filter(id => me >= 0 && st.hands[me].includes(id));
   if (stage) { stage.setFlat(view2d); stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder, view2d), me >= 0 && st.phase !== 'over' ? st.hands[me] : []); }
-  if (st.call && st.call.type === 'win' && st.call.n !== lastCall && st.phase === 'over') { tourUntil = performance.now() + WIN_TOUR; setTimeout(render, WIN_TOUR + 50); }
+  if (st.call && (st.call.type === 'win' || st.call.type === 'draw') && st.call.n !== lastCall && st.phase === 'over') { const hold = st.call.type === 'win' ? WIN_TOUR : DRAW_HOLD; tourUntil = performance.now() + hold; setTimeout(render, hold + 50); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
   avSync(st, me); renderWho(st, view, me); renderCoach(st, me); renderDock(me); renderActions(st, me); renderRack(st, me); renderResult(st, me); renderReview(st, me); renderChance(st, me);
@@ -738,7 +738,8 @@ function tileRow(groups, hi) {
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
 var pipTimer = 0, tourUntil = 0;
-var WIN_TOUR = 2600;   // how long the camera admires a winning hand before the score card
+var DRAW_HOLD = 2200;  // a hand with no winner: the title shows this long before the score card
+var WIN_TOUR = 4000;   // the fireworks run this long before the score card   // how long the camera admires a winning hand before the score card
 // bots get a playful single name; the * marks them as bots
 const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pepper', 'Dumpling', 'Clover', 'Bao', 'Marmalade', 'Waffles', 'Sunny', 'Tofu', 'Pickles', 'Ginger', 'Lychee', 'Nutmeg', 'Boba', 'Kiwi'];
 function botName(st, taken = []) {
@@ -822,7 +823,8 @@ function winTitle(st, c) {
   el.querySelector('.wt-how').textContent = !win ? 'A draw: nobody scores' : r.self ? 'Self-drawn' : r.from != null ? 'On ' + (r.from === me ? 'your' : nameOf(st, r.from) + '’s') + ' discard' : '';
   el.classList.remove('on', 'out'); el.hidden = false; void el.offsetWidth; el.classList.add('on');
   clearTimeout(winTitleT);
-  winTitleT = setTimeout(() => { el.classList.add('out'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, WIN_TOUR - 150);
+  const hold = win ? WIN_TOUR : DRAW_HOLD;
+  winTitleT = setTimeout(() => { el.classList.add('out'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, hold - 150);
   if (win) fireworks(mine ? 14 : 8, mine);
 }
 
@@ -838,7 +840,7 @@ function fireworks(bursts, big) {
   const W = innerWidth, H = innerHeight, now = performance.now();
   const PAL = [['#ff3b30', '#ffd479'], ['#ffcf5a', '#fff3c4'], ['#ff5a3c', '#ffb347'], ['#e8283a', '#ffe08a'], ['#ffd479', '#ff7a45'], ['#7fe0b0', '#ffe9a8']];
   for (let i = 0; i < bursts; i++) {
-    const at = now + 150 + i * (big ? 300 : 380) + Math.random() * 160;
+    const at = now + 150 + i * ((WIN_TOUR - 900) / bursts) + Math.random() * 120;   // spread over the whole show
     const x = W * (0.12 + Math.random() * 0.76), y = H * (0.12 + Math.random() * 0.34);
     FW.rockets.push({ at, x0: x + (Math.random() - 0.5) * 80, x, y, y0: H + 10, dur: 520 + Math.random() * 220, pal: PAL[i % PAL.length], kind: i % 3 === 2 ? 'willow' : 'peony', boomed: false, lastTrail: 0 });
   }
@@ -846,7 +848,7 @@ function fireworks(bursts, big) {
   const pops = big ? 46 : 26;
   for (let i = 0; i < pops; i++) {
     const side = i % 2, k = Math.floor(i / 2);
-    FW.crackers.push({ at: now + 60 + k * 75 + Math.random() * 40, x: side ? W - 26 - Math.random() * 30 : 26 + Math.random() * 30, y: H - 30 - k * (H * 0.5 / (pops / 2)) - Math.random() * 10, done: false });
+    FW.crackers.push({ at: now + 60 + k * ((WIN_TOUR - 700) / (pops / 2)) + Math.random() * 40, x: side ? W - 26 - Math.random() * 30 : 26 + Math.random() * 30, y: H - 30 - k * (H * 0.5 / (pops / 2)) - Math.random() * 10, done: false });
   }
   crackle(pops, big);
   if (FW.run) return;
@@ -927,7 +929,7 @@ function crackle(n, big) {
   if (audio.state === 'suspended') audio.resume().catch(() => {});
   const t0 = audio.currentTime + 0.06;
   for (let i = 0; i < n * 2; i++) {
-    const at = t0 + (i / 2) * 0.075 + Math.random() * 0.04, s = audio.createBufferSource(), bp = audio.createBiquadFilter(), g = audio.createGain();
+    const at = t0 + (i / 2) * ((WIN_TOUR - 700) / 1000 / n) + Math.random() * 0.04, s = audio.createBufferSource(), bp = audio.createBiquadFilter(), g = audio.createGain();
     s.buffer = noiseBuf(); bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 2400; bp.Q.value = 0.8;
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(big ? 0.32 : 0.22, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
     s.connect(bp); bp.connect(g); g.connect(audio.destination); s.start(at, Math.random() * 0.5); s.stop(at + 0.07);
