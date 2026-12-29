@@ -573,6 +573,8 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #home #namePanel .vh,.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #home .plaque{position:relative;width:100%;aspect-ratio:627/170;background:url(brand/ctl/plq.png) center/100% 100% no-repeat;container-type:inline-size;filter:drop-shadow(0 10px 20px rgba(0,0,0,.5))}
 #home .nm{position:absolute;left:8%;right:8%;top:24%;bottom:8%;display:flex;align-items:center;justify-content:center;gap:2cqw}
+/* the small label in the plaque's top tab; tapping it puts you in the name field */
+#home .nmlab{position:absolute;left:27%;right:27%;top:4.5%;height:18%;display:flex;align-items:center;justify-content:center;font:600 2.9cqw/1 var(--body);letter-spacing:.22em;text-transform:uppercase;color:#d9bd78;text-shadow:0 1px 0 #2a1a05;cursor:text;white-space:nowrap}
 #home .nm span{flex:none;font-size:7cqw;color:#e3c27a;text-shadow:0 1px 0 #3a2508}
 #home .nm input{width:6ch;max-width:none;background:transparent;border:0;outline:0;font:700 10cqw/1.15 var(--body);color:#f0d38a;text-align:left;text-shadow:0 1px 0 #3a2508,0 0 10px rgba(247,221,146,.35);min-height:0;padding:0}
 #home .nm input::placeholder{color:rgba(240,211,138,.5);text-shadow:none}
@@ -614,8 +616,8 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
   <img class="slogo" src="brand/logo_cut.png" alt="Mahjong at the Jade Table">
   <section id="home" aria-label="Start a game">
     <div class="plaque">
-      <label for="nick" class="vh">Your name at the table</label>
-      <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Your name at the table" autocomplete="nickname"></div>
+      <label for="nick" class="nmlab">Enter your name</label>
+      <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Tap to type" autocomplete="nickname"></div>
     </div>
     <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
     <button class="playbtn" id="createBtn">Let’s play</button>
