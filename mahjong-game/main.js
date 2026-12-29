@@ -389,23 +389,37 @@ let chanceSig = '', chanceDismissed = -1;
 function renderChance(st, me) {
   const el = $('chance');
   const o = me >= 0 ? G.selfOptions(st, me) : null;
-  const show = o && (o.win || o.kongs.length) && chanceDismissed !== st.n;
+  const swaps = (o && o.swaps) || [];
+  const show = o && (o.win || o.kongs.length || swaps.length) && chanceDismissed !== st.n;
   if (!show) { el.hidden = true; chanceSig = ''; return; }
-  const sig = st.n + '|' + o.win + '|' + o.kongs.join(',');
+  const sig = st.n + '|' + o.win + '|' + o.kongs.join(',') + '|' + swaps.map(w => w.owner + '.' + w.mi).join(',');
   if (sig === chanceSig) return;
   chanceSig = sig;
-  const tile = st.drawn != null ? st.drawn : st.hands[me][st.hands[me].length - 1];
-  const kids = [faceCanvas(G.kindOf(tile)),
-    h('div', { className: 'nm', textContent: o.win ? 'This tile completes your hand' : 'You can declare a Kong' }),
-    h('div', { className: 'by', textContent: 'You drew ' + G.kindName(G.kindOf(tile)) + '.' })];
+  const done = () => { chanceDismissed = st.n; };
+  const takeJoker = w => () => { done(); commit(d => G.swapJoker(d, me, w.owner, w.mi)); };
+  let kids;
+  if (o.win || o.kongs.length) {
+    const tile = st.drawn != null ? st.drawn : st.hands[me][st.hands[me].length - 1];
+    kids = [faceCanvas(G.kindOf(tile)),
+      h('div', { className: 'nm', textContent: o.win ? 'This tile completes your hand' : 'You can declare a Kong' }),
+      h('div', { className: 'by', textContent: 'You drew ' + G.kindName(G.kindOf(tile)) + '.' })];
+  } else {
+    // American: a joker in someone's exposed group stands for a tile you hold. Swap it in and take the joker.
+    const w = swaps[0], who = w.owner === me ? 'your own' : nameOf(st, w.owner) + '’s';
+    kids = [h('div', { className: 'jswap' }, faceCanvas(w.kind), h('span', { className: 'arrow', textContent: '⇄' }), faceCanvas(42)),
+      h('div', { className: 'nm', textContent: 'Swap for a joker' }),
+      h('div', { className: 'by', textContent: 'Give your ' + G.kindName(w.kind) + ' for the joker in ' + who + ' exposed ' + G.kindName(w.kind) + ' group.' })];
+  }
   const row = h('div', { className: 'calls' });
-  if (o.win) row.append(btn('Mahjong!', 'hot', () => { chanceDismissed = st.n; commit(d => G.selfWin(d, me)); }));
-  for (const k of o.kongs) row.append(btn('Kong ' + G.kindName(k), 'go', () => { chanceDismissed = st.n; commit(d => G.selfKong(d, me, k)); }));
-  row.append(btn('Keep playing', '', () => { chanceDismissed = st.n; el.hidden = true; chanceSig = ''; syncPlayView(); }));
-  // tapping the card (not Keep playing) declares: Mahjong, or the Kong when it's the only one
-  chanceTake = o.win ? () => { chanceDismissed = st.n; commit(d => G.selfWin(d, me)); }
-    : o.kongs.length === 1 ? () => { chanceDismissed = st.n; commit(d => G.selfKong(d, me, o.kongs[0])); } : null;
-  if (chanceTake) kids.push(h('div', { className: 'by', textContent: 'Tap the tile to declare ' + (o.win ? 'Mahjong' : 'the Kong') + '.' }));
+  if (o.win) row.append(btn('Mahjong!', 'hot', () => { done(); commit(d => G.selfWin(d, me)); }));
+  for (const k of o.kongs) row.append(btn('Kong ' + G.kindName(k), 'go', () => { done(); commit(d => G.selfKong(d, me, k)); }));
+  if (!o.win) for (const w of swaps) row.append(btn('Take joker' + (swaps.length > 1 ? ' from ' + (w.owner === me ? 'you' : nameOf(st, w.owner)) : ''), 'go', takeJoker(w)));
+  row.append(btn('Keep playing', '', () => { done(); el.hidden = true; chanceSig = ''; syncPlayView(); }));
+  // tapping the card (not Keep playing) takes the obvious choice: Mahjong, the only Kong, or the first joker swap
+  chanceTake = o.win ? () => { done(); commit(d => G.selfWin(d, me)); }
+    : o.kongs.length === 1 ? () => { done(); commit(d => G.selfKong(d, me, o.kongs[0])); }
+    : swaps.length ? takeJoker(swaps[0]) : null;
+  if (chanceTake) kids.push(h('div', { className: 'by', textContent: 'Tap the card to ' + (o.win ? 'declare Mahjong' : o.kongs.length ? 'declare the Kong' : 'take the joker') + '.' }));
   el.classList.toggle('takes', !!chanceTake);
   kids.push(row);
   el.replaceChildren(...kids);
@@ -718,6 +732,7 @@ function callAlert(st) {
   } else if (st.phase === 'play' && st.turn === me) {
     const o = G.selfOptions(st, me);
     if (o && o.win) { kind = 'win'; key = 'w' + st.handNo + '.' + st.n; }
+    else if (o && o.swaps && o.swaps.length) { kind = 'call'; key = 'j' + st.handNo + '.' + st.n; }
   }
   if (!key || key === alertKey) return;
   alertKey = key;
