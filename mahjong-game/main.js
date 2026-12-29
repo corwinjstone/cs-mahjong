@@ -446,7 +446,7 @@ function btn(label, cls, fn, disabled) {
 }
 function renderActions(st, me) {
   const mine = me >= 0 && st.claims && st.claims[me] && st.claims[me].n === st.n;
-  const sig = [st.phase, st.n, st.turn, sel, me, mine, nameOf(st, st.turn), chSel.join(',')].join('|');
+  const sig = [st.phase, st.n, st.turn, sel, me, mine, nameOf(st, st.turn), chSel.join(','), coachOn()].join('|');
   if (sig === actSig) return;
   actSig = sig;
   const out = [], msg = t => out.push(h('span', { className: 'msg', textContent: t }));
@@ -1012,7 +1012,7 @@ function charlestonBar(st, me, out, msg) {
     msg(round + ' · choose 3 tiles to pass ' + DIR_WORD[dir] + ' (' + chSel.length + ' of 3)');
     out.push(btn('Pass 3 ' + dir, 'go', () => { const ids = chSel; chSel = []; chPass(st, me, ids); }, chSel.length !== 3));
   }
-  out.push(btn('The card', '', openCardSheet));
+  if (!coachOn()) out.push(btn('The card', '', openCardSheet));   // with the coach on, The card is in its drawer
 }
 
 // the card: every hand that wins, and the ones your tiles are nearest to
@@ -1073,9 +1073,8 @@ function renderCoach(st, me) {
   const box = $('coach'), pill = $('coachPill');
   const live = st && G.isAmerican(st) && me >= 0 && ['charleston', 'play', 'claim'].includes(st.phase);
   const clear = () => { coachSig = ''; if (stage) { stage.setHints(null); stage.setCoachGhost(null); } };
-  $('ghostBtn').hidden = !(live && coachOn());
-  if (!live || !coachOn()) { box.hidden = true; pill.hidden = !(live && !coachOn()); clear(); return; }
-  pill.hidden = true;
+  pill.hidden = !live; pill.setAttribute('aria-pressed', String(coachOn()));
+  if (!live || !coachOn()) { box.hidden = true; clear(); return; }
   const hand = st.hands[me], melds = st.melds[me];
   const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !chPick(st, me);
   const sig = [myOrder.join(','), melds.length, coachPick, myTurn, passing].join('|');
@@ -1148,62 +1147,30 @@ function arrangeToCoach() {
 $('coPrev').addEventListener('click', () => { coachPick = (coachPick + 2) % 3; coachSig = ''; render(); });
 $('coNext').addEventListener('click', () => { coachPick = (coachPick + 1) % 3; coachSig = ''; render(); });
 $('coSort').addEventListener('click', arrangeToCoach);
-// the coach label sits just above your tiles, and steps aside while a card, call, message or panel is up
+// the coach drawer sits on top of the bottom bar; it slides away while a card, call, message or panel is up,
+// and while it shows, the table lifts by its height so your tiles and the ghost tiles stay clear
 function placeCoach() {
-  const box = $('coach'), pill = $('coachPill'), el = !box.hidden ? box : !pill.hidden ? pill : null;
-  if (!el) return;
+  const box = $('coach'), act = $('actions');
+  // the bottom bar is fixed, so measure it directly (it has no offsetParent); empty or hidden counts as nothing
+  const actH = act && !act.hidden && act.childElementCount && getComputedStyle(act).display !== 'none' ? Math.round(act.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty('--actH', actH + 'px');
   const busy = !$('cardSheet').hidden || !$('rules').hidden || !$('menu').hidden || !$('log').hidden || !$('result').hidden
-    || !$('lastCard').hidden || !$('toast').hidden || !$('chance').hidden || !$('tut').hidden;
-  box.classList.toggle('away', busy); pill.classList.toggle('away', busy);
-  if (box.classList.contains('moved')) clampCoach();
-  const r = stage && stage.rackTopScreen && stage.rackTopScreen();
-  if (!r) return;
-  const top = Math.max(64, Math.min(innerHeight - el.offsetHeight - 90, r.y - el.offsetHeight - 10));
-  for (const x of [box, pill]) if (!x.classList.contains('moved')) x.style.top = top + 'px';
+    || !$('lastCard').hidden || !$('chance').hidden || !$('tut').hidden;
+  box.classList.toggle('away', busy);
+  const shown = !box.hidden && !busy;
+  document.body.classList.toggle('coach-dock', shown);
+  document.documentElement.style.setProperty('--dockH', (shown ? box.offsetHeight : 0) + 'px');
+  if (stage && stage.setCoachLift) stage.setCoachLift(shown ? Math.round(box.offsetHeight * 0.85) : 0);
 }
-// drag the coach card anywhere on screen by any part that isn't a button; it stays where you put it (on this
-// device) until you double-tap it, which sends it back above your rack
-function clampCoach() {
-  const box = $('coach'), pos = store.get('coachPos');
-  if (!pos) return;
-  let p; try { p = JSON.parse(pos); } catch (e) { return; }
-  const w = box.offsetWidth, h = box.offsetHeight;
-  const x = Math.max(4, Math.min(innerWidth - w - 4, p.x * innerWidth)), y = Math.max(4, Math.min(innerHeight - h - 4, p.y * innerHeight));
-  box.style.left = x + 'px'; box.style.top = y + 'px';
-}
-(() => {
-  const box = $('coach');
-  if (store.get('coachPos')) box.classList.add('moved');
-  let d = null;
-  box.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return;
-    const r = box.getBoundingClientRect();
-    d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, moved: false };
-    try { box.setPointerCapture(e.pointerId); } catch (er) {}
-  });
-  box.addEventListener('pointermove', e => {
-    if (!d) return;
-    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
-    d.moved = true; box.classList.add('moved', 'dragging');
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const x = Math.max(4, Math.min(innerWidth - w - 4, e.clientX - d.dx)), y = Math.max(4, Math.min(innerHeight - h - 4, e.clientY - d.dy));
-    box.style.left = x + 'px'; box.style.top = y + 'px';
-    store.set('coachPos', JSON.stringify({ x: x / innerWidth, y: y / innerHeight }));
-    e.preventDefault();
-  });
-  const end = () => { d = null; box.classList.remove('dragging'); };
-  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
-  box.addEventListener('dblclick', e => { if (e.target.closest('button')) return; store.set('coachPos', ''); box.classList.remove('moved'); box.style.left = ''; placeCoach(); });
-  addEventListener('resize', () => { if (box.classList.contains('moved')) clampCoach(); });
-})();
-setInterval(placeCoach, 200);
-$('coHide').addEventListener('click', () => { store.set('coach', '0'); coachSig = ''; syncCoachBtn(); render(); });
-$('coachPill').addEventListener('click', () => { store.set('coach', '1'); coachSig = ''; syncCoachBtn(); render(); });
-// the ghost tiles on the felt: on by default; the round switch above the bottom bar turns them off and on
-const ghostOn = () => store.get('ghost') !== '0';
-function syncGhostBtn() { $('ghostBtn').setAttribute('aria-pressed', String(ghostOn())); }
-$('ghostBtn').addEventListener('click', () => { store.set('ghost', ghostOn() ? '0' : '1'); syncGhostBtn(); coachSig = ''; render(); toast(ghostOn() ? 'Ghost tiles on' : 'Ghost tiles off'); });
-syncGhostBtn();
+setInterval(placeCoach, 150);
+const coachOpen = () => store.get('coachOpen') === '1';
+function syncCoachOpen() { $('coach').classList.toggle('open', coachOpen()); $('coHandle').setAttribute('aria-expanded', String(coachOpen())); setTimeout(placeCoach, 360); placeCoach(); }
+$('coHandle').addEventListener('click', () => { store.set('coachOpen', coachOpen() ? '0' : '1'); syncCoachOpen(); });
+syncCoachOpen();
+$('coCard').addEventListener('click', () => openCardSheet());
+// the Coach switch: on brings the ghost tiles and the drawer, off clears both
+$('coachPill').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); placeCoach(); });
+const ghostOn = () => true;
 // tips and tricks: a short one in the coach, picked for the moment (passing, holding jokers, sets shown, a
 // concealed hand) and mixed with general ones; it changes every 10 seconds, or tap it for the next
 let trickCtx = {}, trickI = 0, trickAt = 0, trickLast = '', trickKey = '';
@@ -1213,7 +1180,7 @@ const TRICKS = {
   shown: ['Your shown sets lock in your hand. The coach now only suggests hands that can hold them.', 'On your turn, you can swap a real tile for a joker in anyone’s shown set. Take it!', 'Others can see your shown sets. Don’t throw them the tiles they’re missing.'],
   conc: ['Concealed hands can’t call discards, except the tile that wins. Draw and keep quiet.'],
   dead: ['A hand that can’t win still matters: throw tiles nobody else seems to want.'],
-  general: ['Count what’s gone: if three of a tile are already thrown, stop waiting for the fourth.', 'Watch what others pick up. Their shown sets tell you which tiles to hold back.', 'Two hands close together? Keep tiles they share until one pulls ahead.', 'Hands worth more points are harder to make. Easy ones still win games.', 'Open The card any time from the menu to see every winning hand.', 'Drag the coach anywhere on screen, or double-tap it to send it home.'],
+  general: ['Count what’s gone: if three of a tile are already thrown, stop waiting for the fourth.', 'Watch what others pick up. Their shown sets tell you which tiles to hold back.', 'Two hands close together? Keep tiles they share until one pulls ahead.', 'Hands worth more points are harder to make. Easy ones still win games.', 'Open The card any time from the menu to see every winning hand.', 'Tap the coach card at the bottom to open or close it.'],
 };
 function nextTrick(force) {
   const c = trickCtx, now = performance.now();

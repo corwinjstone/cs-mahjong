@@ -161,37 +161,49 @@ body.focusmode #who2{top:14px}
 @media (max-height:500px){#cardSheet .chead{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px} #cardSheet h2{font-size:22px} #cardSheet .cx-close{width:40px;height:40px} #cardSheet .key{font-size:12.5px} #cardSheet > .row{display:none}}
 @media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
-/* the hand coach: the hand itself lies on the felt in front of your rack; this is just a small label, top centre */
-#coach{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;left:50%;transform:translateX(-50%);
-  display:grid;grid-template-columns:auto auto;align-items:center;gap:4px 22px;width:max-content;max-width:calc(100vw - 40px);
-  border:solid transparent;border-width:14px 18px;border-image:url(ui/coach_frame.png) 60 64 fill / 14px 18px stretch;padding:4px 10px 4px;color:#efe6cb;
-  filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
-#coach.away,#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
-/* moved by hand: sits where it was dropped; a grab cursor shows it can be dragged */
-#coach{cursor:grab;touch-action:none} #coach button{cursor:pointer} #coach.dragging{cursor:grabbing;transition:opacity .35s ease}
-#coach.moved{transform:none} #coach.moved.away{transform:translateY(-14px)}
-#coach .cohd{display:grid;gap:6px;justify-items:start}
-#coach .cot{display:flex;align-items:center;gap:8px}
-#coach .orb{width:20px;height:20px}
-#coach #coTitle{font:22px/1.1 var(--display);color:#f0d79b;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.45);white-space:nowrap}
-#coach .cochips{display:flex;gap:6px;flex-wrap:wrap}
-#coach .chip{display:inline-flex;align-items:center;gap:5px;border:solid transparent;border-width:6px 9px;padding:0 3px;font:500 13px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;color:#efe6cb;white-space:nowrap}
-#coach .chip.teal{border-image:url(ui/chip_teal.png) 20 24 fill / 6px 9px stretch}
-#coach .chip.gold{border-image:url(ui/chip_gold.png) 20 24 fill / 6px 9px stretch;color:#f6e3ad}
-#coach .chip img{height:16px;width:auto}
-#coach .chip[hidden]{display:none}
-#coach .conav{display:flex;align-items:center;gap:8px;justify-self:end}
-#coach .imgbtn{flex:none;border:0;background:none;padding:0;cursor:pointer;line-height:0;touch-action:manipulation;transition:transform .12s ease,filter .12s ease}
-#coach .imgbtn:hover{filter:brightness(1.12)} #coach .imgbtn:active{transform:scale(.96)}
-#coach .imgbtn.arrange img{height:44px} #coach .imgbtn.sq img{height:36px} #coach .imgbtn.x img{height:32px}
-#coach #coIdx{font:20px var(--display);color:#efe6cb;min-width:44px;text-align:center}
-#coTip{grid-column:1 / -1;display:flex;align-items:center;gap:8px;font:15px var(--body);color:#efe6cb}
-#coTip img{height:20px} #coTip img[hidden]{display:none}
-@media (max-height:500px){#coach{border-width:10px 14px;border-image-width:10px 14px;gap:2px 14px;padding:2px 6px} #coach #coTitle{font-size:16px} #coach .orb{width:15px;height:15px}
-  #coach .chip{font-size:10.5px;border-width:4px 7px;border-image-width:4px 7px} #coach .chip img{height:12px}
-  #coach .imgbtn.arrange img{height:32px} #coach .imgbtn.sq img{height:28px} #coach .imgbtn.x img{height:25px} #coach #coIdx{font-size:15px;min-width:34px}
-  #coTip{font-size:12px} #coTip img{height:15px}}
-@media (max-width:700px) and (min-height:501px){#coach{max-width:calc(100vw - 16px)}}
+/* the coach: one Coach switch at the bottom left; when it's on, the ghost tiles lie in front of your rack and a
+   slim card waits at the bottom of the screen. Tap the card and it rises like a drawer with the details, and the
+   table lifts to keep your tiles clear. Jade and gold, kept quiet. */
+#coachPill{position:fixed;z-index:7;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(var(--actH,72px) + 10px);display:flex;align-items:center;gap:7px;min-height:38px;padding:5px 14px 5px 9px;border-radius:20px;
+  border:1.5px solid rgba(232,200,119,.7);background:rgba(6,34,25,.85);color:#e8d6a4;font:600 12.5px var(--body);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:opacity .2s,background .2s,bottom .3s ease}
+#coachPill img{width:16px;height:16px}
+#coachPill[aria-pressed="true"]{background:linear-gradient(#e9cf86,#bf9340);color:#1a1205;border-color:#f3dc9a}
+#coachPill[hidden]{display:none}
+body.coach-dock #coachPill{bottom:calc(var(--actH,72px) + var(--dockH,48px) + 10px)}
+#coach{position:fixed;z-index:6;left:5vw;right:5vw;bottom:var(--actH,72px);margin:0 auto;max-width:1100px;color:#efe6cb;
+  background:linear-gradient(180deg,rgba(17,78,58,.97),rgba(6,34,25,.98));border:1px solid rgba(232,200,119,.75);border-bottom:0;border-radius:16px 16px 0 0;
+  box-shadow:inset 0 0 0 3px rgba(6,34,25,.9),inset 0 0 0 4px rgba(232,200,119,.28),0 -8px 24px rgba(0,0,0,.35);transition:transform .3s ease,opacity .25s ease}
+#coach[hidden]{display:none}
+#coach.away{transform:translateY(110%);opacity:0;pointer-events:none}
+#coHandle{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 18px;border:0;background:none;color:inherit;cursor:pointer;text-align:left;font:15px var(--body)}
+#coHandle .orb{width:18px;height:18px;flex:none}
+#coHandle #coTitle{font:20px/1.1 var(--display);color:#f0d79b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#coHandle .meta{display:flex;align-items:center;gap:8px;font:600 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#bfe0cf;white-space:nowrap}
+#coHandle .meta i{width:3px;height:3px;border-radius:50%;background:rgba(232,200,119,.7)}
+#coHandle .ctag{padding:2px 7px;border:1px solid rgba(159,224,191,.5);border-radius:4px;color:#9fe0bf}
+#coHandle .ctag[hidden]{display:none}
+#coHandle .chev{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;border:1px solid rgba(232,200,119,.6);display:grid;place-items:center;transition:transform .3s ease}
+#coHandle .chev::before{content:"";width:9px;height:9px;border-left:2px solid var(--gold,#e8c877);border-top:2px solid var(--gold,#e8c877);transform:translateY(2px) rotate(45deg)}
+#coach.open #coHandle .chev{transform:rotate(180deg)}
+#coBody{display:grid;gap:10px;padding:0 18px;max-height:0;overflow:hidden;opacity:0;transition:max-height .35s ease,opacity .25s ease,padding .35s ease}
+#coach.open #coBody{max-height:260px;opacity:1;padding:2px 18px 14px}
+#coBody .corow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid rgba(232,200,119,.22);padding-top:10px}
+#coBody .conav{display:flex;align-items:center;gap:8px}
+#coBody .conav button{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;border:1.5px solid rgba(232,200,119,.75);background:rgba(4,26,19,.6);color:#f0d79b;font:20px/1 var(--display);cursor:pointer}
+#coIdx{min-width:42px;text-align:center;font:17px var(--display);color:#efe6cb}
+#coBody .coacts{display:flex;gap:8px;margin-left:auto}
+#coBody .cobtn{min-height:34px;padding:4px 16px;border-radius:17px;border:1.5px solid rgba(232,200,119,.75);background:rgba(4,26,19,.6);color:#f0d79b;font:15px var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+#coBody .cobtn:hover,#coBody .conav button:hover{background:rgba(232,200,119,.15)}
+#coTip{display:flex;align-items:center;gap:8px;font:15px/1.35 var(--body);color:#efe6cb}
+#coTip img{height:18px} #coTip img[hidden]{display:none}
+#coTrick{display:flex;align-items:baseline;gap:8px;padding:0;border:0;background:none;color:#cfe7da;font:13.5px/1.4 var(--body);text-align:left;cursor:pointer;min-height:0}
+#coTrick b{flex:none;font:600 10px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:#1a1205;background:linear-gradient(#f3d98f,#c99a45);padding:3px 6px;border-radius:3px}
+#coTrick span{transition:opacity .25s} #coTrick.swap span{opacity:0}
+body.playing-call #coach,body.playing-call #coachPill{opacity:0;pointer-events:none}
+@media (max-height:500px){#coHandle{min-height:38px;padding:5px 14px} #coHandle #coTitle{font-size:16px} #coHandle .meta{font-size:10.5px} #coHandle .chev{width:26px;height:26px}
+  #coach.open #coBody{max-height:170px;padding:0 14px 8px} #coBody{gap:6px} #coBody .corow{padding-top:6px} #coBody .conav button{width:28px;height:28px;font-size:16px} #coBody .cobtn{min-height:28px;font-size:12.5px;padding:2px 12px}
+  #coTip{font-size:12.5px} #coTrick{font-size:11.5px} #coachPill{min-height:32px;font-size:11px}}
+@media (max-width:600px){#coach{left:8px;right:8px} #coHandle .meta .pts{display:none}}
 /* the Charleston buttons: Corwin's plaque design, with the words set in the game's serif */
 button.plaque{position:relative;border:solid transparent;border-width:18px 40px;border-image:url(ui/btn_frame.png) 92 196 fill / 18px 40px stretch;background:none;
   min-height:62px;padding:2px 4px;font:21px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;cursor:pointer;
@@ -199,23 +211,7 @@ button.plaque{position:relative;border:solid transparent;border-width:18px 40px;
 button.plaque:hover{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) brightness(1.1)} button.plaque:active{transform:scale(.98)}
 button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)) saturate(.7)}
 @media (max-height:500px){button.plaque{min-height:40px;border-width:10px 22px;border-image-width:10px 22px;font-size:13px;letter-spacing:.1em}}
-/* the coach's tips and tricks: one at a time, changing on its own, or tap for the next */
-#coTrick{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:2px 0 0;padding:4px 0 0;border:0;border-top:1px solid rgba(232,200,119,.25);background:none;color:#cfe7da;font:13.5px/1.35 var(--body);text-align:left;cursor:pointer;min-height:0}
-#coTrick b{flex:none;font:600 10.5px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:#1a1205;background:linear-gradient(#f3d98f,#c99a45);padding:3px 6px;border-radius:3px}
-#coTrick span{transition:opacity .25s} #coTrick.swap span{opacity:0}
-@media (max-height:500px){#coTrick{font-size:12px}}
-/* the ghost-tiles switch, in the clear space above the bottom bar */
-#ghostBtn{position:fixed;z-index:6;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 12px 6px 9px;border-radius:22px;border:1.5px solid rgba(232,200,119,.75);background:rgba(6,34,25,.82);color:#e8d6a4;font:600 12.5px var(--body);letter-spacing:.1em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;transition:opacity .2s,background .2s}
-#ghostBtn img{height:18px}
-#ghostBtn[aria-pressed="true"]{background:linear-gradient(#1b6b4f,#0d3f2e);color:#fff1c4;box-shadow:0 0 0 2px rgba(247,221,146,.35),0 4px 14px rgba(0,0,0,.4)}
-#ghostBtn[aria-pressed="false"]{opacity:.7} #ghostBtn[aria-pressed="false"] img{filter:grayscale(1) brightness(.8)}
-#ghostBtn[hidden]{display:none}
-body.playing-call #ghostBtn{opacity:0;pointer-events:none}
-@media (max-height:500px){#ghostBtn{bottom:calc(64px + env(safe-area-inset-bottom,0px));min-height:34px;padding:4px 10px 4px 8px;font-size:11px}}
-#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
-@media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
-@media (max-width:700px) and (min-height:501px){#coach{top:calc(env(safe-area-inset-top) + 70px);max-width:calc(100vw - 20px)}}
 /* the 2D / 3D switch in the top bar: a small jade-and-gold pill */
 .vtog{display:flex;align-items:center;height:40px;padding:3px;border-radius:12px;border:1px solid rgba(216,183,106,.7);background:rgba(6,34,25,.82);box-shadow:inset 0 0 0 1px rgba(0,0,0,.35);margin-right:6px}
 .vtog button{min-width:44px;height:32px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#d8c48e;font:600 14px var(--display);letter-spacing:.06em;cursor:pointer}
@@ -1049,17 +1045,16 @@ b.pn{font-weight:700;color:#fff3cf}
     </div>
   </div>
 </section>
-<div id="coach" hidden role="region" aria-label="Hand coach">
-  <div class="cohd">
-    <div class="cot"><img class="orb" src="ui/ic_orb.png" alt=""><b id="coTitle"></b></div>
-    <div class="cochips"><span class="chip teal"><img src="ui/ic_tile.png" alt=""><span id="coAway"></span></span><span class="chip gold"><img src="ui/ic_coin.png" alt=""><span id="coPts"></span></span><span class="chip teal" id="coConc" hidden>Concealed</span></div>
-  </div>
-  <span class="conav"><button id="coSort" class="imgbtn arrange"><img src="ui/co_arrange.png" alt="Arrange"></button><button id="coPrev" class="imgbtn sq" aria-label="Previous hand"><img src="ui/co_prev.png" alt=""></button><span id="coIdx"></span><button id="coNext" class="imgbtn sq" aria-label="Next hand"><img src="ui/co_next.png" alt=""></button><button id="coHide" class="imgbtn sq x" aria-label="Hide the coach"><img src="ui/co_close.png" alt=""></button></span>
-  <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
+<section id="coach" hidden role="region" aria-label="Hand coach">
+  <button id="coHandle" type="button" aria-expanded="false" aria-controls="coBody"><img class="orb" src="ui/ic_orb.png" alt=""><b id="coTitle"></b><span class="meta"><i></i><span id="coAway"></span><i class="pts"></i><span id="coPts" class="pts"></span><span class="ctag" id="coConc" hidden>Concealed</span></span><span class="chev" aria-hidden="true"></span></button>
+  <div id="coBody">
+    <div class="corow"><div class="conav"><button id="coPrev" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" aria-label="Next hand">›</button></div>
+      <div class="coacts"><button id="coSort" class="cobtn">Arrange</button><button id="coCard" class="cobtn">The card</button></div></div>
+    <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
     <button id="coTrick" type="button" title="Next tip"><b>Tip</b><span id="coTrickT"></span></button>
-</div>
-<button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
-<button id="ghostBtn" hidden aria-pressed="true" aria-label="Ghost tiles on the table" title="Ghost tiles on the table: tap to turn off or on"><img src="ui/ic_tile.png" alt=""><span>Ghost</span></button>
+  </div>
+</section>
+<button id="coachPill" hidden aria-pressed="false" aria-label="Hand coach" title="Hand coach: ghost tiles and tips"><img src="ui/ic_orb.png" alt=""><span>Coach</span></button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
   <header class="chead"><div><div class="ck">Jade Table Practice Card · 2027 Edition</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>
