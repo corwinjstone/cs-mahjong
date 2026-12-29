@@ -199,6 +199,19 @@ button.plaque{position:relative;border:solid transparent;border-width:18px 40px;
 button.plaque:hover{filter:drop-shadow(0 6px 10px rgba(0,0,0,.45)) brightness(1.1)} button.plaque:active{transform:scale(.98)}
 button.plaque:disabled{opacity:.55;cursor:default;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35)) saturate(.7)}
 @media (max-height:500px){button.plaque{min-height:40px;border-width:10px 22px;border-image-width:10px 22px;font-size:13px;letter-spacing:.1em}}
+/* the coach's tips and tricks: one at a time, changing on its own, or tap for the next */
+#coTrick{grid-column:1/-1;display:flex;align-items:baseline;gap:8px;margin:2px 0 0;padding:4px 0 0;border:0;border-top:1px solid rgba(232,200,119,.25);background:none;color:#cfe7da;font:13.5px/1.35 var(--body);text-align:left;cursor:pointer;min-height:0}
+#coTrick b{flex:none;font:600 10.5px/1 var(--body);letter-spacing:.16em;text-transform:uppercase;color:#1a1205;background:linear-gradient(#f3d98f,#c99a45);padding:3px 6px;border-radius:3px}
+#coTrick span{transition:opacity .25s} #coTrick.swap span{opacity:0}
+@media (max-height:500px){#coTrick{font-size:12px}}
+/* the ghost-tiles switch, in the clear space above the bottom bar */
+#ghostBtn{position:fixed;z-index:6;left:calc(14px + env(safe-area-inset-left,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 12px 6px 9px;border-radius:22px;border:1.5px solid rgba(232,200,119,.75);background:rgba(6,34,25,.82);color:#e8d6a4;font:600 12.5px var(--body);letter-spacing:.1em;text-transform:uppercase;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;transition:opacity .2s,background .2s}
+#ghostBtn img{height:18px}
+#ghostBtn[aria-pressed="true"]{background:linear-gradient(#1b6b4f,#0d3f2e);color:#fff1c4;box-shadow:0 0 0 2px rgba(247,221,146,.35),0 4px 14px rgba(0,0,0,.4)}
+#ghostBtn[aria-pressed="false"]{opacity:.7} #ghostBtn[aria-pressed="false"] img{filter:grayscale(1) brightness(.8)}
+#ghostBtn[hidden]{display:none}
+body.playing-call #ghostBtn{opacity:0;pointer-events:none}
+@media (max-height:500px){#ghostBtn{bottom:calc(64px + env(safe-area-inset-bottom,0px));min-height:34px;padding:4px 10px 4px 8px;font-size:11px}}
 #coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
   border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase}
 @media (max-height:500px){#coach,#coachPill{top:calc(env(safe-area-inset-top) + 58px)}}
@@ -1043,8 +1056,10 @@ b.pn{font-weight:700;color:#fff3cf}
   </div>
   <span class="conav"><button id="coSort" class="imgbtn arrange"><img src="ui/co_arrange.png" alt="Arrange"></button><button id="coPrev" class="imgbtn sq" aria-label="Previous hand"><img src="ui/co_prev.png" alt=""></button><span id="coIdx"></span><button id="coNext" class="imgbtn sq" aria-label="Next hand"><img src="ui/co_next.png" alt=""></button><button id="coHide" class="imgbtn sq x" aria-label="Hide the coach"><img src="ui/co_close.png" alt=""></button></span>
   <div id="coTip"><img id="coCoral" src="ui/ic_coral.png" alt=""><span id="coTipT"></span></div>
+    <button id="coTrick" type="button" title="Next tip"><b>Tip</b><span id="coTrickT"></span></button>
 </div>
 <button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
+<button id="ghostBtn" hidden aria-pressed="true" aria-label="Ghost tiles on the table" title="Ghost tiles on the table: tap to turn off or on"><img src="ui/ic_tile.png" alt=""><span>Ghost</span></button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
   <header class="chead"><div><div class="ck">Jade Table Practice Card · 2027 Edition</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>

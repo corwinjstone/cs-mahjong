@@ -1073,6 +1073,7 @@ function renderCoach(st, me) {
   const box = $('coach'), pill = $('coachPill');
   const live = st && G.isAmerican(st) && me >= 0 && ['charleston', 'play', 'claim'].includes(st.phase);
   const clear = () => { coachSig = ''; if (stage) { stage.setHints(null); stage.setCoachGhost(null); } };
+  $('ghostBtn').hidden = !(live && coachOn());
   if (!live || !coachOn()) { box.hidden = true; pill.hidden = !(live && !coachOn()); clear(); return; }
   pill.hidden = true;
   const hand = st.hands[me], melds = st.melds[me];
@@ -1093,6 +1094,8 @@ function renderCoach(st, me) {
   $('coAway').textContent = p.need ? p.need + ' away' : 'complete';
   $('coPts').textContent = hd.v + ' pts';
   $('coConc').hidden = !hd.C;
+  trickCtx = { phase: st.phase, passing, myTurn, jokers: hand.some(id => G.kindOf(id) === 42), shown: melds.length > 0, conc: !!hd.C, dead, need: p.need };
+  { const key = [passing, trickCtx.jokers, trickCtx.shown, trickCtx.conc, dead].join(); if (key !== trickKey || !$('coTrickT').textContent) { trickKey = key; trickI = 0; nextTrick(true); } }
   // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
   let sug = [];
@@ -1107,7 +1110,7 @@ function renderCoach(st, me) {
   }
   if (stage) {
     // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
-    stage.setCoachGhost(mirrorEntries(p));
+    stage.setCoachGhost(ghostOn() ? mirrorEntries(p) : null);
     const lit = new Map();
     for (const gr of p.groups) if (!gr.exposed) for (const sl of gr.slots) if (sl.id != null) lit.set(sl.id, sl.joker ? COACH_GOLD : gr.color >= 0 ? COACH_CLR[gr.color] : COACH_GOLD);
     for (const id of sug) lit.set(id, COACH_HINT);
@@ -1196,6 +1199,33 @@ function clampCoach() {
 setInterval(placeCoach, 200);
 $('coHide').addEventListener('click', () => { store.set('coach', '0'); coachSig = ''; syncCoachBtn(); render(); });
 $('coachPill').addEventListener('click', () => { store.set('coach', '1'); coachSig = ''; syncCoachBtn(); render(); });
+// the ghost tiles on the felt: on by default; the round switch above the bottom bar turns them off and on
+const ghostOn = () => store.get('ghost') !== '0';
+function syncGhostBtn() { $('ghostBtn').setAttribute('aria-pressed', String(ghostOn())); }
+$('ghostBtn').addEventListener('click', () => { store.set('ghost', ghostOn() ? '0' : '1'); syncGhostBtn(); coachSig = ''; render(); toast(ghostOn() ? 'Ghost tiles on' : 'Ghost tiles off'); });
+syncGhostBtn();
+// tips and tricks: a short one in the coach, picked for the moment (passing, holding jokers, sets shown, a
+// concealed hand) and mixed with general ones; it changes every 10 seconds, or tap it for the next
+let trickCtx = {}, trickI = 0, trickAt = 0, trickLast = '', trickKey = '';
+const TRICKS = {
+  pass: ['Pass tiles that none of your closest hands use. The coral glow marks good ones.', 'Never pass a joker. The game won’t let you, and you’d want it back.', 'Hold on to flowers early: lots of hands on the card use two of them.', 'Pairs are precious in a Charleston. They can grow into a Pung or Kong.', 'Look at all three suggested hands before you pass. Keep tiles two of them share.'],
+  joker: ['A joker fills any Pung, Kong or Quint, never a pair or a single tile.', 'Save jokers for the big groups. A Kong with a joker is still a Kong.', 'Hands marked “no jokers” on the card can’t use them at all.'],
+  shown: ['Your shown sets lock in your hand. The coach now only suggests hands that can hold them.', 'On your turn, you can swap a real tile for a joker in anyone’s shown set. Take it!', 'Others can see your shown sets. Don’t throw them the tiles they’re missing.'],
+  conc: ['Concealed hands can’t call discards, except the tile that wins. Draw and keep quiet.'],
+  dead: ['A hand that can’t win still matters: throw tiles nobody else seems to want.'],
+  general: ['Count what’s gone: if three of a tile are already thrown, stop waiting for the fourth.', 'Watch what others pick up. Their shown sets tell you which tiles to hold back.', 'Two hands close together? Keep tiles they share until one pulls ahead.', 'Hands worth more points are harder to make. Easy ones still win games.', 'Open The card any time from the menu to see every winning hand.', 'Drag the coach anywhere on screen, or double-tap it to send it home.'],
+};
+function nextTrick(force) {
+  const c = trickCtx, now = performance.now();
+  if (!force && now - trickAt < 10000) return;
+  const pool = [...(c.passing ? TRICKS.pass : []), ...(c.jokers ? TRICKS.joker : []), ...(c.shown ? TRICKS.shown : []), ...(c.conc ? TRICKS.conc : []), ...(c.dead ? TRICKS.dead : []), ...TRICKS.general];
+  let t = pool[trickI++ % pool.length]; if (t === trickLast && pool.length > 1) t = pool[trickI++ % pool.length];
+  trickAt = now; trickLast = t;
+  const el = $('coTrick'); el.classList.add('swap');
+  setTimeout(() => { $('coTrickT').textContent = t; el.classList.remove('swap'); }, force ? 0 : 250);
+}
+$('coTrick').addEventListener('click', () => nextTrick(true));
+setInterval(() => { if (!$('coach').hidden) nextTrick(false); }, 1000);
 function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }
 $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); });
 syncCoachBtn();
