@@ -1166,8 +1166,13 @@ function arrangeToCoach() {
   });
   myOrder = [...order, ...unused]; coachSig = ''; render();
 }
-$('coPrev').addEventListener('click', () => { coachPick = (coachPick + 2) % 3; coachSig = ''; render(); });
-$('coNext').addEventListener('click', () => { coachPick = (coachPick + 1) % 3; coachSig = ''; render(); });
+// stepping to another hand on the card re-arranges your rack to match it (American)
+function stepCoach(d) {
+  coachPick = (coachPick + d) % 3; coachSig = ''; render();
+  if (table && table.state && G.isAmerican(table.state)) arrangeToCoach();
+}
+$('coPrev').addEventListener('click', () => stepCoach(2));
+$('coNext').addEventListener('click', () => stepCoach(1));
 $('coSort').addEventListener('click', arrangeToCoach);
 // the Coach button sits just above your tiles, centred; the coach tab sits on the very bottom edge. Both step aside
 // while a card, call, message or panel is up. While the coach is open, the table lifts by its height, and the
