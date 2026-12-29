@@ -163,16 +163,16 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 .stage .flat{display:none;justify-content:center;padding:40px 0;--w:150px} .no3d .stage canvas{display:none} .no3d .stage .flat{display:flex}
 .cap{max-width:none;text-align:center;font:clamp(26px,3vw,34px)/1.15 var(--display);color:var(--gold)} .cap::first-letter{text-transform:uppercase}
 .tip{text-align:center;font-size:15px;margin:4px auto 0!important}
-.meet .tabs{margin-top:26px}
+.meet .tabs{margin-top:26px} .meet .tabs button small{display:block;font-size:12px;font-weight:400;opacity:.85;line-height:1.2}
 .info{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:30px 60px;margin-top:38px;align-items:start}
 .info h3{font-size:32px} .info dl{margin:14px 0 0;display:grid;gap:14px} .info dt{font-weight:700} .info dd{margin:2px 0 0;max-width:60ch} .info b{color:var(--gold)}
 .all{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:22px 14px}
 .all button{padding:0 0 10px;border:0;background:none;--w:100%;display:block;border-radius:8px} .all .tile{width:100%;border-radius:7px;transition:transform .15s} .all button:hover .tile{transform:translateY(-4px)}
 .all button[aria-pressed=true] .tile{box-shadow:0 0 0 3px var(--gold),0 5px 0 #cfc2a2,0 8px 0 #2a8a62,0 0 24px rgba(247,214,130,.5)}
-@media(max-width:760px){.meet{padding:60px 0;overflow:hidden}.stage{margin-inline:-20px}.meet .tabs{grid-template-columns:1fr 1fr 1fr}.info{grid-template-columns:minmax(0,1fr)}.all{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 10px;grid-row:1}}
+@media(max-width:760px){.meet{padding:60px 0;overflow:hidden}.stage{margin-inline:-20px}.meet .tabs{grid-template-columns:1fr 1fr 1fr 1fr}.meet .tabs button{padding:6px 4px;font-size:14px}.info{grid-template-columns:minmax(0,1fr)}.all{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 10px;grid-row:1}}
 </style>
 <section class="meet" id="meet"><div class="wrap">
-  <div class="top"><h2>Meet the tiles</h2><p>A set has 144 tiles: three number suits, plus winds, dragons and flowers. There are four of every tile except the flowers.</p></div>
+  <div class="top"><h2>Meet the tiles</h2><p>A set has 144 tiles: three number suits, plus winds, dragons and flowers. There are four of every tile except the flowers. American games add 8 jokers.</p></div>
   <div class="stage"><canvas id="stage" role="img" aria-label="Mahjong tiles turning in 3D"></canvas><div class="flat"><span class="tile" id="flat"></span></div></div>
   <p class="cap" id="cap" aria-live="polite"></p><p class="tip">Drag the tile to spin it</p>
   <div class="tabs" id="kinds" role="group" aria-label="Kinds of tile"></div>
@@ -473,22 +473,23 @@ const KINDS = [
   ['Characters', 18, 9, '36 tiles, numbered 1 to 9', 'The blue character on top is the number, and the red one below means ten thousand. The corner number helps while you learn.', 'Make a <b>“Chow”</b> (a run), like 7, 8, 9 of characters. Or match them to ' + SETS],
   ['Winds', 27, 4, '16 tiles: East, South, West and North', 'Every player sits at one of the winds. The letter in the corner tells you which tile is which.', 'Winds have no numbers, so they can’t make a Chow (a run). Match them to ' + SETS + ' A Pung of your own wind scores a bonus.'],
   ['Dragons', 31, 3, '12 tiles: red, green and white', 'The most prized tiles on the table. In this set, the green dragon is drawn in black.', 'Dragons can’t make a Chow (a run) either. Match them to ' + SETS + ' A Pung of any dragon scores a bonus.'],
-  ['Flowers', 34, 8, '8 tiles, one of each', 'The lucky extras. They’re the only tiles that don’t come in fours.', 'You never play them. When you draw one, the game sets it beside your hand and gives you another tile. Win without any flowers and you score a bonus.'],
+  ['Flowers', 34, 8, '8 tiles, one of each', 'The lucky extras. They’re the only tiles that don’t come in fours.', 'In Classic you never play them. When you draw one, the game sets it beside your hand and gives you another tile. Win without any flowers and you score a bonus. In American they stay in your hand, and many hands on the card use them.'],
+  ['Jokers|American only', 42, 1, '8 tiles, all alike. <b>American games only</b>: Classic tables play without them.', 'Our joker is a laughing opera mask in a jewelled headdress, with a J in the corner.', 'A joker stands in for any tile in a <b>“Pung”</b> (three of a kind), <b>“Kong”</b> (four of a kind) or <b>“Quint”</b> (five of a kind). It can never fill a pair or a single tile. On your turn, you can swap a real tile for a joker in anyone’s shown set.'],
 ];
 let kind = 4, pick = 0, stage = null;
-$('#kinds').innerHTML = KINDS.map(k => `<button>${k[0]}</button>`).join('');
+$('#kinds').innerHTML = KINDS.map(k => { const [g, pl] = k[0].split('|'); return `<button>${g}${pl ? `<small>(${pl})</small>` : ''}</button>`; }).join('');
 const list = () => Array.from({ length: KINDS[kind][2] }, (_, i) => KINDS[kind][1] + i);
 function choose(i, quick) {
   const n = KINDS[kind][2]; pick = (i + n) % n; const id = KINDS[kind][1] + pick;
-  $('#cap').textContent = NAMES[id]; $('#flat').style.backgroundImage = src(id);
+  $('#cap').textContent = NAMES2[id]; $('#flat').style.backgroundImage = src(id);
   $$('#all button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === pick)));
   if (stage) stage.show(list(), pick, quick);
 }
 function family(k) {
-  kind = k; const [name, , , count, what, use] = KINDS[k];
+  kind = k; const [label, , , count, what, use] = KINDS[k], name = label.split('|')[0];
   $$('#kinds button').forEach((b, j) => b.setAttribute('aria-current', String(j === k)));
   $('#about').innerHTML = `<h3>${name}</h3><p>${count}</p><dl><div><dt>What they are</dt><dd>${what}</dd></div><div><dt>How you use them</dt><dd>${use}</dd></div></dl>`;
-  $('#all').innerHTML = list().map(id => `<button aria-label="${NAMES[id]}"><span class="tile" style="background-image:${src(id)}"></span></button>`).join('');
+  $('#all').innerHTML = list().map(id => `<button aria-label="${NAMES2[id]}"><span class="tile" style="background-image:${src(id)}"></span></button>`).join('');
   $$('#all button').forEach((b, j) => b.addEventListener('click', () => choose(j)));
   choose(0);
 }
