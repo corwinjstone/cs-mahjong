@@ -146,6 +146,7 @@ body.focusmode #who2{top:14px}
 #cardSheet .vb b{font:26px/1 var(--display)} #cardSheet .vb span{font:500 10px Oswald,var(--body);letter-spacing:.16em;text-transform:uppercase;margin-top:3px}
 #cardSheet .cb{min-width:0;flex:1}
 #cardSheet .cn{font:14px var(--body);color:#dff3e8;margin-bottom:8px}
+#cardSheet .chint{margin-top:6px;font:13px/1.4 var(--body);color:#bcd8c9} #cardSheet .chint b{font:600 11px var(--body);letter-spacing:.08em;color:#e2c27a;margin-right:4px}
 #cardSheet .tr{display:flex;flex-wrap:wrap;gap:8px 14px}
 #cardSheet .tg{display:flex;flex-direction:column;align-items:center;gap:4px}
 #cardSheet .tts{display:flex;gap:3px}
@@ -1045,7 +1046,7 @@ b.pn{font-weight:700;color:#fff3cf}
 </div>
 <button id="coachPill" hidden aria-label="Show the hand coach">Coach</button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
-  <header class="chead"><div><div class="ck">American Mahjong</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
+  <header class="chead"><div><div class="ck">Jade Table Practice Card · 2027 Edition</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>
   <div id="cardList"></div>
   <div class="row" hidden><button id="cardClose">Close</button></div>
@@ -1074,10 +1075,10 @@ b.pn{font-weight:700;color:#fff3cf}
     <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
     <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
     <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
-    <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table has its own card in the same style. While you play, the card shows the hands nearest to your tiles.</li>
+    <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table plays the Jade Table Practice Card (2027 Edition): 36 original hands in the same style. While you play, the card shows the hands nearest to your tiles.</li>
     <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
     <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>
-    <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except Singles and pairs, where jokers can't be used).</li>
+    <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li>
   </ul>
   <div class="row"><button id="rulesClose">Close</button></div>
 </section>

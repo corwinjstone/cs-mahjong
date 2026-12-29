@@ -1035,7 +1035,7 @@ function cardTileRow(groups) {
   return row;
 }
 const handNote = hd => [/\/c/.test(hd.h) ? 'any 3 suits' : /\/b/.test(hd.h) ? 'any 2 suits' : /\/a/.test(hd.h) ? 'any suit' : '',
-  /[yzuv]/.test(hd.h) ? 'any numbers in a row' : /x/.test(hd.h) ? 'any one number' : ''].filter(Boolean).join(' · ');
+  /[yzuvw]/.test(hd.h) ? 'any numbers in a row' : /x/.test(hd.h) ? 'any one number' : /[pqr]/.test(hd.h) ? 'any numbers' : '', hd.nj && 'no jokers'].filter(Boolean).join(' · ');
 function renderCardSheet() {
   const st = table && table.state, me = st ? mySeat(st) : -1;
   const near = st && G.isAmerican(st) && me >= 0 && st.phase !== 'lobby' ? AMH.bestFits(st.hands[me], st.melds[me], 60) : [];
@@ -1058,7 +1058,7 @@ function renderCardSheet() {
     const ex = AMH.exampleOf(hd.i), p = AMH.plan([], [], ex);
     const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(() => ({ id: null })) }));
     const note = handNote(hd);
-    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, ...[cardTileRow(groups), (note || hd.C) && tags(hd, note ? 'Example shown · ' + note : '')].filter(Boolean))));
+    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, ...[cardTileRow(groups), (note || hd.C) && tags(hd, note ? 'Example shown · ' + note : ''), hd.hint && h('div', { className: 'chint' }, h('b', { textContent: hd.id }), ' ' + hd.hint)].filter(Boolean))));
   }
   $('cardList').replaceChildren(...out);
 }
