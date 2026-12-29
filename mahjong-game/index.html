@@ -161,50 +161,37 @@ body.focusmode #who2{top:14px}
 @media (max-height:500px){#cardSheet .chead{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px} #cardSheet h2{font-size:22px} #cardSheet .cx-close{width:40px;height:40px} #cardSheet .key{font-size:12.5px} #cardSheet > .row{display:none}}
 @media (max-width:560px){#cardSheet{--mt:clamp(20px,6.4vw,30px)} #cardSheet .vb{width:58px} #cardSheet .vb b{font-size:20px} #cardSheet .ch{gap:10px;padding:10px}}
 #rules h3{font:18px var(--display);margin:6px 0 0;color:var(--gold)}
-/* the coach. The Coach button sits above your tiles, centred, as before. When the coach is on, the ghost tiles lie in
-   front of your rack and a small tab peeks up from the very bottom edge of the screen, like a video tucked away on a
-   phone. Tap the tab and the coach rises with plain, centred sentences; tap again to tuck it away. */
-#coachPill{position:fixed;z-index:31;transition:opacity .35s ease,transform .35s ease,top .25s ease;font-family:var(--display)!important;top:calc(env(safe-area-inset-top) + 74px);left:50%;transform:translateX(-50%);min-height:30px;padding:4px 14px;border-radius:999px;
-  border:1px solid rgba(216,183,106,.6);background:rgba(6,34,25,.85);color:#f3dc9a;font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-#coachPill[aria-pressed="true"]{background:linear-gradient(#e9cf86,#bf9340);color:#1a1205;border-color:#f3dc9a}
-#coachPill[hidden]{display:none}
-#coachPill.away{opacity:0;transform:translate(-50%,-14px);pointer-events:none}
-#coach{position:fixed;z-index:8;left:50%;bottom:0;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);color:#efe6cb;
-  background:linear-gradient(180deg,rgba(17,78,58,.97),rgba(6,34,25,.98));border:1px solid rgba(232,200,119,.75);border-bottom:0;border-radius:14px 14px 0 0;
-  box-shadow:inset 0 0 0 3px rgba(6,34,25,.9),inset 0 0 0 4px rgba(232,200,119,.25),0 -6px 20px rgba(0,0,0,.35);transition:transform .3s ease,opacity .25s ease;
-  padding:4px 12px calc(4px + env(safe-area-inset-bottom,0px))}
-#coach.open{width:90vw;max-width:1000px;padding:6px 16px calc(8px + env(safe-area-inset-bottom,0px))}
+/* the coach: one bar at the bottom. Off, it's just the word Coach. Tap it and it opens nearly full width: one short
+   line on the left (the hand, how far, what to do now), the controls on the right, and the ghost tiles appear on the
+   felt. Close it (×, or tap the line) and the ghost tiles go too. */
+#coach{position:fixed;z-index:8;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);color:#efe6cb;transition:transform .3s ease,opacity .25s ease,width .3s ease}
 #coach[hidden]{display:none}
-#coach.away{transform:translate(-50%,110%);opacity:0;pointer-events:none}
-/* line 1: the hand, how far, its points; the controls; the open/close chevron */
-#coach .corow1{display:flex;align-items:center;gap:10px;min-height:32px}
-#coHandle{display:flex;align-items:baseline;gap:2px;min-width:0;padding:2px 4px;border:0;background:none;color:inherit;cursor:pointer;white-space:nowrap;overflow:hidden}
-#coHandle #coTitle{font:17px/1.1 var(--display);color:#f0d79b}
-#coHandle #coAway{font-size:13.5px;color:#bfe0cf;overflow:hidden;text-overflow:ellipsis}
-#coach .coctl{display:none;align-items:center;gap:8px;margin-left:auto}
-#coach.open .coctl{display:flex}
-#coach .coctl button{min-height:30px;padding:2px 13px;border-radius:15px;border:1px solid rgba(232,200,119,.7);background:none;color:#f0d79b;font:13.5px var(--display);letter-spacing:.06em;cursor:pointer}
-#coach .coctl button.arr{width:30px;padding:0;font-size:17px;line-height:1}
-#coIdx{min-width:34px;text-align:center;font:14px var(--display);color:#efe6cb}
-#coChev{flex:none;width:30px;height:30px;padding:0;border:0;background:none;cursor:pointer;display:grid;place-items:center}
-#coach:not(.open) #coChev{margin-left:2px}
-#coChev .chev{width:8px;height:8px;border-left:2px solid #e8c877;border-top:2px solid #e8c877;transform:translateY(2px) rotate(45deg);transition:transform .3s ease}
-#coach.open #coChev .chev{transform:translateY(-2px) rotate(225deg)}
-/* line 2: one short sentence; tap it for a tip */
-#coLine{display:none;margin:2px 0 0;text-align:center;font:15px/1.35 var(--body);color:#efe6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-#coach.open #coLine{display:block}
-@media (max-height:500px){#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coHandle #coTitle{font-size:15px} #coHandle #coAway{font-size:12px} #coLine{font-size:13px}
-  #coach .coctl button{min-height:26px;font-size:12px;padding:1px 10px} #coach .coctl button.arr{width:26px} #coach .corow1{min-height:28px}}
-@media (max-width:700px){#coach .coctl{gap:5px} #coach .coctl button{padding:1px 9px}}
+#coach.away{transform:translate(-50%,160%);opacity:0;pointer-events:none}
+#coOpen{min-height:42px;padding:6px 26px;border-radius:21px;border:1px solid rgba(232,200,119,.7);background:rgba(10,24,22,.92);color:#f0d79b;font:16px var(--display);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#coach .cobar{display:none}
+#coach.on{width:calc(100vw - 24px);max-width:1100px}
+#coach.on #coOpen{display:none}
+#coach.on .cobar{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 8px 6px 22px;border-radius:28px;background:rgba(14,22,22,.94);border:1px solid rgba(232,200,119,.45);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#coLine{flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:15px var(--body);color:#efe6cb;cursor:pointer}
+#coLine #coTitle{font:17px var(--display);font-weight:400;color:#f0d79b}
+#coLine #coAway{color:#9fc8b3;margin:0 10px 0 6px}
+#coach .coctl{display:flex;align-items:center;gap:8px;flex:none}
+#coach .coctl button{min-height:40px;padding:2px 16px;border-radius:20px;border:0;background:rgba(255,255,255,.08);color:#f0d79b;font:14px var(--display);letter-spacing:.06em;cursor:pointer}
+#coach .coctl button:hover{background:rgba(232,200,119,.16)}
+#coach .coctl button.arr{width:40px;padding:0;font-size:19px;line-height:1}
+#coClose{background:rgba(232,200,119,.9)!important;color:#14201c!important;font-size:22px!important}
+#coIdx{min-width:30px;text-align:center;font:14px var(--display);color:#cfe7da}
+@media (max-height:500px){#coach{bottom:calc(6px + env(safe-area-inset-bottom,0px))} #coOpen{min-height:34px;font-size:14px}
+  #coach.on .cobar{min-height:44px;padding:4px 6px 4px 16px} #coLine{font-size:13px} #coLine #coTitle{font-size:15px} #coach .coctl button{min-height:34px;font-size:12.5px;padding:1px 12px} #coach .coctl button.arr{width:34px}}
+@media (max-width:760px){#coLine #coAway{display:none} #coach .coctl{gap:5px} #coach .coctl button{padding:1px 10px}}
 body.playing-call #coach{opacity:0;pointer-events:none}
-@media (max-height:500px){#coachPill{top:calc(env(safe-area-inset-top) + 58px)} #coHandle{min-height:30px;padding-top:4px} #coHandle #coTitle{font-size:15px}
-  #coach.open #coBody{max-height:150px} #coBody{gap:4px} #coBody p{font-size:13px} #coBody #coLine{font-size:12.5px} #coBody .corow button{min-height:28px;font-size:12.5px}}
 /* with the coach tab showing, the bottom bar's buttons sit just above it; an empty bar takes no room */
-body.coach-dock #actions{bottom:var(--dockH,0px)}
+body.coach-dock #actions{bottom:calc(var(--dockH,0px) + 10px + env(safe-area-inset-bottom,0px))}
 #actions:empty{display:none}
 /* small news (whose turn, who we're waiting for, the timer) lives in the top bar's empty middle */
 #topMsg{flex:1;min-width:0;text-align:center;font:15px var(--body);color:#efe6cb;text-shadow:0 1px 3px rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 8px}
 #topMsg .t{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+#topMsg.note{color:#f6e3ad;animation:noteIn .3s ease} @keyframes noteIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (max-height:500px){#topMsg{font-size:13px}}
 /* the Charleston buttons: Corwin's plaque design, with the words set in the game's serif */
 button.plaque{position:relative;border:solid transparent;border-width:18px 40px;border-image:url(ui/btn_frame.png) 92 196 fill / 18px 40px stretch;background:none;
@@ -1048,14 +1035,12 @@ b.pn{font-weight:700;color:#fff3cf}
   </div>
 </section>
 <section id="coach" hidden role="region" aria-label="Hand coach">
-  <div class="corow1">
-    <button id="coHandle" type="button" aria-expanded="false"><span id="coTitle"></span><span id="coAway"></span></button>
-    <div class="coctl"><button id="coPrev" class="arr" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" class="arr" aria-label="Next hand">›</button><button id="coSort">Arrange</button><button id="coCard">The card</button></div>
-    <button id="coChev" type="button" aria-label="Open or close the coach"><span class="chev" aria-hidden="true"></span></button>
+  <button id="coOpen" type="button">Coach</button>
+  <div class="cobar">
+    <p id="coLine" title="Tap to close the coach"><b id="coTitle"></b><span id="coAway"></span><span id="coNudge"></span></p>
+    <div class="coctl"><button id="coPrev" class="arr" aria-label="Previous hand">‹</button><span id="coIdx"></span><button id="coNext" class="arr" aria-label="Next hand">›</button><button id="coSort">Arrange</button><button id="coCard">The card</button><button id="coClose" class="arr" aria-label="Close the coach">×</button></div>
   </div>
-  <p id="coLine" title="Tap for a tip"></p>
 </section>
-<button id="coachPill" hidden aria-pressed="false" title="Hand coach: ghost tiles and tips">Coach</button>
 <section class="sheet" id="cardSheet" hidden aria-labelledby="cardT">
   <header class="chead"><div><div class="ck">Jade Table Practice Card · 2027 Edition</div><h2 id="cardT">Winning hands</h2></div><button id="cardX" class="cx-close" aria-label="Close winning hands">×</button></header>
   <p class="key">You win American Mahjong only with one of these hands. Each is shown in real tiles as one example: groups underlined in the <b>same colour share a suit</b>, and you pick which suits (Dots, Bams or Craks). Where it says <b>any numbers in a row</b>, 1 2 3 could just as well be 5 6 7. A <b>Single</b> is one tile, a <b>Pair</b> two alike, a <b>Pung</b> three, a <b>Kong</b> four, a <b>Quint</b> five. Jokers can fill any group of three or more. The white dragon also counts as 0 in the year. <b>Concealed</b> hands can't call discards except for Mahjong.</p>

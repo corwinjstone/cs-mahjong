@@ -16,9 +16,17 @@ function h(tag, props, ...kids) {
   return el;
 }
 let toastTimer = 0;
+// every message goes to the top bar, never over the table: a passing note shows there for a few seconds, then
+// the bar goes back to saying whose turn it is
+let topWords = [], topNote = '';
+function showTop() {
+  const el = document.getElementById('topMsg'); if (!el) return;
+  el.classList.toggle('note', !!topNote);
+  if (topNote) el.textContent = topNote; else el.replaceChildren(...topWords.flatMap((e, i) => (i ? [' ', e] : [e])));
+}
 function toast(msg) {
-  const t = $('toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200);
+  topNote = msg; showTop();
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { topNote = ''; showTop(); }, 4200);
 }
 
 // ---------- 3D stage ----------
@@ -235,7 +243,7 @@ function render() {
   if (!inGame) {
     if (stage && demo) { stage.setFlat(false); stage.show(sc.layoutState(demo, 0, null, false), []); }
     for (let v = 0; v < 4; v++) $('who' + v).hidden = true;
-    $('actions').replaceChildren(); $('topMsg').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
+    $('actions').replaceChildren(); topWords = []; showTop(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
     if (st) renderLobby(st);
     return;
   }
@@ -483,7 +491,7 @@ function renderActions(st, me) {
   }
   // words (whose turn, who we're waiting for, the call timer) go to the top bar; buttons stay at the bottom
   const words = out.filter(e => e.tagName === 'SPAN'), btns = out.filter(e => e.tagName !== 'SPAN');
-  $('topMsg').replaceChildren(...words.flatMap((e, i) => (i ? [' ', e] : [e])));
+  topWords = words; showTop();
   $('actions').replaceChildren(...btns);
 }
 function doDiscard(id) {
@@ -1073,11 +1081,12 @@ const COACH_CLR = ['#58a0ff', '#45d08a', '#ff6b5a'], COACH_GOLD = '#ffd36e', COA
 const coachOn = () => store.get('coach') !== '0';
 let coachSig = '', coachPick = 0, coachHand = -1, coachPlan = null;
 function renderCoach(st, me) {
-  const box = $('coach'), pill = $('coachPill');
+  const box = $('coach');
   const live = st && G.isAmerican(st) && me >= 0 && ['charleston', 'play', 'claim'].includes(st.phase);
   const clear = () => { coachSig = ''; if (stage) { stage.setHints(null); stage.setCoachGhost(null); } };
-  pill.hidden = !live; pill.setAttribute('aria-pressed', String(coachOn()));
-  if (!live || !coachOn()) { box.hidden = true; clear(); return; }
+  // one bar at the bottom: the word Coach while it's off; tap it and it opens, with the ghost tiles on the felt
+  box.hidden = !live; box.classList.toggle('on', !!live && coachOn());
+  if (!live || !coachOn()) { clear(); return; }
   const hand = st.hands[me], melds = st.melds[me];
   const myTurn = st.phase === 'play' && st.turn === me, passing = st.phase === 'charleston' && st.ch.stage === 'pass' && !chPick(st, me);
   const sig = [myOrder.join(','), melds.length, coachPick, myTurn, passing].join('|');
@@ -1112,7 +1121,7 @@ function renderCoach(st, me) {
     const want = [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + ' × ' : '') + G.kindName(AMH.faceOfKind(k)));
     nudge = need.size ? 'Watch for ' + and(want.slice(0, 3)) + '.' : 'Your hand is complete.';
   }
-  coachNudge = nudge; if (!tipShowing) $('coLine').textContent = nudge;
+  coachNudge = nudge; $('coNudge').textContent = nudge;
   if (stage) {
     // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
     stage.setCoachGhost(ghostOn() ? mirrorEntries(p) : null);
@@ -1157,28 +1166,22 @@ $('coSort').addEventListener('click', arrangeToCoach);
 // while a card, call, message or panel is up. While the coach is open, the table lifts by its height, and the
 // bottom bar's buttons sit just above the tab.
 function placeCoach() {
-  const box = $('coach'), pill = $('coachPill');
+  const box = $('coach');
   const busy = !$('cardSheet').hidden || !$('rules').hidden || !$('menu').hidden || !$('log').hidden || !$('result').hidden
     || !$('lastCard').hidden || !$('chance').hidden || !$('tut').hidden;
-  box.classList.toggle('away', busy); pill.classList.toggle('away', busy || !$('toast').hidden);
+  box.classList.toggle('away', busy);
   const shown = !box.hidden && !busy;
   document.body.classList.toggle('coach-dock', shown);
   document.documentElement.style.setProperty('--dockH', (shown ? box.offsetHeight : 0) + 'px');
-  if (stage && stage.setCoachLift) stage.setCoachLift(shown ? Math.round(box.offsetHeight * (box.classList.contains('open') ? 0.85 : 0.5)) : 0);
-  if (pill.hidden) return;
-  const r = stage && stage.rackTopScreen && stage.rackTopScreen();
-  if (!r) return;
-  pill.style.top = Math.max(64, Math.min(innerHeight - pill.offsetHeight - 90, r.y - pill.offsetHeight - 10)) + 'px';
+  if (stage && stage.setCoachLift) stage.setCoachLift(shown ? Math.round(box.offsetHeight * (box.classList.contains('on') ? 0.9 : 0.5)) : 0);
 }
 setInterval(placeCoach, 150);
-const coachOpen = () => store.get('coachOpen') === '1';
-function syncCoachOpen() { $('coach').classList.toggle('open', coachOpen()); $('coHandle').setAttribute('aria-expanded', String(coachOpen())); setTimeout(placeCoach, 360); placeCoach(); }
-const flipCoach = () => { store.set('coachOpen', coachOpen() ? '0' : '1'); syncCoachOpen(); };
-$('coHandle').addEventListener('click', flipCoach); $('coChev').addEventListener('click', flipCoach);
-syncCoachOpen();
 $('coCard').addEventListener('click', () => openCardSheet());
-// the Coach switch: on brings the ghost tiles and the drawer, off clears both
-$('coachPill').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); placeCoach(); });
+// Coach opens the bar and lays the ghost tiles on the felt; the close button (or the bar's words) puts both away
+const setCoach = on => { store.set('coach', on ? '1' : '0'); coachSig = ''; syncCoachBtn(); render(); placeCoach(); setTimeout(placeCoach, 320); };
+$('coOpen').addEventListener('click', () => setCoach(true));
+$('coClose').addEventListener('click', () => setCoach(false));
+$('coLine').addEventListener('click', () => setCoach(false));
 const ghostOn = () => true;
 // tips: the coach's one line says what to do now; tap it for a short tip, which shows for a few seconds. Tips are
 // picked for the moment (passing, holding jokers, sets shown, a concealed hand) and mixed with general ones.
@@ -1197,7 +1200,6 @@ function showTip() {
   $('coLine').textContent = 'Tip: ' + pool[trickI++ % pool.length]; tipShowing = true;
   clearTimeout(tipT); tipT = setTimeout(() => { tipShowing = false; $('coLine').textContent = coachNudge; }, 6000);
 }
-$('coLine').addEventListener('click', showTip);
 function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }
 $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); });
 syncCoachBtn();
@@ -2119,4 +2121,4 @@ const boldObs = new MutationObserver(muts => {
   for (const mu of muts) { const el = mu.target.nodeType === 1 ? mu.target : mu.target.parentElement; if (el) boldNames(el); }
 });
 // only the panels that carry messages are watched
-for (const id of ['actions', 'lastCard', 'pip', 'log', 'result', 'toast', 'chance']) { const el = $(id); if (el) boldObs.observe(el, { childList: true, subtree: true, characterData: true }); }
+for (const id of ['actions', 'topMsg', 'lastCard', 'pip', 'log', 'result', 'toast', 'chance']) { const el = $(id); if (el) boldObs.observe(el, { childList: true, subtree: true, characterData: true }); }
