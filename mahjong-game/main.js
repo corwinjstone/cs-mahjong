@@ -600,22 +600,36 @@ window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !st || st.phase !== 'over') return;
   if (!$('result').hidden) openReview(); else if (!$('review').hidden) closeReview();
 });
-// sideways phone: size the tiles (and, if needed, the score text) so the whole card, Deal button
-// included, fits on screen without scrolling
+// the score card always fills 90% of the screen; the winning tiles grow as large as the card allows (the whole
+// card, Deal button included, still fits without scrolling). On narrow phones the card scrolls rather than
+// shrinking the tiles below a readable size.
 const SHORT = matchMedia('(max-height:500px) and (orientation:landscape)');
+const NARROW = matchMedia('(max-width:899px), (max-aspect-ratio:5/4)');
 function fitResult() {
   const box = $('result'), inn = box.querySelector('.in'), hand = $('resHand');
   if (box.hidden) return;
-  inn.classList.remove('tight');
-  if (!SHORT.matches) { hand.style.removeProperty('--tw'); return; }
   const colL = box.querySelector('.colL');
-  const over = () => inn.scrollHeight > inn.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1 || colL.scrollWidth > colL.clientWidth + 1 || colL.scrollHeight > colL.clientHeight + 1;
-  const top = Math.max(16, Math.min(64, Math.floor((inn.clientWidth * 0.7 - 30) / 12)));
   const set = tw => hand.style.setProperty('--tw', tw + 'px', 'important');
-  // largest tile size that fits, with normal or compact score text; take whichever gives bigger tiles
-  const best = tight => { inn.classList.toggle('tight', tight); for (let tw = top; tw >= 14; tw--) { set(tw); if (!over()) return tw; } return 0; };
-  const a = best(false), b = a >= top ? 0 : best(true);
-  if (a >= b && a) { inn.classList.remove('tight'); set(a); } else { inn.classList.add('tight'); set(b || 14); }
+  const colR = box.querySelector('.colR');
+  const over = () => inn.scrollHeight > inn.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1 || colL.scrollWidth > colL.clientWidth + 1
+    || colL.scrollHeight > colL.clientHeight + 1 || colR.scrollHeight > colR.clientHeight + 1 || scoresHitDeal();
+  // the score table must end above the Deal button (on a sideways phone they share the same column)
+  const scoresHitDeal = () => {
+    const sc = $('resScores').getBoundingClientRect(), d = $('nextBtn'), lim = !d.hidden && d.offsetParent ? d.getBoundingClientRect() : inn.getBoundingClientRect();
+    return sc.bottom > (d.hidden || !d.offsetParent ? lim.bottom : lim.top) + 1 && sc.top < lim.top;
+  };
+  // the widest row is a run of up to seven tiles, so that sets the ceiling
+  const top = Math.max(16, Math.min(260, Math.floor((colL.clientWidth - 24) / 7.4)));
+  const floor = SHORT.matches ? 14 : NARROW.matches ? Math.min(top, 34) : 24;
+  const best = tight => {
+    inn.classList.toggle('tight', tight);
+    let lo = floor, hi = top, ok = 0;
+    while (lo <= hi) { const m = (lo + hi) >> 1; set(m); if (!over()) { ok = m; lo = m + 1; } else hi = m - 1; }
+    return ok;
+  };
+  inn.classList.remove('tight');
+  const a = best(false), b = a < top ? best(true) : 0;
+  if (a >= b && a) { inn.classList.remove('tight'); set(a); } else if (b) { inn.classList.add('tight'); set(b); } else { inn.classList.remove('tight'); set(floor); }
 }
 addEventListener('resize', () => requestAnimationFrame(fitResult));
 

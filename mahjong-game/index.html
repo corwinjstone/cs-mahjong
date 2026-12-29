@@ -982,6 +982,37 @@ b.pn{font-weight:700;color:#fff3cf}
 #scoreList .hand .pts{font:500 16px Oswald,var(--display);color:#9fe1cb}
 #scoreList .hand .how{grid-column:2 / 4;font-size:12.5px;color:#cbbf9f}
 #scoreList .hand.draw .wn{color:#cbbf9f;font-style:italic}
+
+/* ---- the score card fills 90% of the screen; the winning tiles size themselves to fill it (fitResult in main.js) ---- */
+#result.board.board{top:5vh!important;top:5dvh!important;left:5vw!important;right:auto!important;bottom:auto!important;transform:none!important;width:90vw!important;height:90vh!important;height:90dvh!important;max-width:none!important;max-height:none!important;box-sizing:border-box;z-index:45}
+#result.board.board.on{transform:none!important}
+#result.board #resClose{top:14px!important;right:14px!important;left:auto!important}
+@media (max-height:500px) and (orientation:landscape){#result.board #resClose{top:10px!important;left:10px!important;right:auto!important}}
+#result.board .in{height:100%;max-height:100%!important;box-sizing:border-box}
+#result .colL,#result .colR{flex-shrink:0}
+@media (max-width:899px), (max-aspect-ratio:5/4){#result .crest{width:min(260px,50%,14vh)}}
+@media (min-width:900px) and (min-aspect-ratio:5/4){#result .colL,#result .colR{min-height:0}}
+#result .hand{width:100%}
+#result .hand .mts{gap:clamp(10px,calc(var(--tw,38px) * .28),28px) clamp(12px,calc(var(--tw,38px) * .32),32px)}
+#result .hand .mts .grp{gap:clamp(3px,calc(var(--tw,38px) * .07),8px)}
+#result .hand .mts canvas{border-radius:clamp(5px,calc(var(--tw,38px) * .12),12px)}
+#result .hand .mts .tag{font-size:clamp(9.5px,calc(var(--tw,38px) * .2),14px)}
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  #result .in{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}
+  #result .crest{width:min(340px,50%,20vh)}
+}
+/* shorter landscape screens: the score column tightens so the tiles keep the space */
+@media (min-width:900px) and (min-aspect-ratio:5/4) and (max-height:860px){
+  #result .in{padding:12px 28px 14px}
+  #result .crest{width:min(260px,40%,15vh);margin:-4px 0 -8px}
+  #result h2{font-size:clamp(30px,5vh,44px)} #result .sub{font-size:16px;margin-bottom:0}
+  #result .sbox{padding:10px 18px 34px;margin-bottom:26px} #resItems td{font-size:14px;padding:2px 0}
+  #result .pts{padding:6px 28px 7px} #result .pts b{font-size:30px} #result .pts span{font-size:18px}
+  #result #resScores{border-spacing:0 6px} #resScores tr.hd td{font-size:13px!important}
+  #resScores tr:not(.hd) td{padding:7px 14px} #resScores tr:not(.hd) td:first-child{font-size:18px}
+  #resScores td:last-child,#resScores tr:not(.hd) td:last-child{font-size:24px}
+  #result .div{display:none} #result .dealbtn{min-height:48px;font-size:20px;margin-top:8px}
+}
 </style>
 <style>
 /* after a hand: close the card and look over everyone's tiles */
