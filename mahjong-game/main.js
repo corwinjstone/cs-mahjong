@@ -1084,7 +1084,8 @@ function renderCoach(st, me) {
   for (const f of AMH.bestFits(hand, melds, 60)) { if (seen.has(f.cc.hi)) continue; seen.add(f.cc.hi); opts.push(f); if (opts.length === 3) break; }
   if (!opts.length) { box.hidden = true; clear(); return; }
   const i = Math.min(coachPick, opts.length - 1);
-  const p = coachPlan = AMH.plan(hand, melds, opts[i].cc), hd = p.hand;
+  const dead = !!opts[i].dead;
+  const p = coachPlan = AMH.plan(hand, dead ? [] : melds, opts[i].cc), hd = p.hand;
   box.hidden = false;
   $('coIdx').textContent = (i + 1) + ' / ' + opts.length;
   $('coTitle').textContent = p.need ? hd.cat : 'Mahjong!';
@@ -1094,7 +1095,8 @@ function renderCoach(st, me) {
   // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
   let sug = [];
-  if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; $('coCoral').hidden = false; }
+  if (dead) { $('coTipT').textContent = 'Your shown sets don’t belong to one hand on the card, so this hand can’t win. These are the nearest hands for the tiles you hold.'; $('coCoral').hidden = true; }
+  else if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; $('coCoral').hidden = false; }
   else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTipT').textContent = 'Glowing coral: a good discard (' + names(sug) + ')'; $('coCoral').hidden = false; }
   else if (myTurn) { $('coTipT').textContent = 'Your tiles make this hand. Press Mahjong!'; $('coCoral').hidden = true; }
   else {
@@ -1149,11 +1151,47 @@ function placeCoach() {
   const busy = !$('cardSheet').hidden || !$('rules').hidden || !$('menu').hidden || !$('log').hidden || !$('result').hidden
     || !$('lastCard').hidden || !$('toast').hidden || !$('chance').hidden || !$('tut').hidden;
   box.classList.toggle('away', busy); pill.classList.toggle('away', busy);
+  if (box.classList.contains('moved')) clampCoach();
   const r = stage && stage.rackTopScreen && stage.rackTopScreen();
   if (!r) return;
   const top = Math.max(64, Math.min(innerHeight - el.offsetHeight - 90, r.y - el.offsetHeight - 10));
-  for (const x of [box, pill]) x.style.top = top + 'px';
+  for (const x of [box, pill]) if (!x.classList.contains('moved')) x.style.top = top + 'px';
 }
+// drag the coach card anywhere on screen by any part that isn't a button; it stays where you put it (on this
+// device) until you double-tap it, which sends it back above your rack
+function clampCoach() {
+  const box = $('coach'), pos = store.get('coachPos');
+  if (!pos) return;
+  let p; try { p = JSON.parse(pos); } catch (e) { return; }
+  const w = box.offsetWidth, h = box.offsetHeight;
+  const x = Math.max(4, Math.min(innerWidth - w - 4, p.x * innerWidth)), y = Math.max(4, Math.min(innerHeight - h - 4, p.y * innerHeight));
+  box.style.left = x + 'px'; box.style.top = y + 'px';
+}
+(() => {
+  const box = $('coach');
+  if (store.get('coachPos')) box.classList.add('moved');
+  let d = null;
+  box.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = box.getBoundingClientRect();
+    d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, moved: false };
+    try { box.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  box.addEventListener('pointermove', e => {
+    if (!d) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+    d.moved = true; box.classList.add('moved', 'dragging');
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const x = Math.max(4, Math.min(innerWidth - w - 4, e.clientX - d.dx)), y = Math.max(4, Math.min(innerHeight - h - 4, e.clientY - d.dy));
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+    store.set('coachPos', JSON.stringify({ x: x / innerWidth, y: y / innerHeight }));
+    e.preventDefault();
+  });
+  const end = () => { d = null; box.classList.remove('dragging'); };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('dblclick', e => { if (e.target.closest('button')) return; store.set('coachPos', ''); box.classList.remove('moved'); box.style.left = ''; placeCoach(); });
+  addEventListener('resize', () => { if (box.classList.contains('moved')) clampCoach(); });
+})();
 setInterval(placeCoach, 200);
 $('coHide').addEventListener('click', () => { store.set('coach', '0'); coachSig = ''; syncCoachBtn(); render(); });
 $('coachPill').addEventListener('click', () => { store.set('coach', '1'); coachSig = ''; syncCoachBtn(); render(); });
