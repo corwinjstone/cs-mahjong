@@ -25,7 +25,9 @@ function toast(msg) {
 const sc = await import('./scene.js').catch(() => null);
 let stage = null;
 // 2D or 3D: the 2D view looks straight down on the table, with your hand big in the rack at the bottom
-var view2d = store.get('view') === '2d';
+// 2D is suspended for now: the switch is hidden and every device plays in 3D. Set VIEW_2D to true to bring it back.
+const VIEW_2D = false;
+var view2d = VIEW_2D && store.get('view') === '2d';
 if (sc) { try { stage = new sc.Stage($('stage')); } catch (e) { stage = null; } }
 if (!stage) toast('The 3D table could not start in this browser.');
 
@@ -225,11 +227,11 @@ function render() {
   const inGame = !!st && st.phase !== 'lobby';
   if (inGame) callAlert(st);
   renderVersion(st || null);
-  $('viewTog').hidden = !stage || !inGame;
+  $('viewTog').hidden = !VIEW_2D || !stage || !inGame;
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
   $('leaveBtn').hidden = !table;
-  $('wallChip').hidden = !inGame; if (inGame) { $('wallChip').replaceChildren(h('b', { textContent: String(st.wall.length) })); $('wallChip').setAttribute('aria-label', st.wall.length + ' tiles left in the wall'); }
+  $('wallChip').hidden = !inGame; if (inGame) { { const n = String(st.wall.length); const b = h('b', { textContent: n }); b.dataset.len = n.length; $('wallChip').replaceChildren(b); } $('wallChip').setAttribute('aria-label', st.wall.length + ' tiles left in the wall'); }
   if (!inGame) {
     if (stage && demo) { stage.setFlat(false); stage.show(sc.layoutState(demo, 0, null, false), []); }
     for (let v = 0; v < 4; v++) $('who' + v).hidden = true;
@@ -736,7 +738,7 @@ function tileRow(groups, hi) {
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
 var pipTimer = 0, tourUntil = 0;
-var WIN_TOUR = 2000;   // how long the camera admires a winning hand before the score card
+var WIN_TOUR = 2600;   // how long the camera admires a winning hand before the score card
 // bots get a playful single name; the * marks them as bots
 const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pepper', 'Dumpling', 'Clover', 'Bao', 'Marmalade', 'Waffles', 'Sunny', 'Tofu', 'Pickles', 'Ginger', 'Lychee', 'Nutmeg', 'Boba', 'Kiwi'];
 function botName(st, taken = []) {
@@ -800,10 +802,136 @@ function announce(st) {
   if (c.type === 'win' && c.seat >= 0) tourTo(st, c.seat, [...(st.hands[c.seat] || []), ...(st.melds[c.seat] || []).flatMap(x => x.tiles)], WIN_TOUR);
   if (c.type === 'win' && c.seat >= 0) logCall(st, 'Mahjong', c.seat, null, st.result && st.result.self ? 'Won by self-draw' : st.result && st.result.from != null ? 'Won on ' + nameOf(st, st.result.from) + '’s discard' : 'Won the hand', true);
   if (c.type !== 'win' && c.type !== 'draw' && showPip(st, c)) return;
+  if (c.type === 'win' || c.type === 'draw') { winTitle(st, c); return; }
   const el = $('callout');
   el.replaceChildren(word, h('small', { textContent: c.seat >= 0 ? nameOf(st, c.seat) : 'the wall is empty' }));
   el.classList.add('on');
   clearTimeout(callTimer); callTimer = setTimeout(() => el.classList.remove('on'), 1500);
+}
+
+// ---------- the win: a big title in the middle of the screen, Chinese fireworks and firecrackers ----------
+// Everyone at the table sees it; the winner's own screen gets the bigger show. A hand that ends with the wall
+// empty gets the same big title, saying nobody won, with no fireworks.
+let winTitleT = 0;
+function winTitle(st, c) {
+  const el = $('winTitle'), me = mySeat(st), win = c.type === 'win', mine = win && c.seat === me;
+  const r = st.result || {};
+  el.querySelector('.wt-han').textContent = win ? '和' : '流';
+  el.querySelector('.wt-word').textContent = win ? 'Mahjong!' : 'No winner';
+  el.querySelector('.wt-who').textContent = !win ? 'The wall is empty' : mine ? 'You win the hand' : nameOf(st, c.seat) + ' wins the hand';
+  el.querySelector('.wt-how').textContent = !win ? 'A draw: nobody scores' : r.self ? 'Self-drawn' : r.from != null ? 'On ' + (r.from === me ? 'your' : nameOf(st, r.from) + '’s') + ' discard' : '';
+  el.classList.remove('on', 'out'); el.hidden = false; void el.offsetWidth; el.classList.add('on');
+  clearTimeout(winTitleT);
+  winTitleT = setTimeout(() => { el.classList.add('out'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, WIN_TOUR - 150);
+  if (win) fireworks(mine ? 14 : 8, mine);
+}
+
+// fireworks: rockets with sparking trails that burst into red-and-gold peonies, golden willows that droop and
+// fade, and strings of firecrackers popping along the bottom corners, with booms and crackle to match
+const FW = { run: false, parts: [], rockets: [], crackers: [], t0: 0, raf: 0 };
+function fireworks(bursts, big) {
+  const cv = $('fireworks'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!cv || reduce) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = innerWidth, H = innerHeight, now = performance.now();
+  const PAL = [['#ff3b30', '#ffd479'], ['#ffcf5a', '#fff3c4'], ['#ff5a3c', '#ffb347'], ['#e8283a', '#ffe08a'], ['#ffd479', '#ff7a45'], ['#7fe0b0', '#ffe9a8']];
+  for (let i = 0; i < bursts; i++) {
+    const at = now + 150 + i * (big ? 300 : 380) + Math.random() * 160;
+    const x = W * (0.12 + Math.random() * 0.76), y = H * (0.12 + Math.random() * 0.34);
+    FW.rockets.push({ at, x0: x + (Math.random() - 0.5) * 80, x, y, y0: H + 10, dur: 520 + Math.random() * 220, pal: PAL[i % PAL.length], kind: i % 3 === 2 ? 'willow' : 'peony', boomed: false, lastTrail: 0 });
+  }
+  // firecracker strings: rapid pops climbing up from both bottom corners
+  const pops = big ? 46 : 26;
+  for (let i = 0; i < pops; i++) {
+    const side = i % 2, k = Math.floor(i / 2);
+    FW.crackers.push({ at: now + 60 + k * 75 + Math.random() * 40, x: side ? W - 26 - Math.random() * 30 : 26 + Math.random() * 30, y: H - 30 - k * (H * 0.5 / (pops / 2)) - Math.random() * 10, done: false });
+  }
+  crackle(pops, big);
+  if (FW.run) return;
+  FW.run = true;
+  const spark = (x, y, vx, vy, c, life, size, drag, grav, trail) => FW.parts.push({ x, y, vx, vy, c, life, max: life, size, drag, grav, trail, px: x, py: y });
+  const step = t => {
+    const dt = Math.min(0.05, (t - (FW.last || t)) / 1000); FW.last = t;
+    ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    // rockets climbing, then bursting
+    for (const r of FW.rockets) {
+      if (r.boomed || t < r.at) continue;
+      const k = Math.min(1, (t - r.at) / r.dur), e = 1 - Math.pow(1 - k, 3);
+      const x = r.x0 + (r.x - r.x0) * e, y = r.y0 + (r.y - r.y0) * e;
+      if (t - r.lastTrail > 16) { r.lastTrail = t; spark(x, y, (Math.random() - 0.5) * 30, 40 + Math.random() * 40, '#ffd9a0', 0.45, 1.6, 0.9, 60, false); }
+      if (k >= 1) {
+        r.boomed = true; boom(r.kind === 'willow');
+        const n = r.kind === 'willow' ? 70 : 90, sp = r.kind === 'willow' ? 190 : 260;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + Math.random() * 0.08, v = sp * (0.55 + Math.random() * 0.5);
+          spark(x, y, Math.cos(a) * v, Math.sin(a) * v, i % 3 ? r.pal[0] : r.pal[1], r.kind === 'willow' ? 2.1 : 1.35, r.kind === 'willow' ? 1.8 : 2.2, r.kind === 'willow' ? 0.975 : 0.955, r.kind === 'willow' ? 70 : 110, true);
+        }
+        for (let i = 0; i < 14; i++) spark(x, y, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, '#fffbe6', 0.35, 3.2, 0.9, 0, false);
+      }
+    }
+    // firecrackers: a white flash and a scatter of red paper and sparks
+    for (const f of FW.crackers) {
+      if (f.done || t < f.at) continue;
+      f.done = true;
+      for (let i = 0; i < 9; i++) { const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 140; spark(f.x, f.y, Math.cos(a) * v, Math.sin(a) * v, i < 3 ? '#fff6d8' : i < 6 ? '#ffcf5a' : '#e8283a', 0.35 + Math.random() * 0.4, 2, 0.92, 200, false); }
+      spark(f.x, f.y, 0, 0, '#ffffff', 0.12, 9, 1, 0, false);
+    }
+    for (let i = FW.parts.length - 1; i >= 0; i--) {
+      const p = FW.parts[i];
+      p.life -= dt; if (p.life <= 0) { FW.parts.splice(i, 1); continue; }
+      p.px = p.x; p.py = p.y;
+      p.vx *= Math.pow(p.drag, dt * 60); p.vy = p.vy * Math.pow(p.drag, dt * 60) + p.grav * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const a = Math.max(0, p.life / p.max), tw = p.trail ? 0.75 + 0.25 * Math.sin(t / 40 + i) : 1;
+      ctx.globalAlpha = Math.min(1, a * 1.4) * tw;
+      if (p.trail) { ctx.strokeStyle = p.c; ctx.lineWidth = p.size * a + 0.4; ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+      ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * a), 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    const pending = FW.rockets.some(r => !r.boomed) || FW.crackers.some(f => !f.done);
+    if (FW.parts.length || pending) FW.raf = requestAnimationFrame(step);
+    else { FW.run = false; FW.rockets = []; FW.crackers = []; FW.last = 0; ctx.clearRect(0, 0, W, H); }
+  };
+  FW.raf = requestAnimationFrame(step);
+}
+// sounds: a deep boom with a sparkling tail for each burst, a rattle of firecrackers underneath
+function noiseBuf() {
+  if (FW.nb) return FW.nb;
+  const b = audio.createBuffer(1, audio.sampleRate * 0.6, audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return (FW.nb = b);
+}
+function boom(soft) {
+  if (!audio || muted) return;
+  const t = audio.currentTime, src = audio.createBufferSource(), lp = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noiseBuf(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(soft ? 500 : 900, t); lp.frequency.exponentialRampToValueAtTime(90, t + 0.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(soft ? 0.35 : 0.55, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+  src.connect(lp); lp.connect(g); g.connect(audio.destination); src.start(t); src.stop(t + 0.6);
+  const o = audio.createOscillator(), og = audio.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+  og.gain.setValueAtTime(0.3, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+  o.connect(og); og.connect(audio.destination); o.start(t); o.stop(t + 0.42);
+  // the sparkle as the stars fall
+  for (let i = 0; i < 10; i++) {
+    const s = audio.createBufferSource(), hp = audio.createBiquadFilter(), sg = audio.createGain(), at = t + 0.15 + Math.random() * 0.9;
+    s.buffer = noiseBuf(); hp.type = 'highpass'; hp.frequency.value = 5000;
+    sg.gain.setValueAtTime(0.0001, at); sg.gain.exponentialRampToValueAtTime(0.05, at + 0.003); sg.gain.exponentialRampToValueAtTime(0.0001, at + 0.04);
+    s.connect(hp); hp.connect(sg); sg.connect(audio.destination); s.start(at, Math.random() * 0.4); s.stop(at + 0.05);
+  }
+}
+function crackle(n, big) {
+  if (!audio || muted) return;
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+  const t0 = audio.currentTime + 0.06;
+  for (let i = 0; i < n * 2; i++) {
+    const at = t0 + (i / 2) * 0.075 + Math.random() * 0.04, s = audio.createBufferSource(), bp = audio.createBiquadFilter(), g = audio.createGain();
+    s.buffer = noiseBuf(); bp.type = 'bandpass'; bp.frequency.value = 1400 + Math.random() * 2400; bp.Q.value = 0.8;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(big ? 0.32 : 0.22, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+    s.connect(bp); bp.connect(g); g.connect(audio.destination); s.start(at, Math.random() * 0.5); s.stop(at + 0.07);
+  }
 }
 
 // ---------- versions: Classic and American ----------
@@ -1135,6 +1263,7 @@ if (stage) {
   };
   for (const b of document.querySelectorAll('#viewTog button, #menuView button')) b.addEventListener('click', () => setView(b.dataset.view));
   setView(view2d ? '2d' : '3d', true);
+  $('menuView').hidden = !VIEW_2D;
   const env = store.get('env') || 'cafe';
   $('envSel').value = env;
   stage.setEnv($('envSel').value);
