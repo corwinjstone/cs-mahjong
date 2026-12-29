@@ -296,6 +296,13 @@ export class Stage {
   }
   // play moments: slide the picture down so your hand sits low on screen, below the call card
   setPlay(on) { this.playT = on ? 1 : 0; }
+  // put the board back where it started after you slid it, easing it home
+  recenter() {
+    const p = this.pan; if (!p) return;
+    const sx = p.x, sy = p.y, t0 = performance.now();
+    const go = () => { const k = Math.min(1, (performance.now() - t0) / 350), e = 1 - Math.pow(1 - k, 3); p.x = sx * (1 - e); p.y = sy * (1 - e); if (k < 1) requestAnimationFrame(go); else this.panned = false; };
+    go();
+  }
   // the 2D view: the camera straight above the table, your side at the bottom of the screen
   setFlat(on) {
     on = !!on;
@@ -753,9 +760,12 @@ export class Stage {
       if (f) { tx = W / 2 - (f.x0 + f.x1) / 2; ty = H / 2 - (f.y0 + f.y1) / 2; }
     }
     this.offX = (this.offX || 0) + (tx - (this.offX || 0)) * ks; this.offY = (this.offY || 0) + (ty - (this.offY || 0)) * ks;
-    const shifting = Math.abs(this.offX) > 0.5 || Math.abs(this.offY) > 0.5;
+    // your own slide of the board (drag empty space): follows your finger exactly, no easing
+    const pan = this.pan || (this.pan = { x: 0, y: 0 });
+    pan.x = Math.max(-0.42 * W, Math.min(0.42 * W, pan.x)); pan.y = Math.max(-0.42 * H, Math.min(0.42 * H, pan.y));
+    const shifting = Math.abs(this.offX) > 0.5 || Math.abs(this.offY) > 0.5 || pan.x || pan.y;
     if (this.play > 0.002 || shifting) {
-      this.cam.setViewOffset(W, H, this.offX, this.offY - this.play * (1 - fl) * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
+      this.cam.setViewOffset(W, H, this.offX - pan.x, this.offY - pan.y - this.play * (1 - fl) * (portrait ? 0.2 : 0.27) * H, W, H); this._offset = true;
     } else if (this._offset) { this.cam.clearViewOffset(); this._offset = false; }
     if (this.plates && t - (this._plT || 0) > 240) { this._plT = t; for (const pl of this.plates) if (pl && pl.mesh.visible && pl.info.av) this._drawPlate(pl); }
     this._moveHints(t); this._moveGhost();
@@ -813,7 +823,7 @@ export class Stage {
     return null;
   }
 
-  // mouse moves the head; on touch, dragging empty space moves it. Drag a tile in your hand to reorder it,
+  // mouse moves the head; dragging empty space slides the board. Drag a tile in your hand to reorder it,
   // tap it to choose it. Pinch or scroll to zoom.
   _pointer(c) {
     let down = null, pinch = null;
@@ -835,7 +845,8 @@ export class Stage {
       if (pts.size === 2) { pinch = { d: spread() }; down = null; this.dragId = null; return; }
       if (this._tour) { clearTimeout(this._tourT); this._tour = null; }   // you took over the camera
       down = { x: e.clientX, y: e.clientY, hx: this.head.tx, hy: this.head.ty, moved: false, tile: this.focused ? null : this._hitTile(e) };
-      if (down.tile != null) { try { c.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } }
+      // keep the drag even if the finger or mouse leaves the table (a tile being moved, or the board being slid)
+      try { c.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
     });
     c.addEventListener('pointermove', e => {
       if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -857,9 +868,18 @@ export class Stage {
         }
         return;
       }
+      // drag empty space (finger, or mouse with the button held): slide the whole board around the screen, so
+      // you can move it out from under a card or panel. Double-tap bare felt to put it back.
+      if (down && down.tile == null) {
+        if (down.moved) {
+          const pan = this.pan || (this.pan = { x: 0, y: 0 });
+          pan.x += e.clientX - (down.lx ?? down.x); pan.y += e.clientY - (down.ly ?? down.y);
+          down.lx = e.clientX; down.ly = e.clientY; this.panned = true;
+        }
+        return;
+      }
       if (this.tilt) return;
       if (e.pointerType === 'mouse') this.setHead((e.clientX / w) * 2 - 1, 1 - (e.clientY / h) * 2);
-      else if (down) this.setHead(down.hx - ((e.clientX - down.x) / w) * 2.4, down.hy + ((e.clientY - down.y) / h) * 2.4);
     });
     const up = e => {
       pts.delete(e.pointerId);
@@ -893,6 +913,7 @@ export class Stage {
               const again = this.focused && near.c.distanceTo(this.focusP) < 1.2;
               this.focusOn(near.c, again ? this.focusDist * 0.72 : null, near.owner);
             } else if (this.focused) this.unfocus();
+            else if (this.pan && (this.pan.x || this.pan.y)) this.recenter();
             else this.setZoom(1);
           } else if (!this.focused && p && this.onCenter) {
             const tid = this._tapId, centre = Math.abs(p.x) < 1.6 && Math.abs(p.z) < 1.6;

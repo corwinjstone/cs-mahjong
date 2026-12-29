@@ -1258,6 +1258,7 @@ if (stage) {
   stage.onFocus = on => { if (on && !focusHinted) { focusHinted = true; toast('Drag to look around. Double-tap bare felt to return to your hand.'); } };
   stage.onZoom = z => $('zoomBtn').setAttribute('aria-pressed', String(z > 0.5));
   $('zoomBtn').addEventListener('click', () => stage.setZoom(stage.zoomT > 0.5 ? 0 : 1));
+  $('recenterBtn').addEventListener('click', () => { stage.recenter(); if (stage.focused) stage.unfocus(); });
   $('sortBtn').addEventListener('click', sortHand);
   // 2D / 3D: the switch in the top bar (shown once a hand is dealt) and the same choice in the menu
   const setView = (v, quiet) => {
