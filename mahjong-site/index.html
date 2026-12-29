@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mahjong at the Jade Table</title>
-<meta name="claude:search" content="Website for Mahjong at the Jade Table, a 3D Mahjong game for two to four players on phones and computers. Visitors spin 3D tiles to learn what each one means, swipe through four small puzzles on runs, three of a kind, four of a kind and a winning hand, look around the three rooms, see how a game works and open the free game. Dark jade green and gold with photographs and ivory tiles. Also called: game landing page.">
-<meta name="description" content="Classic Mahjong around one beautiful 3D table, with family and friends on their own phones and computers. Free to play.">
+<meta name="claude:search" content="Website for Mahjong at the Jade Table, a 3D Mahjong game for two to four players on phones and computers, in Classic and American styles. Visitors spin 3D tiles to learn what each one means, switch between Classic and American and swipe through four small puzzles for each (runs, three of a kind, four of a kind and a winning hand; or the card, jokers and a winning card hand), try the hand coach, look around the three rooms, see how a game works and open the free game. Dark jade green and gold with photographs and ivory tiles. Also called: game landing page.">
+<meta name="description" content="Classic and American Mahjong around one beautiful 3D table, with family and friends on their own phones and computers. A built-in coach for beginners. Free to play.">
 <meta property="og:title" content="Mahjong at the Jade Table">
-<meta property="og:description" content="Classic Mahjong around one 3D table, with everyone on their own phone or computer. Free to play.">
+<meta property="og:description" content="Classic and American Mahjong around one 3D table, with everyone on their own phone or computer. A built-in coach for beginners. Free to play.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="__SITE__/">
 <meta property="og:image" content="__SITE__/img/share.jpg">
@@ -56,7 +56,7 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <header class="hero"><div class="wrap"><div class="txt">
   <img src="img/logo.webp" width="900" height="543" alt="Mahjong at the Jade Table">
   <h1>Everyone back at the same table</h1>
-  <p>Classic Mahjong in 3D for two to four players, each on their own phone or computer. Text a link and deal them in.</p>
+  <p>Classic or American Mahjong in 3D for two to four players, each on their own phone or computer. Text a link and deal them in. New to it? A coach lights the way.</p>
   <div class="act"><a class="play" href="mahjong/">Play now</a><span>Free, with no account to make</span></div>
 </div></div></header>
 
@@ -64,6 +64,10 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <style>
 .try{background:linear-gradient(rgba(8,60,62,.72),rgba(8,60,62,.72)),url(img/mat.webp) center/min(1000px,150%) ;padding:72px 0 76px;text-align:center}
 .try p{margin:12px auto 0}
+.style{display:inline-flex;margin:26px auto 0;padding:4px;border:1.5px solid var(--gold);border-radius:30px;background:rgba(4,30,23,.7)}
+.style button{min-height:44px;min-width:130px;padding:6px 22px;border:0;border-radius:24px;background:none;color:var(--gold);font:19px var(--display);letter-spacing:.04em}
+.style button[aria-checked=true]{background:linear-gradient(#f7dc98,#d9ab52);color:var(--ink)}
+.try .vs{font-size:15.5px;color:#cfe5da;margin-top:14px;min-height:3.1em}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:28px 0 0}
 .tabs button,.seg button{min-height:48px;padding:8px 20px;border:1.5px solid var(--gold);border-radius:4px;background:rgba(6,42,32,.75);color:var(--gold)}
 .tabs button[aria-current=true],.seg button[aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:700}
@@ -101,11 +105,51 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <section class="try" id="try"><div class="wrap">
   <h2>Learn it in four hands</h2>
   <p>Each one is missing a single tile. Tap the tile that finishes it.</p>
+  <div class="style" role="radiogroup" aria-label="Style of Mahjong"><button role="radio" aria-checked="true" data-s="c">Classic</button><button role="radio" aria-checked="false" data-s="a">American</button></div>
+  <p class="vs" id="vs" aria-live="polite"></p>
   <div class="tabs" id="tabs" role="group" aria-label="Examples"></div>
   <div class="car">
     <button class="arr" id="prev" aria-label="Previous example"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="track" id="track" tabindex="0" role="region" aria-label="Example hands"></div>
     <button class="arr" id="nextS" aria-label="Next example"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+</div></section>
+
+
+<style>
+/* the hand coach, shown with the game's own panel art */
+.coach{background:radial-gradient(80% 70% at 50% 30%,#0f5a41 0,#073323 60%,var(--deep) 100%);padding:80px 0 84px;text-align:center}
+.coach .lead{margin:12px auto 0}
+.cpanel{position:relative;display:inline-grid;grid-template-columns:auto auto;align-items:center;gap:6px 28px;margin:38px auto 0;padding:6px 12px;border:solid transparent;border-width:18px 24px;border-image:url(mahjong/ui/coach_frame.png) 60 64 fill / 18px 24px stretch;text-align:left;max-width:100%}
+.cpanel .t{display:flex;align-items:center;gap:10px;font:24px var(--display);color:var(--ivory)} .cpanel .t img{width:22px}
+.cpanel .chips{display:flex;gap:8px;grid-column:1}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:solid transparent;border-width:6px 9px;font:600 13px/1 "DM Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#eaf5ef}
+.chip img{height:15px} .chip.teal{border-image:url(mahjong/ui/chip_teal.png) 20 24 fill / 6px 9px stretch} .chip.gold{border-image:url(mahjong/ui/chip_gold.png) 20 24 fill / 6px 9px stretch;color:#ffeab0}
+.cnav{grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:10px;font:20px var(--display);color:var(--gold)}
+.cnav button{width:42px;height:42px;padding:0;border:0;background:none} .cnav button img{width:100%}
+.cpanel .tip{grid-column:1/3;display:flex;text-align:left;align-items:center;gap:8px;font-size:15.5px;color:#dff3e8;margin:2px 0 0!important;max-width:none} .cpanel .tip img{width:20px}
+.rack{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:30px auto 0;--w:clamp(36px,5.4vw,58px)}
+.rack .tile{position:relative;transition:transform .3s,box-shadow .3s}
+.rack .tile.lit{transform:translateY(-8px);box-shadow:0 0 0 3px var(--c),0 0 22px 4px var(--c),0 5px 0 #cfc2a2,0 6px 0 #2a8a62,0 10px 0 #145a40}
+.rack .tile.cor{transform:translateY(-8px);box-shadow:0 0 0 3px #ff8a5c,0 0 22px 4px rgba(255,138,92,.75),0 5px 0 #cfc2a2,0 6px 0 #2a8a62,0 10px 0 #145a40}
+.coach .pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:52px 0 0;text-align:left}
+.coach .pts h3{font-size:24px;margin-bottom:8px}
+@media(max-width:760px){.coach{padding:60px 0}.cpanel{grid-template-columns:1fr;border-width:12px 14px}.cnav{grid-column:1;grid-row:auto}.cpanel .tip{grid-column:1}.coach .pts{grid-template-columns:minmax(0,1fr);gap:20px}}
+</style>
+<section class="coach" id="coach"><div class="wrap">
+  <h2>A coach for your first games</h2>
+  <p class="lead">American Mahjong has a card of winning hands, and that’s a lot to hold in your head. Our hand coach does it for you. It watches your tiles and lights up the ones that fit, like the keys on a learning piano. Try it with the arrows.</p>
+  <div class="cpanel" aria-live="polite">
+    <div class="t"><img src="mahjong/ui/ic_orb.png" alt=""><span id="cT">2027</span></div>
+    <div class="chips"><span class="chip teal"><img src="mahjong/ui/ic_tile.png" alt=""><span id="cA">2 away</span></span><span class="chip gold"><img src="mahjong/ui/ic_coin.png" alt=""><span id="cP">25 pts</span></span></div>
+    <div class="cnav"><button id="cPrev" aria-label="Previous hand"><img src="mahjong/ui/co_prev.png" alt=""></button><span id="cI">1 / 3</span><button id="cNext" aria-label="Next hand"><img src="mahjong/ui/co_next.png" alt=""></button></div>
+    <p class="tip"><img src="mahjong/ui/ic_coral.png" alt=""><span id="cTip"></span></p>
+  </div>
+  <div class="rack" id="cRack" role="img" aria-label="An example hand of fourteen tiles"></div>
+  <div class="pts">
+    <div><h3>Three closest hands</h3><p>The coach finds the hands on the card your tiles are nearest to, how many tiles away each one is, and what it’s worth.</p></div>
+    <div><h3>Hints, never moves</h3><p>Coral glows mark good tiles to pass or throw away. The coach suggests; you always make the play.</p></div>
+    <div><h3>Off when you’re ready</h3><p>Turn it off in the menu once the card feels familiar. It’s there for the American game, where the card is new to most players.</p></div>
   </div>
 </div></section>
 
@@ -165,7 +209,8 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <section class="know"><div class="wrap">
   <h2>A proper set, and proper manners</h2>
   <dl>
-    <div><dt>All 144 tiles</dt><dd>Classic rules, with runs, three of a kind, four of a kind and flowers. The game works out the score for you, in a simplified Hong Kong style.</dd></div>
+    <div><dt>Classic or American</dt><dd>Classic uses all 144 tiles, with runs, three of a kind, four of a kind and flowers, scored in a simplified Hong Kong style. American adds 8 jokers and the Charleston, and you win with a hand from our own card. Pick one when you start a table, and the game works out the score.</dd></div>
+    <div><dt>A coach for beginners</dt><dd>In American games, the coach shows the three card hands you’re closest to and lights up the tiles that fit. It’s the friendliest way we know to learn the card.</dd></div>
     <div><dt>Nobody can peek</dt><dd>Lean in to read any tile on the table. Other players’ hands stay blank from every angle.</dd></div>
     <div><dt>Good company when you’re alone</dt><dd>Play against bots whenever you like. Once you’ve played a game on your device, that works without a connection.</dd></div>
   </dl>
@@ -189,7 +234,10 @@ footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:fl
   <details><summary>What do I need to play?</summary><p>A recent phone, tablet or computer with a web browser. The game opens right there, with nothing to download.</p></details>
   <details><summary>Can I add it to my Home Screen?</summary><p>Yes, on any recent smartphone, in most browsers, including Chrome and Safari. In your browser’s Share or main menu, choose Add to Home Screen or Install. After that, it opens full screen like any other app. On most computers and Android phones, Play now goes straight to it.</p></details>
   <details><summary>How do my friends join?</summary><p>Start a table and tap Invite a player to copy your link, then text it to them. It opens your table on their own phone or computer.</p></details>
-  <details class="rules"><summary>Mahjong rules</summary>
+  <details><summary>Classic or American: which should I pick?</summary><p>If you’re brand new, start with <b>Classic</b>: four sets and a pair, any way you like. If your friends play the American style, choose <b>American</b> when you start a table and turn on the coach. You can switch from the menu, and the change starts with the next deal.</p></details>
+  <details><summary>What is the hand coach?</summary><p>A helper for American games. It shows the three hands on the card your tiles are closest to, how many tiles away you are, and what each is worth. Tiles that fit light up in your rack, and coral marks good ones to pass or throw away. It never plays for you. Turn it on or off in the menu.</p></details>
+  <details><summary>Is this the official American card?</summary><p>No, and that’s on purpose. The league card is copyrighted and changes every year, so we wrote our own: the <b>Jade Table Practice Card (2027 Edition)</b>, 36 original hands in the familiar style (years, evens and odds, like numbers, runs, winds and dragons, quints, singles and pairs). It’s made for this game and this table, and it’s a great way to learn how American hands work before you play the league card with your group.</p></details>
+  <details class="rules"><summary>Classic rules</summary>
     <h3>The goal</h3>
     <p>Be first to build a winning hand: four sets and a pair. A set is any of these.</p>
     <ul>
@@ -219,6 +267,36 @@ footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:fl
       <li>If the tiles run out first, nobody wins and you deal again.</li>
     </ul>
   </details>
+  <details class="rules"><summary>American rules</summary>
+    <p><b>Our own take, made for learning.</b> We play American Mahjong with our own card, the Jade Table Practice Card (2027 Edition). It keeps everything that makes the American style fun and teaches the same skills, written fresh for this game. Turn on the coach and the card stops being a mystery.</p>
+    <h3>The tiles</h3>
+    <ul>
+      <li>152 tiles: the classic 144 plus 8 <b>jokers</b>.</li>
+      <li>Flowers stay in your hand. Many hands on the card use them.</li>
+    </ul>
+    <h3>Before play: the Charleston</h3>
+    <ol>
+      <li>Everyone passes 3 tiles to the right, then across, then left.</li>
+      <li>If nobody stops it, a second round goes left, across, then right.</li>
+      <li>Jokers are never passed. The coach glows coral on good tiles to pass.</li>
+    </ol>
+    <h3>Winning</h3>
+    <ul>
+      <li>You can only win with a hand from the card. Open it any time from the menu.</li>
+      <li>Hands marked <b>concealed</b> can’t use called tiles, except the one that wins.</li>
+    </ul>
+    <h3>Calling and jokers</h3>
+    <ul>
+      <li>Call a discard only to finish a group of 3, 4 or 5 alike (<b>“Pung”</b>, <b>“Kong”</b>, <b>“Quint”</b>) that fits a hand on the card, or for <b>“Mahjong”</b>.</li>
+      <li>Jokers fill any group of 3 or more, never a single or a pair, and never in hands marked no jokers.</li>
+      <li>On your turn, you can swap a real tile for a joker in anyone’s shown group.</li>
+    </ul>
+    <h3>Points</h3>
+    <ul>
+      <li>Each hand on the card shows its value. Win on a discard and the thrower pays double, everyone else once.</li>
+      <li>Win on your own draw and everyone pays double. A hand with no jokers doubles again.</li>
+    </ul>
+  </details>
 </div></section>
 </main>
 <footer><div class="wrap"><span>Mahjong at the Jade Table</span><nav aria-label="More"><a href="mahjong/">Play now</a><a href="help.html">Help and privacy</a></nav></div></footer>
@@ -228,10 +306,13 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 // Browsers hand a link to the installed game only when it would open a new tab. iPhones and iPads never do, so there it stays in this tab.
 const GAME = 'mahjong/', apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const src = n => `url(img/t${String(n).padStart(2, '0')}.webp)`;
+if (!apple) for (const a of $$(`a[href="${GAME}"]`)) a.target = '_blank';
 
 // four hands to finish: [tab, title, explanation, sets (0 = the missing tile), [tile, answer] ...]; the right tile comes last
 const NAMES = Array.from({ length: 42 }, (_, k) => k < 27 ? `${(k % 9) + 1} of ${['dots', 'bamboo', 'characters'][(k / 9) | 0]}` : k < 31 ? ['East', 'South', 'West', 'North'][k - 27] + ' wind' : k < 34 ? ['red', 'green', 'white'][k - 31] + ' dragon' : `flower ${k - 33}`);
-const HANDS = [
+const NAMES2 = [...NAMES, 'joker'];
+// Classic: four hands to finish. [tab, title, explanation, sets (0 = the missing tile), [tile, answer] ..., the right tile]
+const CLASSIC = [
   ['Run', 'A run: three in a row', 'Three numbers in order, all in the same suit. Like 3, 4, 5 in cards.', [[11, 12, 0]],
     [[4, 'Right number, wrong suit. That’s a 5 of dots, and this run is bamboo.'], [13, '<b>“Run!”</b> That’s 3, 4, 5 of bamboo. In the game you’d call <b>“Chow!”</b>'], [17, 'Right suit, but 9 doesn’t come after 4. You need the next number.']], 13],
   ['3 of a kind', 'Three of a kind', 'Three tiles that match exactly. When someone throws away the one you need, you can grab it.', [[30, 30, 0]],
@@ -240,16 +321,28 @@ const HANDS = [
     [[32, 'That’s the green dragon. These three are red.'], [33, 'That’s the white dragon. These three are red.'], [31, '<b>“Kong!”</b> That’s all four red dragons.']], 31],
   ['Winning hand', 'Put it together and win', 'A winning hand is four sets and a pair. Runs, three of a kind and four of a kind all count as sets.', [[1, 2, 3], [13, 13, 13], [24, 25, 26], [5, 0, 7], [31, 31]],
     [[30, 'North would need more Norths, and there aren’t any here. Try again.'], [9, 'The bamboo is already three of a kind. Look at the dots.'], [6, '<b>“Mahjong!”</b> 6, 7, 8 of dots is your fourth set, and the two dragons are your pair.'], [32, 'You already have your pair of dragons. It’s a run that’s unfinished.']], 6],
+
 ];
-$('#tabs').innerHTML = HANDS.map(h => `<button>${h[0]}</button>`).join('');
-$('#track').innerHTML = HANDS.map(([, title, text, sets, picks], i) => `<article class="slide" aria-label="${title}"><h3>${title}</h3><p>${text}</p>
-  <div class="hand${sets.length > 1 ? '' : ' one'}">${sets.map(s => `<div class="set">${s.map(n => n ? `<span class="tile" role="img" aria-label="${NAMES[n]}" style="background-image:${src(n)}"></span>` : '<span class="gap" role="img" aria-label="Missing tile">?</span>').join('')}</div>`).join('')}</div>
-  <div class="pick">${picks.map(([n], j) => `<button aria-label="${NAMES[n]}" style="--i:${j}"><span class="tile" style="background-image:${src(n)}"></span><span class="bk"></span></button>`).join('')}</div>
-  <p class="say" role="status">Which one finishes it?</p><div class="pool">${HANDS[i + 1] ? `<button class="next off">Next: ${HANDS[i + 1][0]}</button>` : '<a class="next off" href="mahjong/">Play now</a>'}</div></article>`).join('');
-if (!apple) for (const a of $$(`a[href="${GAME}"]`)) a.target = '_blank';
-const track = $('#track'), slides = $$('.slide'), tabs = $$('#tabs button');
+// American: the same game of finding the missing tile, on hands from the Jade Table's own card
+const AMERICAN = [
+  ['The card', 'Every hand comes from the card', 'In American Mahjong you can only win with a hand printed on the card. This one is 2027: two Flowers, 2-0-2-7 in one suit (the white dragon is the 0), a Kong of 2s and a Kong of 7s.', [[34, 35], [1, 33, 1, 0], [10, 10, 10, 10], [15, 15, 15, 15]],
+    [[15, 'Right number, wrong suit. The 2-0-2-7 has to be all one suit, and it’s dots.'], [6, '<b>“Mahjong!”</b> 2-0-2-7 of dots. That’s hand YR-01 on our card.'], [33, 'The white dragon is the 0, and you already have it. You still need the 7.']], 6],
+  ['Jokers', 'A joker fills a group', 'Jokers stand in for any tile in a group of three, four or five of a kind. Here, a Kong of Norths is one tile short.', [[30, 30, 30, 0]],
+    [[27, 'That’s East. A Kong needs four of the same tile.'], [42, '<b>“Joker!”</b> It stands in for the fourth North. A player holding a real North can swap it later.'], [34, 'A flower can’t join a group of winds.']], 42],
+  ['No jokers in pairs', 'Never a joker in a pair', 'Jokers only work in groups of three or more. A pair, or a single tile, has to be the real thing.', [[31, 0]],
+    [[42, 'Not here. A joker can never fill a pair or a single tile.'], [32, 'That’s the green dragon. A pair has to match exactly.'], [31, '<b>“Pair!”</b> Two red dragons, the real thing.']], 31],
+  ['Winning hand', 'Put it together and win', 'Like numbers: two Flowers and a Kong of the same number in all three suits. Hand LK-01 on our card.', [[34, 36], [4, 4, 4, 4], [13, 13, 13, 13], [22, 22, 22, 0]],
+    [[21, 'Like numbers means every Kong is the same number. That’s a 6.'], [4, 'You already have four 5s of dots. The last Kong is characters.'], [22, '<b>“Mahjong!”</b> A 5 in every suit. A joker would have finished it too.']], 22],
+];
+const VS = {
+  c: 'Classic: four sets and a pair, any way you like. Call Chow, Pung or Kong on a discard. Scored in a simplified Hong Kong style.',
+  a: 'American: 152 tiles with 8 jokers, a Charleston to pass tiles first, and only hands from our card can win. The coach shows you which ones you’re closest to.',
+};
+let HANDS = CLASSIC, slides = [], tabs = [], pools = [];
+const track = $('#track');
 let at = 0, settle = 0, seen = false;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const sv = n => `url(img/t${String(n).padStart(2, '0')}.webp)`;
 
 // the pool under each hand: loose tiles that get washed around by two "hands", then nudge each other to a stop
 const FACES = [0, 4, 8, 9, 14, 17, 18, 22, 25, 27, 28, 29, 31, 33, 35, 36];
@@ -292,11 +385,10 @@ function makePool(box) {
     take(n) { return T.map(t => [Math.hypot(t.x - W / 2, t.y - H / 2), t]).sort((a, b) => a[0] - b[0]).slice(0, n).map(([, t]) => { t.el.style.opacity = 0; setTimeout(() => { t.el.remove(); }, 300); T.splice(T.indexOf(t), 1); return t; }).sort((a, b) => a.x - b.x); },
   };
 }
-const pools = slides.map(s => makePool(s.querySelector('.pool')));
-slides.forEach((s, k) => { s.classList.add(calm ? 'ready' : 'wait'); s.querySelector('.pool').addEventListener('click', e => { if (!e.target.closest('.next')) pools[k].mix(1.1); }); });
+
 // when a hand comes into view: mix, then its choices rise out of the pool, turning over as they come
 function deal() {
-  const k = at, s = slides[k]; if (!seen || calm || !s.classList.contains('wait') || s.dataset.go) return;
+  const k = at, s = slides[k]; if (!s || !seen || calm || !s.classList.contains('wait') || s.dataset.go) return;
   s.dataset.go = 1; pools[k].mix(1.5);
   setTimeout(() => {
     const btns = [...s.querySelectorAll('.pick button')], from = pools[k].take(btns.length), pb = s.querySelector('.pool').getBoundingClientRect();
@@ -312,23 +404,63 @@ function deal() {
     Promise.all(moves).then(() => s.classList.add('ready'));
   }, 1350);
 }
-new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { seen = true; deal(); } }, { rootMargin: '-30% 0px -25% 0px' }).observe($('.pick'));
-const go = i => { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
-const mark = () => { at = Math.round(track.scrollLeft / track.clientWidth); tabs.forEach((t, i) => t.setAttribute('aria-current', String(i === at))); $('#prev').disabled = at === 0; $('#nextS').disabled = at === slides.length - 1; slides.forEach((s, i) => { s.inert = i !== at; }); clearTimeout(settle); settle = setTimeout(deal, 140); };
-track.addEventListener('scroll', mark, { passive: true }); mark();
+// build the four lessons for one style (Classic or American)
+function mount(style) {
+  HANDS = style === 'a' ? AMERICAN : CLASSIC;
+  $('#vs').textContent = VS[style];
+  $$('.style button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.s === style)));
+  $('#tabs').innerHTML = HANDS.map(h => `<button>${h[0]}</button>`).join('');
+  track.innerHTML = HANDS.map(([, title, text, sets, picks], i) => `<article class="slide" aria-label="${title}"><h3>${title}</h3><p>${text}</p>
+  <div class="hand${sets.length > 1 ? '' : ' one'}">${sets.map(s => `<div class="set">${s.map(n => n ? `<span class="tile" role="img" aria-label="${NAMES2[n]}" style="background-image:${sv(n)}"></span>` : '<span class="gap" role="img" aria-label="Missing tile">?</span>').join('')}</div>`).join('')}</div>
+  <div class="pick">${picks.map(([n], j) => `<button aria-label="${NAMES2[n]}" style="--i:${j}"><span class="tile" style="background-image:${sv(n)}"></span><span class="bk"></span></button>`).join('')}</div>
+  <p class="say" role="status">Which one finishes it?</p><div class="pool">${HANDS[i + 1] ? `<button class="next off">Next: ${HANDS[i + 1][0]}</button>` : `<a class="next off" href="${GAME}">Play ${style === 'a' ? 'American' : 'Classic'} now</a>`}</div></article>`).join('');
+  if (!apple) for (const a of $$(`#track a[href="${GAME}"]`)) a.target = '_blank';
+  slides = $$('.slide'); tabs = $$('#tabs button');
+  pools = slides.map(s => makePool(s.querySelector('.pool')));
+  slides.forEach((s, k) => { s.classList.add(calm ? 'ready' : 'wait'); s.querySelector('.pool').addEventListener('click', e => { if (!e.target.closest('.next')) pools[k].mix(1.1); }); });
+  tabs.forEach((t, i) => t.addEventListener('click', () => go(i)));
+  slides.forEach((s, k) => {
+    const [, , , , picks, right] = HANDS[k], btns = [...s.querySelectorAll('.pick button')], next = s.querySelector('.next');
+    btns.forEach((b, i) => b.addEventListener('click', () => {
+      s.querySelector('.say').innerHTML = picks[i][1]; b.disabled = true; if (picks[i][0] !== right) return;
+      const g = s.querySelector('.gap'); g.textContent = ''; g.className = 'gap tile'; g.style.backgroundImage = sv(right); g.setAttribute('aria-label', NAMES2[right]);
+      s.querySelector('.hand').classList.add('won'); btns.forEach(x => { x.disabled = true; }); next.classList.remove('off'); pools[k].part();
+    }));
+    if (next.tagName === 'BUTTON') next.addEventListener('click', () => go(k + 1));
+    // the last lesson's Play button opens the game in the style you were learning
+    else next.addEventListener('click', () => { try { localStorage.setItem('mj.variant', style === 'a' ? 'american' : 'classic'); } catch (e) {} });
+  });
+  track.scrollLeft = 0; at = 0; mark();
+}
+new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { seen = true; deal(); } }, { rootMargin: '-30% 0px -25% 0px' }).observe($('#track'));
+const go = i => { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({ left: i * track.clientWidth, behavior: calm ? 'auto' : 'smooth' }); };
+function mark() { at = Math.round(track.scrollLeft / track.clientWidth); tabs.forEach((t, i) => t.setAttribute('aria-current', String(i === at))); $('#prev').disabled = at === 0; $('#nextS').disabled = at === slides.length - 1; slides.forEach((s, i) => { s.inert = i !== at; }); clearTimeout(settle); settle = setTimeout(deal, 140); }
+track.addEventListener('scroll', mark, { passive: true });
 addEventListener('resize', () => { track.scrollLeft = at * track.clientWidth; });
-tabs.forEach((t, i) => t.addEventListener('click', () => go(i)));
 $('#prev').addEventListener('click', () => go(at - 1)); $('#nextS').addEventListener('click', () => go(at + 1));
 track.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(at + d); } });
-slides.forEach((s, k) => {
-  const [, , , , picks, right] = HANDS[k], btns = [...s.querySelectorAll('.pick button')], next = s.querySelector('.next');
-  btns.forEach((b, i) => b.addEventListener('click', () => {
-    s.querySelector('.say').innerHTML = picks[i][1]; b.disabled = true; if (picks[i][0] !== right) return;
-    const g = s.querySelector('.gap'); g.textContent = ''; g.className = 'gap tile'; g.style.backgroundImage = src(right); g.setAttribute('aria-label', NAMES[right]);
-    s.querySelector('.hand').classList.add('won'); btns.forEach(x => { x.disabled = true; }); next.classList.remove('off'); pools[k].part();
-  }));
-  if (next.tagName === 'BUTTON') next.addEventListener('click', () => go(k + 1));
-});
+$$('.style button').forEach(b => b.addEventListener('click', () => mount(b.dataset.s)));
+mount(location.hash === '#american' ? 'a' : 'c');
+
+
+// the coach demo: one rack of 14 tiles and three hands from the card; each lights the tiles it would use
+const RACK = [34, 35, 1, 1, 33, 6, 10, 10, 10, 15, 15, 4, 22, 42];
+const BLUE = '#4f9cff', GREEN = '#3fcf7a', RED = '#ff5d5d', GOLD = '#f1c75b';
+const CH = [
+  { t: '2027', a: '2 away', p: '25 pts', tip: 'Glowing coral: good tiles to throw away (5 Dot, 5 Crak)', lit: { 0: GOLD, 1: GOLD, 2: BLUE, 3: BLUE, 4: BLUE, 5: BLUE, 6: GREEN, 7: GREEN, 8: GREEN, 9: GREEN, 10: GREEN, 13: GOLD }, cor: [11, 12] },
+  { t: 'Like numbers', a: '6 away', p: '25 pts', tip: 'Watch for 2 Craks. The joker fills a Kong.', lit: { 0: GOLD, 1: GOLD, 2: BLUE, 3: BLUE, 6: GREEN, 7: GREEN, 8: GREEN, 13: GOLD }, cor: [] },
+  { t: 'Even numbers', a: '9 away', p: '25 pts', tip: 'Watch for 4 Bams and 6 Craks. The joker helps the 2s.', lit: { 0: GOLD, 1: GOLD, 2: BLUE, 3: BLUE, 13: GOLD }, cor: [] },
+];
+let ci = 0;
+$('#cRack').innerHTML = RACK.map(n => `<span class="tile" style="background-image:url(img/t${String(n).padStart(2, '0')}.webp)"></span>`).join('');
+const rackT = $$('#cRack .tile');
+function coachShow(i) {
+  ci = (i + CH.length) % CH.length; const c = CH[ci];
+  $('#cT').textContent = c.t; $('#cA').textContent = c.a; $('#cP').textContent = c.p; $('#cTip').textContent = c.tip; $('#cI').textContent = `${ci + 1} / ${CH.length}`;
+  rackT.forEach((el, k) => { el.classList.toggle('lit', k in c.lit); el.classList.toggle('cor', c.cor.includes(k)); if (k in c.lit) el.style.setProperty('--c', c.lit[k]); });
+}
+$('#cPrev').addEventListener('click', () => coachShow(ci - 1)); $('#cNext').addEventListener('click', () => coachShow(ci + 1));
+coachShow(0);
 
 // meet the tiles: [tab, first tile, how many, how many in the set, what they are, how you use them]
 const SETS = '<b>“Pung”</b> is three of a kind and <b>“Kong”</b> is four of a kind.';
