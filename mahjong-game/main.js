@@ -225,7 +225,7 @@ function render() {
   const st = table && table.state;
   if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
   const inGame = !!st && st.phase !== 'lobby';
-  if (inGame) callAlert(st);
+  if (inGame) { callAlert(st); preloadWinLogo(); }
   renderVersion(st || null);
   $('viewTog').hidden = !VIEW_2D || !stage || !inGame;
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
@@ -814,6 +814,8 @@ function announce(st) {
 // Everyone at the table sees it; the winner's own screen gets the bigger show. A hand that ends with the wall
 // empty gets the same big title, saying nobody won, with no fireworks.
 let winTitleT = 0;
+let winLogoReady = false;
+function preloadWinLogo() { if (winLogoReady) return; winLogoReady = true; for (const f of ['base', 'dragons', 'logo', 'T0', 'T1', 'T2', 'T3']) { const i = new Image(); i.src = 'brand/winlogo/' + f + '.webp'; } }
 function winTitle(st, c) {
   const el = $('winTitle'), me = mySeat(st), win = c.type === 'win', mine = win && c.seat === me;
   const r = st.result || {};
@@ -821,6 +823,7 @@ function winTitle(st, c) {
   el.querySelector('.wt-word').textContent = win ? 'Mahjong!' : 'No winner';
   el.querySelector('.wt-who').textContent = !win ? 'The wall is empty' : mine ? 'You win the hand' : nameOf(st, c.seat) + ' wins the hand';
   el.querySelector('.wt-how').textContent = !win ? 'A draw: nobody scores' : r.self ? 'Self-drawn' : r.from != null ? 'On ' + (r.from === me ? 'your' : nameOf(st, r.from) + '’s') + ' discard' : '';
+  el.classList.toggle('logo', win);   // a win shows the animated logo; no winner keeps the 流 title
   el.classList.remove('on', 'out'); el.hidden = false; void el.offsetWidth; el.classList.add('on');
   clearTimeout(winTitleT);
   const hold = win ? WIN_TOUR : DRAW_HOLD;
