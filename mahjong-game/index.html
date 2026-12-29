@@ -445,6 +445,13 @@ body.upright #rack,body.upright #avDock,body.upright #actions,body.upright #last
 @media (max-width:520px){#pip{top:auto;bottom:150px;right:50%;transform:translate(50%,30px) scale(.94)} #pip.on{transform:translate(50%,0)} #pip .mts{--tw:38px}}
 body.playing-call #actions{opacity:0;pointer-events:none}
 /* the win: fireworks over the table, a big title in the middle of the screen */
+/* while the win plays, the table drops back: darker, softly blurred and a touch smaller, as if the celebration
+   hangs a foot above it; a dark veil sits between the table and the fireworks */
+#stage{transition:filter .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+body.celebrating #stage{filter:blur(6px) brightness(.5) saturate(.85);transform:scale(.92)}
+#winVeil{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .6s ease;background:radial-gradient(ellipse at 50% 42%,rgba(4,18,13,.25) 0,rgba(2,10,8,.55) 60%,rgba(0,0,0,.72) 100%)}
+body.celebrating #winVeil{opacity:1}
+@media (prefers-reduced-motion:reduce){body.celebrating #stage{transform:none}}
 #fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
 #winTitle{position:fixed;z-index:8;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
 #winTitle[hidden]{display:none}
@@ -510,6 +517,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 </style>
 <div class="who plq" id="who2" hidden></div><div class="who plq" id="who3" hidden></div><div class="who plq" id="who1" hidden></div><div class="who plq" id="who0" hidden></div>
 <div id="callout" aria-live="polite"></div>
+<div id="winVeil" aria-hidden="true"></div>
 <canvas id="fireworks" aria-hidden="true"></canvas>
 <div id="winTitle" aria-live="assertive" hidden><div class="wlogo" aria-hidden="true"><img class="wl-base" src="brand/winlogo/base.webp" alt=""><img class="wl-dr" src="brand/winlogo/dragons.webp" alt=""><i class="wl-p" style="left:33.89%;top:22.10%;--i:0"></i><i class="wl-p" style="left:65.00%;top:22.10%;--i:1"></i><i class="wl-p" style="left:7.56%;top:46.59%;--i:2"></i><i class="wl-p" style="left:91.11%;top:46.59%;--i:3"></i><i class="wl-f" style="left:26.67%;--i:0"></i><i class="wl-f" style="left:35.00%;--i:1"></i><i class="wl-f" style="left:43.11%;--i:2"></i><i class="wl-f" style="left:50.22%;--i:3"></i><i class="wl-f" style="left:57.44%;--i:4"></i><i class="wl-f" style="left:65.78%;--i:5"></i><i class="wl-f" style="left:73.33%;--i:6"></i><img class="wl-t" src="brand/winlogo/T0.webp" alt="" style="left:23.778%;top:69.429%;width:14.111%;--i:0"><img class="wl-t" src="brand/winlogo/T1.webp" alt="" style="left:37.333%;top:68.140%;width:12.000%;--i:1"><img class="wl-t" src="brand/winlogo/T2.webp" alt="" style="left:49.444%;top:68.140%;width:12.111%;--i:2"><img class="wl-t" src="brand/winlogo/T3.webp" alt="" style="left:61.000%;top:69.429%;width:14.000%;--i:3"><img class="wl-gleam" src="brand/winlogo/logo.webp" alt=""></div><div class="wt-han" aria-hidden="true">和</div><div class="wt-word">Mahjong!</div><div class="wt-who"></div><div class="wt-how"></div></div>
 <div id="actions"></div>
