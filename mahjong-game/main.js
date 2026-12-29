@@ -541,12 +541,12 @@ function renderResult(st, me) {
     $('resSub').textContent = r.self ? 'wins by self-draw' : 'wins on ' + nameOf(st, r.from) + '’s discard';
     if (r.am) {
       $('resItems').replaceChildren(...r.items.map(i => row(i.label, typeof i.val === 'number' ? i.val + ' points' : i.val)));
-      $('resPtsN').textContent = String(r.pts);
-      $('resPtsL').textContent = 'points · American' + (r.jokerFree ? ' · no jokers, doubled' : '');
+      $('resPtsN').textContent = String(r.pts); $('resPtsU').textContent = r.pts === 1 ? 'point' : 'points';
+      $('resPtsL').textContent = 'American' + (r.jokerFree ? ' · no jokers, doubled' : '');
     } else {
     $('resItems').replaceChildren(...(r.items.length ? r.items.map(i => row(i.label, '+' + i.fan + ' fan')) : [row('No scoring patterns', '0 fan')]));
-    $('resPtsN').textContent = String(r.pts);
-    $('resPtsL').textContent = (r.pts === 1 ? 'point' : 'points') + ' · ' + r.fan + ' fan';
+    $('resPtsN').textContent = String(r.pts); $('resPtsU').textContent = r.pts === 1 ? 'point' : 'points';
+    $('resPtsL').textContent = 'Classic · ' + r.fan + ' fan';
     }
   }
   const w = st.winner, hand = $('resHand');
@@ -566,8 +566,12 @@ function renderResult(st, me) {
     h('tr', { className: 'hd' }, cell('Player'), cell('This hand'), cell('Total')),
     ...st.active.map(s => {
       const d = r.pay ? (r.pay[s] || 0) : 0;
-      const name = h('td', {}, nameOf(st, s), ...(s === me ? [h('i', { textContent: 'YOU' })] : []));
-      return h('tr', { className: (!r.draw && s === st.winner ? 'win ' : '') + (s === me ? 'me' : '') }, name, cell(sign(d), d > 0 ? 'pos' : d < 0 ? 'neg' : ''), cell(String(st.scores[s] || 0).replace('-', '−')));
+      const won = !r.draw && s === st.winner;
+      const laurel = cls => { const sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'laurel ' + cls); sv.setAttribute('aria-hidden', 'true'); const u = document.createElementNS('http://www.w3.org/2000/svg', 'use'); u.setAttribute('href', '#laurel'); sv.append(u); return sv; };
+      const name = h('td', {}, ...(won ? [laurel('l')] : []), nameOf(st, s), ...(s === me ? [h('i', { textContent: 'YOU' })] : []), ...(won ? [h('span', { className: 'medal', 'aria-hidden': 'true', textContent: '★' })] : []));
+      const tot = st.scores[s] || 0, last = cell(String(tot).replace('-', '−'), tot < 0 ? 'neg' : '');
+      if (won) last.append(laurel('r'));
+      return h('tr', { className: (won ? 'win ' : '') + (s === me ? 'me' : '') }, name, cell(sign(d), d > 0 ? 'pos' : d < 0 ? 'neg' : ''), last);
     }));
   $('nextBtn').hidden = !isHost(st);
   $('resNote').textContent = isHost(st) ? '' : 'Waiting for the host to deal the next hand.';
@@ -1078,23 +1082,28 @@ function renderCardSheet() {
   const best = new Map(); for (const f of near) if (!best.has(f.cc.hi)) best.set(f.cc.hi, f);
   const top3 = [...best.values()].slice(0, 3);
   const out = [];
-  const badge = hd => h('div', { className: 'vb' }, h('b', { textContent: String(hd.v) }), h('span', { textContent: 'points' }));
-  const tags = (hd, note) => h('div', { className: 'cx' }, ...[hd.C && h('span', { className: 'ctag', textContent: 'Concealed', title: 'No calling discards, except for Mahjong' }), note && h('span', { textContent: note })].filter(Boolean));
+  const fret = c => h('span', { className: 'hf ' + c, innerHTML: '<svg viewBox="0 0 40 40"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>', 'aria-hidden': 'true' });
+  // the points medallion: a gold ring with the value, and a Concealed ribbon beneath when it applies
+  const badge = hd => h('div', { className: 'vb' + (hd.C ? ' conc' : '') }, h('div', { className: 'ring' }, h('b', { textContent: String(hd.v) }), h('span', { textContent: 'pts' })), ...(hd.C ? [h('div', { className: 'rib', textContent: 'Concealed', title: 'No calling discards, except for Mahjong' })] : []));
+  const section = t => h('div', { className: 'cs' }, h('i'), h('span', { textContent: t }), h('i'));
+  const card = (cls, hd, title, sub, row) => h('div', { className: 'ch' + cls }, fret('tl'), fret('tr'), fret('bl'), fret('br'), badge(hd),
+    h('div', { className: 'cb' }, h('div', { className: 'cn' }, ...title), ...(sub ? [h('div', { className: 'csub', textContent: sub })] : []), row));
   if (top3.length) {
-    out.push(h('div', { className: 'cs' }, 'Nearest to your tiles'));
+    out.push(section('Nearest to your tiles'));
     for (const f of top3) {
       const p = AMH.plan(st.hands[me], st.melds[me], f.cc), hd = p.hand;
       const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(sl => ({ id: sl.id, need: sl.id == null, joker: sl.joker })) }));
-      out.push(h('div', { className: 'ch near' }, badge(hd), h('div', { className: 'cb' }, h('div', { className: 'cn', textContent: hd.cat + ' · ' + (f.d ? f.d + (f.d === 1 ? ' tile' : ' tiles') + ' away' : 'complete') }), ...[cardTileRow(groups), hd.C && tags(hd, '')].filter(Boolean))));
+      out.push(card(' near', hd, [hd.cat + ' · ', h('em', { textContent: f.d ? f.d + (f.d === 1 ? ' tile' : ' tiles') + ' away' : 'complete' })], '', cardTileRow(groups)));
     }
   }
   let cat = '';
   for (const hd of AMH.HANDS) {
-    if (hd.cat !== cat) { cat = hd.cat; out.push(h('div', { className: 'cs' }, cat)); }
+    if (hd.cat !== cat) { cat = hd.cat; out.push(section(cat)); }
     const ex = AMH.exampleOf(hd.i), p = AMH.plan([], [], ex);
     const groups = p.groups.map(gr => ({ ...gr, slots: gr.slots.map(() => ({ id: null })) }));
     const note = handNote(hd);
-    out.push(h('div', { className: 'ch' + (best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '') }, badge(hd), h('div', { className: 'cb' }, ...[cardTileRow(groups), (note || hd.C) && tags(hd, note ? 'Example shown · ' + note : ''), hd.hint && h('div', { className: 'chint' }, h('b', { textContent: hd.id }), ' ' + hd.hint)].filter(Boolean))));
+    const title = [h('b', { textContent: hd.id }), ' ' + (hd.hint || hd.cat)];
+    out.push(card(best.has(hd.i) && best.get(hd.i).d <= 3 ? ' close' : '', hd, title, note ? 'Example shown: ' + note : '', cardTileRow(groups)));
   }
   $('cardList').replaceChildren(...out);
 }
