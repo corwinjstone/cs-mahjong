@@ -235,7 +235,7 @@ function render() {
   if (!inGame) {
     if (stage && demo) { stage.setFlat(false); stage.show(sc.layoutState(demo, 0, null, false), []); }
     for (let v = 0; v < 4; v++) $('who' + v).hidden = true;
-    $('actions').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
+    $('actions').replaceChildren(); $('topMsg').replaceChildren(); actSig = ''; $('result').hidden = true; resSig = ''; endReview();
     if (st) renderLobby(st);
     return;
   }
@@ -481,7 +481,10 @@ function renderActions(st, me) {
       out.push(h('span', { className: 't', id: 'count', textContent: '' }));
     } else msg('Waiting for calls…');
   }
-  $('actions').replaceChildren(...out);
+  // words (whose turn, who we're waiting for, the call timer) go to the top bar; buttons stay at the bottom
+  const words = out.filter(e => e.tagName === 'SPAN'), btns = out.filter(e => e.tagName !== 'SPAN');
+  $('topMsg').replaceChildren(...words.flatMap((e, i) => (i ? [' ', e] : [e])));
+  $('actions').replaceChildren(...btns);
 }
 function doDiscard(id) {
   const st = table.state, me = mySeat(st);
@@ -1090,22 +1093,22 @@ function renderCoach(st, me) {
   box.hidden = false;
   $('coIdx').textContent = (i + 1) + ' / ' + opts.length;
   $('coTitle').textContent = p.need ? hd.cat : 'Mahjong!';
-  $('coAway').textContent = p.need ? p.need + ' away' : 'complete';
-  $('coPts').textContent = hd.v + ' pts';
-  $('coConc').hidden = !hd.C;
+  $('coAway').textContent = p.need ? '· ' + p.need + ' away' : '· complete';
+  $('coLine').textContent = (p.need ? 'You are ' + p.need + (p.need === 1 ? ' tile' : ' tiles') + ' away from this hand.' : 'Your tiles make this hand.') + ' It’s worth ' + hd.v + ' points.' + (hd.C ? ' It’s concealed, so you can only call a discard to win.' : '');
   trickCtx = { phase: st.phase, passing, myTurn, jokers: hand.some(id => G.kindOf(id) === 42), shown: melds.length > 0, conc: !!hd.C, dead, need: p.need };
-  { const key = [passing, trickCtx.jokers, trickCtx.shown, trickCtx.conc, dead].join(); if (key !== trickKey || !$('coTrickT').textContent) { trickKey = key; trickI = 0; nextTrick(true); } }
+  { const key = [passing, trickCtx.jokers, trickCtx.shown, trickCtx.conc, dead].join(); if (key !== trickKey || !$('coTrick').textContent) { trickKey = key; trickI = 0; nextTrick(true); } }
   // a short tip; the suggestion is only shown, never chosen for the player
   const names = ids => ids.map(id => G.kindName(G.kindOf(id))).join(', ');
   let sug = [];
-  if (dead) { $('coTipT').textContent = 'Your shown sets don’t belong to one hand on the card, so this hand can’t win. These are the nearest hands for the tiles you hold.'; $('coCoral').hidden = true; }
-  else if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Glowing coral: good ones to pass (' + names(sug) + ')'; $('coCoral').hidden = false; }
-  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTipT').textContent = 'Glowing coral: a good discard (' + names(sug) + ')'; $('coCoral').hidden = false; }
-  else if (myTurn) { $('coTipT').textContent = 'Your tiles make this hand. Press Mahjong!'; $('coCoral').hidden = true; }
+  const and = a => (a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '');
+  if (dead) $('coTipT').textContent = 'Your shown sets don’t fit one hand on the card, so this hand can’t win. These are the nearest hands for the tiles you hold.';
+  else if (passing) { sug = AMH.suggest(hand, melds, 3); $('coTipT').textContent = 'Good tiles to pass are glowing: ' + and(sug.map(id => G.kindName(G.kindOf(id)))) + '.'; }
+  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); $('coTipT').textContent = 'A good tile to throw away is glowing: ' + and(sug.map(id => G.kindName(G.kindOf(id)))) + '.'; }
+  else if (myTurn) $('coTipT').textContent = 'Your tiles make this hand. Press Mahjong!';
   else {
     const need = new Map(); for (const gr of p.groups) for (const sl of gr.slots) if (sl.id == null) need.set(gr.k, (need.get(gr.k) || 0) + 1);
-    $('coCoral').hidden = true;
-    $('coTipT').textContent = need.size ? 'Watch for ' + [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + '× ' : '') + G.kindName(AMH.faceOfKind(k))).join(', ') : 'Complete!';
+    const want = [...need].slice(0, 4).map(([k, n]) => (n > 1 ? n + ' × ' : '') + G.kindName(AMH.faceOfKind(k)));
+    $('coTipT').textContent = need.size ? 'Watch the discards for ' + and(want) + '.' : 'Your hand is complete.';
   }
   if (stage) {
     // the felt mirrors your rack tile for tile; your tiles that fit are lit in their group's colour
@@ -1147,20 +1150,22 @@ function arrangeToCoach() {
 $('coPrev').addEventListener('click', () => { coachPick = (coachPick + 2) % 3; coachSig = ''; render(); });
 $('coNext').addEventListener('click', () => { coachPick = (coachPick + 1) % 3; coachSig = ''; render(); });
 $('coSort').addEventListener('click', arrangeToCoach);
-// the coach drawer sits on top of the bottom bar; it slides away while a card, call, message or panel is up,
-// and while it shows, the table lifts by its height so your tiles and the ghost tiles stay clear
+// the Coach button sits just above your tiles, centred; the coach tab sits on the very bottom edge. Both step aside
+// while a card, call, message or panel is up. While the coach is open, the table lifts by its height, and the
+// bottom bar's buttons sit just above the tab.
 function placeCoach() {
-  const box = $('coach'), act = $('actions');
-  // the bottom bar is fixed, so measure it directly (it has no offsetParent); empty or hidden counts as nothing
-  const actH = act && !act.hidden && act.childElementCount && getComputedStyle(act).display !== 'none' ? Math.round(act.getBoundingClientRect().height) : 0;
-  document.documentElement.style.setProperty('--actH', actH + 'px');
+  const box = $('coach'), pill = $('coachPill');
   const busy = !$('cardSheet').hidden || !$('rules').hidden || !$('menu').hidden || !$('log').hidden || !$('result').hidden
     || !$('lastCard').hidden || !$('chance').hidden || !$('tut').hidden;
-  box.classList.toggle('away', busy);
+  box.classList.toggle('away', busy); pill.classList.toggle('away', busy || !$('toast').hidden);
   const shown = !box.hidden && !busy;
   document.body.classList.toggle('coach-dock', shown);
   document.documentElement.style.setProperty('--dockH', (shown ? box.offsetHeight : 0) + 'px');
-  if (stage && stage.setCoachLift) stage.setCoachLift(shown ? Math.round(box.offsetHeight * 0.85) : 0);
+  if (stage && stage.setCoachLift) stage.setCoachLift(shown ? Math.round(box.offsetHeight * (box.classList.contains('open') ? 0.85 : 0.5)) : 0);
+  if (pill.hidden) return;
+  const r = stage && stage.rackTopScreen && stage.rackTopScreen();
+  if (!r) return;
+  pill.style.top = Math.max(64, Math.min(innerHeight - pill.offsetHeight - 90, r.y - pill.offsetHeight - 10)) + 'px';
 }
 setInterval(placeCoach, 150);
 const coachOpen = () => store.get('coachOpen') === '1';
@@ -1189,7 +1194,7 @@ function nextTrick(force) {
   let t = pool[trickI++ % pool.length]; if (t === trickLast && pool.length > 1) t = pool[trickI++ % pool.length];
   trickAt = now; trickLast = t;
   const el = $('coTrick'); el.classList.add('swap');
-  setTimeout(() => { $('coTrickT').textContent = t; el.classList.remove('swap'); }, force ? 0 : 250);
+  setTimeout(() => { el.textContent = t; el.classList.remove('swap'); }, force ? 0 : 250);
 }
 $('coTrick').addEventListener('click', () => nextTrick(true));
 setInterval(() => { if (!$('coach').hidden) nextTrick(false); }, 1000);
