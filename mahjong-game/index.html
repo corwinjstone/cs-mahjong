@@ -57,7 +57,9 @@ button.hot{background:var(--coral);color:#2a0d04;border-color:transparent;font-w
 #bar .fsf svg{width:24px;height:24px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))} #bar .fsf:hover{filter:drop-shadow(0 4px 8px rgba(0,0,0,.5)) brightness(1.12)}
 #bar .wallp{position:relative;display:block;height:50px;aspect-ratio:740/255;background:url(brand/wall.png) center/contain no-repeat;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
 #bar .wallp b{position:absolute;left:57.5%;width:28.5%;top:0;bottom:0;display:grid;place-items:center;font:27px/1 var(--display);color:#f0d184;text-shadow:0 1px 0 #fff0b8,0 -1px 0 #3a2508,0 0 8px rgba(247,221,146,.35);font-variant-numeric:tabular-nums;padding-top:1px}
-@media (max-width:520px){#bar .brand{height:38px} #bar .wallp{height:40px} #bar .wallp b{font-size:22px} #bar #menuBtn,#bar .fsf{width:44px;height:44px;min-height:44px}}
+/* three-digit counts (a full wall) get a smaller numeral so they stay inside the window */
+#bar .wallp b[data-len="3"]{font-size:20px;letter-spacing:-.02em}
+@media (max-width:520px){#bar .brand{height:38px} #bar .wallp{height:40px} #bar .wallp b{font-size:22px} #bar .wallp b[data-len="3"]{font-size:16px} #bar #menuBtn,#bar .fsf{width:44px;height:44px;min-height:44px}}
 
 #bar #logBtn{position:relative;margin-right:2px}
 #logBtn .badge{position:absolute;top:2px;right:2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;font:700 11px/1 var(--body);color:#2a0d04;background:radial-gradient(circle at 35% 30%,#ffd2bf,#e0704a);box-shadow:0 0 0 2px #0b3226,0 0 10px rgba(224,112,74,.8)}
@@ -210,7 +212,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
   <img class="brand" src="brand/wordmark2.png" alt="Mahjong at the Jade Table">
   <span class="wallp" id="wallChip" hidden></span>
   <span class="sp"></span>
-  <div class="vtog" id="viewTog" role="radiogroup" aria-label="Table view" hidden><button role="radio" data-view="2d" aria-checked="false" title="Look straight down on the table">2D</button><button role="radio" data-view="3d" aria-checked="true" title="Sit at the table">3D</button></div>
+  <div class="vtog" id="viewTog" hidden role="radiogroup" aria-label="Table view"><button role="radio" data-view="2d" aria-checked="false" title="Look straight down on the table">2D</button><button role="radio" data-view="3d" aria-checked="true" title="Sit at the table">3D</button></div>
   <button id="logBtn" class="icon fsf" aria-label="Calls and scores" aria-expanded="false" aria-controls="log" title="Calls and scores">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4"/></svg>
     <span class="badge" id="logBadge" hidden></span>
@@ -264,7 +266,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
   <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
   <p class="mnote" id="menuVerNote"></p>
   <div class="hd">View</div>
-  <div class="vpick" id="menuView" role="radiogroup" aria-label="Table view"><button role="radio" data-view="3d" aria-checked="true">3D at the table</button><button role="radio" data-view="2d" aria-checked="false">2D from above</button></div>
+  <div class="vpick" id="menuView" hidden role="radiogroup" aria-label="Table view"><button role="radio" data-view="3d" aria-checked="true">3D at the table</button><button role="radio" data-view="2d" aria-checked="false">2D from above</button></div>
   <button id="zoomBtn" aria-pressed="false" title="Zoom in on your hand (or pinch, or scroll)">Zoom to hand</button>
   <button id="sortBtn" title="Put your hand back in suit order">Sort hand</button>
   <button id="tiltBtn" aria-pressed="false" title="Move the view by tilting this device">Tilt view</button>
@@ -438,6 +440,22 @@ body.upright #rack,body.upright #avDock,body.upright #actions,body.upright #last
 #pip .mts{--tw:44px;margin-top:6px}
 @media (max-width:520px){#pip{top:auto;bottom:150px;right:50%;transform:translate(50%,30px) scale(.94)} #pip.on{transform:translate(50%,0)} #pip .mts{--tw:38px}}
 body.playing-call #actions{opacity:0;pointer-events:none}
+/* the win: fireworks over the table, a big title in the middle of the screen */
+#fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+#winTitle{position:fixed;z-index:8;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
+#winTitle[hidden]{display:none}
+#winTitle .wt-han{font:clamp(64px,13vh,130px)/1 "Noto Serif SC","Songti SC","STSong",serif;color:#e8403a;text-shadow:0 0 0 #fff,0 2px 0 #7a1410,0 0 30px rgba(255,90,60,.65),0 0 60px rgba(255,190,90,.35);margin-bottom:.06em}
+#winTitle .wt-word{font:clamp(52px,12vw,124px)/1 var(--display);letter-spacing:.04em;background:linear-gradient(#fff6cf 0%,#f3d68a 40%,#c9973e 62%,#f6e2a2 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #4a2d08) drop-shadow(0 0 24px rgba(247,210,120,.55)) drop-shadow(0 10px 30px rgba(0,0,0,.6))}
+#winTitle .wt-who{margin-top:.35em;font:clamp(20px,3.4vw,32px)/1.2 var(--display);color:#f6ead0;letter-spacing:.08em;text-shadow:0 2px 12px rgba(0,0,0,.8)}
+#winTitle .wt-how{margin-top:.3em;font:500 clamp(13px,1.8vw,17px)/1.3 var(--body);color:#9fe0bf;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+#winTitle.on .wt-han{animation:wtHan 2.6s cubic-bezier(.2,.9,.25,1.2) both}
+#winTitle.on .wt-word{animation:wtPop .9s cubic-bezier(.2,.9,.25,1.25) .12s both}
+#winTitle.on .wt-who,#winTitle.on .wt-how{animation:wtUp .7s ease-out .55s both}
+#winTitle.out{transition:opacity .45s ease,transform .45s ease;opacity:0;transform:translate(-50%,-58%) scale(.96)}
+@keyframes wtHan{0%{opacity:0;transform:scale(2.4) rotate(-8deg)}45%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:1;transform:scale(1.04)}}
+@keyframes wtPop{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
+@keyframes wtUp{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#winTitle.on .wt-han,#winTitle.on .wt-word,#winTitle.on .wt-who,#winTitle.on .wt-how{animation:none}}
 #callout.on{opacity:1} #callout small{display:block;font:500 16px var(--body);letter-spacing:.06em;color:var(--jade)}
 #actions{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:14px 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;background:linear-gradient(rgba(6,28,32,0),rgba(6,28,32,.88))}
 #actions button:not(.deco){min-height:50px;padding:10px 22px;font-size:17px;border-radius:14px}
@@ -464,6 +482,8 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 </style>
 <div class="who plq" id="who2" hidden></div><div class="who plq" id="who3" hidden></div><div class="who plq" id="who1" hidden></div><div class="who plq" id="who0" hidden></div>
 <div id="callout" aria-live="polite"></div>
+<canvas id="fireworks" aria-hidden="true"></canvas>
+<div id="winTitle" aria-live="assertive" hidden><div class="wt-han" aria-hidden="true">和</div><div class="wt-word">Mahjong!</div><div class="wt-who"></div><div class="wt-how"></div></div>
 <div id="actions"></div>
 <div id="avDock" hidden></div>
 <div id="tut" role="dialog" aria-modal="true" aria-labelledby="tutT" hidden>
