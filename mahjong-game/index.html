@@ -616,9 +616,6 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #home > *{grid-column:1 / -1;justify-self:center}
  #home .vpick{grid-column:1;margin:0;justify-self:end} #home .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
  #home .playbtn{grid-column:2;width:min(300px,34vw);justify-self:start}
- #home:has(.tpick){grid-template-columns:auto auto auto}
- #home .tpick{grid-column:2;grid-row:2;margin:0;justify-self:center} #home .tpick button{min-height:30px;padding:2px 9px;font-size:12px}
- #home:has(.tpick) .playbtn{grid-column:3;grid-row:2;width:min(220px,26vw)} #home:has(.tpick) .vpick:not(.tpick){grid-row:2}
  #home .plaque{width:min(560px,125vh)}
 }
 
@@ -643,7 +640,6 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Tap to type" autocomplete="nickname"></div>
     </div>
     <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
-    <div class="vpick tpick" id="homeTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div>
     <button class="playbtn" id="createBtn">Let’s play</button>
     <button class="codelnk testcard" id="testCard" hidden></button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
@@ -898,10 +894,11 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 /* progress (Phase 1): the strip on the score card and the Journey page */
 /* House Player tiers, test offers and the badge dot */
 .tpick button{white-space:nowrap}
-#home .tpick{margin-top:-.4vh} #home .tpick button{min-height:30px;padding:2px 10px;font-size:12.5px}
 #lobby .tierrow .tpick button{min-height:30px;padding:2px 8px;font-size:12.5px}
+#lobby .verrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap;width:100%}
+#lobby .verrow .vnote{flex-basis:auto}
 #lobby .tierrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap} #lobby .tierrow .il{white-space:nowrap}
-@media (min-height:501px) and (max-height:820px){#lobby{gap:9px} #lobby .cell{min-height:52px;padding-top:4px;padding-bottom:4px} #lobby .invite{padding:8px 12px 10px} #lobby .invite .big{font-size:36px}}
+@media (min-height:501px) and (max-height:820px){#lobby{gap:8px} #lobby .verrow .vpick button{min-height:30px} #lobby .cell{min-height:48px;padding-top:4px;padding-bottom:4px} #lobby .invite{padding:8px 12px 10px} #lobby .invite .big{font-size:36px}}
 #home .testcard{color:#f3d891;border:1px solid rgba(216,183,106,.7);border-radius:999px;padding:4px 14px;background:rgba(6,30,26,.6);text-decoration:none}
 #menuBtn.dot::after,#journeyBtn.dot::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e0493c;box-shadow:0 0 0 2px rgba(10,20,16,.85)}
 #menuBtn,#journeyBtn{position:relative}
@@ -1018,7 +1015,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #seats .cell{min-height:44px;padding-top:4px;padding-bottom:4px}
  #lobby > .row{grid-column:2;grid-row:3;margin:0}
  #lobby > .row .deco{min-height:46px}
- #lobby .tierrow{grid-row:4} #lobby .tierrow .tpick button{padding:2px 8px;font-size:12px}
+ #lobby .tierrow{grid-row:4} #lobby .tierrow .tpick button{padding:2px 6px;font-size:12px}
  #lobby:has(.tierrow) #seats{grid-row:1 / 4} #lobby:has(.tierrow) > .row{grid-row:4}
  #lobby .invite{padding-top:6px;padding-bottom:8px}
  #lobby .note{grid-column:1 / -1;grid-row:5;margin:0}
