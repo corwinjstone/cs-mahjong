@@ -387,11 +387,11 @@ function finish(st, s, self, from) {
 }
 
 // ---------------------------------------------------------------- bots
-// Strength per table or seat, as in Classic: 1 Easy, 2 Medium, 3 Hard, 4 Expert.
-//   Easy    slips now and then (throws a tile its hand wanted), rarely swaps for jokers or calls.
-//   Medium  the original bot: aims at the card hands nearest its tiles.
-//   Hard    weighs more possible hands before letting a tile go, and takes jokers more often.
-//   Expert  plays like Hard and won't feed a player with three exposures the tiles they're showing.
+// Strength per table or seat, as in Classic: 1 Apprentice, 2 Club Player, 3 Master, 4 Grandmaster.
+//   Apprentice   slips now and then (throws a tile its hand wanted), rarely swaps for jokers or calls.
+//   Club Player  the original House Player: aims at the card hands nearest its tiles.
+//   Master       weighs more possible hands before letting a tile go, and takes jokers more often.
+//   Grandmaster  plays like a Master and won't feed a player with three exposures the tiles they're showing.
 const lvlOf = (st, s) => Math.max(1, Math.min(4, (st.seats && st.seats[s] && st.seats[s].lvl) || st.botLvl || 2));
 // a bot aims at the card hands its tiles are nearest to, and keeps what those hands use
 function keepScore(ids, melds, wide = 4) {
@@ -415,7 +415,7 @@ function worstTiles(ids, melds, n, banned = isJoker, wide = 4, extra = null) {
   }
   return out;
 }
-// Expert: a tile is risky to throw when a player with three or more exposures is showing that kind
+// Grandmaster: a tile is risky to throw when a player with three or more exposures is showing that kind
 function feedRisk(st, s) {
   const hot = new Set();
   for (const o of st.active) if (o !== s && (st.melds[o] || []).length >= 3) for (const m of st.melds[o]) for (const id of m.tiles) if (!isJoker(id)) hot.add(ak(id));
@@ -435,7 +435,7 @@ export function botTurn(st, s) {
   if (o && o.win) return { type: 'win' };
   if (o && o.swaps.length && (lvl > 1 || Math.random() < 0.3)) {
     const sw = o.swaps[0];
-    // take a joker when giving that tile doesn't hurt the hand being built (Hard and up accept a little more)
+    // take a joker when giving that tile doesn't hurt the hand being built (Masters and up accept a little more)
     const slack = lvl >= 3 ? 1 : 0.5;
     if (keepScore(hand.filter(x => x !== sw.id), melds, wide) <= keepScore(hand, melds, wide) + slack) return { type: 'swap', owner: sw.owner, mi: sw.mi };
   }

@@ -288,11 +288,11 @@ function finish(st, s, self, from) {
 }
 
 // ---- bots -----------------------------------------------------------------
-// Four strengths, set per table (st.botLvl) or per seat (seat.lvl): 1 Easy, 2 Medium, 3 Hard, 4 Expert.
-//   Easy    makes plain mistakes: tosses a useful tile now and then, often lets claims go by.
-//   Medium  the original bot: keeps tiles that sit near each other, claims every pung.
-//   Hard    counts how far its hand is from ready (shanten) and keeps the discards that leave the most ways in.
-//   Expert  plays like Hard, and when an opponent looks close to winning it throws tiles that opponent can't use.
+// Four strengths, set per table (st.botLvl) or per seat (seat.lvl): 1 Apprentice, 2 Club Player, 3 Master, 4 Grandmaster.
+//   Apprentice   makes plain mistakes: tosses a useful tile now and then, often lets claims go by.
+//   Club Player  the original House Player: keeps tiles that sit near each other, claims every pung.
+//   Master       counts how far its hand is from ready (shanten) and keeps the discards that leave the most ways in.
+//   Grandmaster  plays like a Master, and when an opponent looks close to winning it throws tiles that opponent can't use.
 export const botLevel = (st, s) => Math.max(1, Math.min(4, (st.seats && st.seats[s] && st.seats[s].lvl) || st.botLvl || 2));
 
 // shanten: how many tiles away from ready a hand is (0 = ready, -1 = complete), for `sets` more sets plus a pair
@@ -391,7 +391,7 @@ function smartDiscard(st, s, lvl) {
     c[k]++;
     // honours and terminals are worth a little less to keep; then shanten first, ways in second
     let v = sh * 100 - uk - (k >= 27 ? 0.5 : (k % 9 === 0 || k % 9 === 8) ? 0.3 : 0);
-    // Expert: when someone looks close and our own hand is still far, safety comes first
+    // Grandmaster: when someone looks close and our own hand is still far, safety comes first
     if (who.length && sh >= 1) v += danger(st, s, k, who, seen) * (sh >= 3 ? 60 : sh === 2 ? 25 : 4);
     tried.set(k, { id, v });
   }
@@ -404,7 +404,7 @@ function botTurnC(st, s) {
   if (o && o.win) return { type: 'win' };
   if (o && o.kongs.length && (lvl !== 1 || Math.random() < 0.5)) {
     if (lvl < 3) return { type: 'kong', kind: o.kongs[0] };
-    // Hard and up: a kong only when it doesn't set the hand back
+    // Masters and up: a kong only when it doesn't set the hand back
     const hand = st.hands[s], c = counts(hand), k = o.kongs[0], before = shanten(c, st.melds[s].length);
     const n = Math.min(c[k], 4); c[k] -= n;
     const after = shanten(c, st.melds[s].length + 1); c[k] += n;
@@ -434,7 +434,7 @@ function botClaimC(st, s, o) {
     if (o.chows.length && (st.n + s) % 2 === 0) return { type: 'chow', tiles: o.chows[0] };
     return { type: 'pass' };
   }
-  // Hard and up: claim only when the hand gets closer (after the discard that follows the claim)
+  // Masters and up: claim only when the hand gets closer (after the discard that follows the claim)
   const hand = st.hands[s], melds = st.melds[s].length, t = st.last.tile, k = kindOf(t), c = counts(hand);
   const before = shanten(c, melds);
   const bestAfter = used => {
@@ -449,7 +449,7 @@ function botClaimC(st, s, o) {
   if (o.pung) opts.push({ a: { type: 'pung' }, v: bestAfter(hand.filter(id => kindOf(id) === k).slice(0, 2)) });
   for (const ch of o.chows) opts.push({ a: { type: 'chow', tiles: ch }, v: bestAfter(ch) + 0.1 });
   opts.sort((x, y) => x.v - y.v);
-  // an Expert stays concealed early on unless the claim really helps
+  // (a Grandmaster used to stay concealed early; that cost more than it saved)
   const need = 0;
   return opts.length && opts[0].v < before - need ? opts[0].a : { type: 'pass' };
 }
