@@ -1,5 +1,6 @@
 // scene.js — the 3D table: ivory-and-jade tiles, three rooms, first-person camera with head parallax.
 // Uses the global THREE (r128) loaded in index.html. 1 scene unit = 10 cm.
+import { planFlights, landed } from './flights.js';
 import { kindOf } from './game.js';
 import { faceImage, preloadFaces } from './tiles.js';
 
@@ -16,6 +17,17 @@ const Q_HIDE = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.
 
 // flat: the 2D view from straight above. Every hand lies flat on the felt: yours face up so you can read it from
 // above, everyone else's face down (backs up), so their tiles are still never shown.
+// The other players' racks hold still: a drawn tile waits at the end, then takes the slot the discard left, instead
+// of the whole rack re-sorting and re-centring twice a turn (up to 14 tiles in motion for nothing you can see).
+const rackSlots = new Map();   // side of the table -> tile ids, left to right
+function steadyRack(v, hand) {
+  const have = new Set(hand), kept = rackSlots.get(v) || [], old = new Set(kept);
+  const fresh = hand.filter(id => !old.has(id)), out = [];
+  for (const id of kept) { if (have.has(id)) out.push(id); else if (fresh.length) out.push(fresh.shift()); }
+  out.push(...fresh);
+  rackSlots.set(v, out);
+  return out;
+}
 export function layoutState(st, me, sel, hideOwn, order, flat = false) {
   const out = new Map();
   const act = st.active || [], len = act.length;
@@ -36,7 +48,8 @@ export function layoutState(st, me, sel, hideOwn, order, flat = false) {
     let gap = st.phase === 'play' && st.turn === s && st.drawn != null && hand.includes(st.drawn);
     if (gap && custom) gap = hand[hand.length - 1] === st.drawn;
     else if (gap) { hand.splice(hand.indexOf(st.drawn), 1); hand.push(st.drawn); }
-    const n = hand.length, total = n * P + (gap ? 0.14 : 0), x0 = -total / 2 + P / 2;
+    if (!mine && !over) { const drawn = gap ? hand.pop() : null; hand.splice(0, hand.length, ...steadyRack(v, hand)); if (drawn != null) hand.push(drawn); }
+    const n = hand.length, steady = !mine && gap ? n - 1 : n, total = steady * P + (gap && mine ? 0.14 : 0), x0 = -total / 2 + P / 2;
     hand.forEach((id, i) => {
       const x = x0 + i * P + (gap && i === n - 1 ? 0.14 : 0);
       const picked = Array.isArray(sel) ? sel.includes(id) : id === sel;
@@ -190,6 +203,7 @@ export class Stage {
     if (window.ResizeObserver) { let lw = 0, lh = 0; new ResizeObserver(() => { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (w !== lw || h !== lh) { lw = w; lh = h; this.fit(); } }).observe(this.canvas); }
     this.fit();
     this.last = performance.now();
+    this._warm();
     const loop = t => { this.frame(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
@@ -252,22 +266,12 @@ export class Stage {
     let drops = 0;
     // the falling wall lands bottom layer first: hand out the new wall tiles in order of height
     map = new Map([...map].sort((a, b) => (a[1].owner === -1 && b[1].owner === -1) ? a[1].p.y - b[1].p.y : 0));
+    const changed = [];
     for (const [id, to] of map) {
       const g = this.tile(id), u = g.userData;
-      // a tile crossing the band where the name plates stand (into a hand, or out of one) hops up and over it
-      if (u.placed && (Math.abs(u.tp.x - to.p.x) > 0.01 || Math.abs(u.tp.z - to.p.z) > 0.01)) {
-        const r = v => Math.max(Math.abs(v.x), Math.abs(v.z)), cur = u.lp || g.position, a = r(cur), b = r(to.p);
-        if ((a > 3.25) !== (b > 3.25) || (a > 3.25 && b > 3.25 && Math.hypot(cur.x - to.p.x, cur.z - to.p.z) > 1.2)) {
-          u.arcD0 = Math.max(0.05, Math.hypot(cur.x - to.p.x, cur.z - to.p.z)); u.arcH = 0.62;
-        } else u.arcH = 0;
-      }
-      if (!u.placed || Math.abs(u.tp.x - to.p.x) > 0.01 || Math.abs(u.tp.y - to.p.y) > 0.01 || Math.abs(u.tp.z - to.p.z) > 0.01) this.lastMoveAt = performance.now();
-      u.tp.copy(to.p); u.tq.copy(to.q); u.owner = to.owner;
-      if (u.hidden !== to.hidden) {
-        u.hidden = to.hidden;
-        u.face.material = to.hidden ? this.ivoryMat : this.faceMat(kindOf(id));
-        u.face.geometry = to.hidden ? this.flatGeo : this.faceGeo;
-      }
+      u.next = null;
+      if (u.placed && id !== this.dragId && u.tp.distanceToSquared(to.p) > 0.0001) { changed.push({ id, g, u, to, flower: kindOf(id) >= 34 }); continue; }
+      this._place(id, g, to);
       if (!u.placed) {
         u.arcH = 0; u.placed = true; if (u.rest) u.rest.set(NaN, NaN, NaN);
         if (to.owner === -1 && !this.reduceMotion) {
@@ -275,17 +279,55 @@ export class Stage {
           const k = drops++;
           g.position.set(to.p.x + (Math.random() - 0.5) * 0.6, to.p.y + 5.5 + k * 0.12, to.p.z + (Math.random() - 0.5) * 0.6);
           g.quaternion.setFromEuler(new T.Euler((Math.random() - 0.5) * 2.4, Math.random() * 6.3, (Math.random() - 0.5) * 2.4));
-          u.wait = performance.now() + k * 70; g.visible = false;
+          u.wait = performance.now() + (changed.length ? 900 : 0) + k * 70; g.visible = false;
         } else { g.position.set(0, 0.5, 0); g.quaternion.copy(to.q); u.wait = 0; g.visible = true; }
         if (u.lp) u.lp.copy(g.position);
       }
     }
-    for (const [id, g] of this.tiles) if (!map.has(id)) { g.visible = false; g.userData.placed = false; g.userData.wait = 0; }
+    for (const [id, g] of this.tiles) if (!map.has(id)) { g.visible = false; g.userData.placed = false; g.userData.wait = 0; g.userData.next = null; }
+    // one flight at a time: what can't leave yet waits in steps (worked out afresh from each layout)
+    const plan = planFlights(changed);
+    for (const t of plan.now) this._place(t.id, t.g, t.to);
+    if (plan.now.length) { this._flying = plan.now; this._flyAt = performance.now(); }   // the next step waits for your tiles too
+    this._steps = plan.steps;
+    for (const st of plan.steps) for (const t of st) t.u.next = t.to;
+    this._nextStep();
+  }
+
+  // give one tile its new place; frame() flies it there
+  _place(id, g, to) {
+    const u = g.userData;
+    u.next = null;
+    // a tile crossing the band where the name plates stand (into a hand, or out of one) hops up and over it
+    if (u.placed && (Math.abs(u.tp.x - to.p.x) > 0.01 || Math.abs(u.tp.z - to.p.z) > 0.01)) {
+      const r = v => Math.max(Math.abs(v.x), Math.abs(v.z)), cur = u.lp || g.position, a = r(cur), b = r(to.p);
+      if ((a > 3.25) !== (b > 3.25) || (a > 3.25 && b > 3.25 && Math.hypot(cur.x - to.p.x, cur.z - to.p.z) > 1.2)) {
+        u.arcD0 = Math.max(0.05, Math.hypot(cur.x - to.p.x, cur.z - to.p.z)); u.arcH = 0.62;
+      } else u.arcH = 0;
+    }
+    if (!u.placed || Math.abs(u.tp.x - to.p.x) > 0.01 || Math.abs(u.tp.y - to.p.y) > 0.01 || Math.abs(u.tp.z - to.p.z) > 0.01) this.lastMoveAt = performance.now();
+    u.tp.copy(to.p); u.tq.copy(to.q); u.owner = to.owner;
+    if (u.hidden !== to.hidden) {
+      u.hidden = to.hidden;
+      u.face.material = to.hidden ? this.ivoryMat : this.faceMat(kindOf(id));
+      u.face.geometry = to.hidden ? this.flatGeo : this.faceGeo;
+    }
+  }
+  // start the next step once the last one has landed (or has had plenty of time)
+  _nextStep() {
+    const now = performance.now();
+    if (!this._steps || !this._steps.length) return;
+    if (this._flying && now - this._flyAt < 900 && !landed(this._flying)) return;
+    const st = this._steps.shift();
+    for (const t of st) this._place(t.id, t.g, t.to);
+    this._flying = st; this._flyAt = now; this.lastMoveAt = now;
   }
 
   fit() {
     const c = this.canvas, w = c.clientWidth || 800, h = c.clientHeight || 600, cam = this.cam;
+    this.renderer.setPixelRatio(this._ratio());
     this.renderer.setSize(w, h, false);
+    this._look = null;   // a resized picture starts blank: draw it at once
     cam.aspect = w / h;
     const portrait = w / h < 0.85;
     cam.fov = portrait ? 60 : 55; cam.updateProjectionMatrix();
@@ -628,7 +670,7 @@ export class Stage {
       this.scene.add(this.glow); this.glowA = 0;
     }
     let y = 1e9;
-    for (const id of ids) { const g = this.tiles.get(id); if (g && g.visible) y = Math.min(y, g.userData.tp.y); }
+    for (const id of ids) { const g = this.tiles.get(id); if (g && g.visible) y = Math.min(y, (g.userData.next ? g.userData.next.p : g.userData.tp).y); }
     const wide = x1 - x0 >= z1 - z0, foot = Math.max(W, H) + 0.42;
     // the canvas rim sits inside a 512x256 margin, so stretch the plane to put the rim just outside the tiles
     const sx = (x1 - x0 + foot) / (388 / 512), sz = (z1 - z0 + foot) / (176 / 256);
@@ -644,9 +686,9 @@ export class Stage {
     const c = new T.Vector3(), votes = [0, 0, 0, 0]; let n = 0, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const id of ids) {
       const g = this.tiles.get(id); if (!g || !g.visible) continue;
-      const p = g.userData.tp; c.x += p.x; c.z += p.z; n++;
+      const p = g.userData.next ? g.userData.next.p : g.userData.tp; c.x += p.x; c.z += p.z; n++;
       x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
-      if (g.userData.owner >= 0) votes[g.userData.owner]++;
+      const ow = g.userData.next ? g.userData.next.owner : g.userData.owner; if (ow >= 0) votes[ow]++;
     }
     if (!n) return false;
     c.multiplyScalar(1 / n);
@@ -717,7 +759,8 @@ export class Stage {
   }
 
   frame(t) {
-    const dt = Math.min(0.05, (t - this.last) / 1000); this.last = t;
+    const raw = (t - this.last) / 1000, dt = Math.min(0.05, raw); this.last = t;
+    this._nextStep();
     const hd = this.head, k = 1 - Math.exp(-dt * 6);
     hd.x += (hd.tx - hd.x) * k; hd.y += (hd.ty - hd.y) * k;
     this.zoom += (this.zoomT - this.zoom) * (1 - Math.exp(-dt * 8));
@@ -799,7 +842,8 @@ export class Stage {
       this.glow.visible = this.glowA > 0.01;
       this.glow.material.opacity = this.glowA * (0.78 + 0.22 * Math.sin(t / 380));
     }
-    const m = 1 - Math.exp(-dt * 13);
+    // tiles keep real time even when frames are slow, so a busy device never plays in slow motion
+    const m = 1 - Math.exp(-Math.min(0.2, raw) * 13);
     const now = performance.now();
     let moving = 0;
     for (const g of this.tiles.values()) {
@@ -834,10 +878,47 @@ export class Stage {
     if (sm) {
       sm.autoUpdate = false;
       this._sf = (this._sf || 0) + 1;
-      if (moving || this.dragId != null || now - (this.lastMoveAt || 0) < 500 || this._sf % 30 === 0) sm.needsUpdate = true;
+      if (moving || this.dragId != null || now - (this.lastMoveAt || 0) < 500) { if (this._sf % (1 + (this.lite || 0)) === 0) sm.needsUpdate = true; }
+      else if (this._sf % 30 === 0) sm.needsUpdate = true;
     }
     if (this.water) { this.water.offset.x = t * 0.000012; this.water.offset.y = t * 0.000008; }
+    // nothing moving and the view still: draw about 15 times a second instead of 60 (the device rests between moves)
+    const cp = this.cam.position, cq = this.cam.quaternion, lk = this._look || (this._look = []);
+    const view = [cp.x, cp.y, cp.z, cq.x, cq.y, cq.z, cq.w, (this.offX - pan.x) / 500, (this.offY - pan.y) / 500, this.play];
+    const still = !moving && this.dragId == null && !this.busy() && view.every((v, i) => Math.abs(v - lk[i]) < 0.0004);
+    if (still && now - (this._drawn || 0) < 64) return;
+    this._look = view; this._drawn = now;
+    if (!still) this._pace(raw * 1000);   // (before drawing: a new picture size clears the canvas)
     this.renderer.render(this.scene, this.cam);
+  }
+
+  // Picture size: never more than about 4 million pixels, and if motion still runs slow, a little smaller again
+  // (and shadows on every other frame) until it's smooth. Text and buttons are not affected.
+  _ratio() {
+    const w = this.canvas.clientWidth || 800, h = this.canvas.clientHeight || 600, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cap = Math.min(dpr, Math.max(1, Math.sqrt(4.2e6 / (w * h))));
+    return Math.max(Math.min(1, dpr), cap * [1, 0.85, 0.72][this.lite || 0]);
+  }
+  _pace(ms) {
+    if (ms > 600 || document.hidden) return;   // a sleeping tab, not a slow frame
+    const p = this._pc || (this._pc = { n: 0, t: 0 });
+    p.n++; p.t += ms;
+    if (p.n < 45) return;
+    const avg = p.t / p.n; p.n = p.t = 0;
+    if (avg > 26 && (this.lite || 0) < 2) { this.lite = (this.lite || 0) + 1; this.renderer.setPixelRatio(this._ratio()); }
+  }
+
+  // load every tile face onto the graphics card ahead of time, one picture at a time, so the first sight of a new
+  // tile doesn't make the game hitch
+  _warm() {
+    const todo = []; let k = 0;
+    const step = () => {
+      if (k <= 42) { const m = this.faceMat(k++); todo.push(m.map, m.normalMap, m.displacementMap); }
+      const i = todo.findIndex(x => x.version > 0 && x.image);
+      if (i >= 0 && this.renderer.initTexture) this.renderer.initTexture(todo.splice(i, 1)[0]);
+      if (k <= 42 || todo.length) { if (++this._warmN < 1200) setTimeout(step, 90); }
+    };
+    this._warmN = 0; setTimeout(step, 1500);
   }
 
   // head position in -1..1: from the mouse, a drag, or device tilt
@@ -974,7 +1055,7 @@ export class Stage {
   }
 
   // are tiles still in flight (or about to be)? A short settle gap keeps one move's motion from overlapping the next.
-  busy() { return performance.now() - (this.lastMoveAt || 0) < 140; }
+  busy() { return !!(this._steps && this._steps.length) || performance.now() - (this.lastMoveAt || 0) < 140; }
 
   // ---------- tile backs (unlocked by Level) ----------
   // Jade is the owner's own stone; the others are that same stone in grey, tinted, so the grain stays his.
