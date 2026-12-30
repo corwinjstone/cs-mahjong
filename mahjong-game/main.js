@@ -3,6 +3,7 @@
 import * as G from './game.js';
 import * as AMH from './american.js';
 import { faceCanvas } from './tiles.js';
+import * as PR from './progress.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -438,7 +439,7 @@ function renderWho(st, view, me) {
     el.className = 'who plq' + (st.phase === 'play' && st.turn === s ? ' turn' : '') + (whoOpen.has(s) ? '' : ' mini');
     el.title = whoOpen.has(s) ? '' : nameOf(st, s) + ' · tap for details';
     plates.push({ v, seat: s, name: nameOf(st, s), wind: G.WINDS[G.windOf(st, s)], score: st.scores[s] || 0,
-      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false) });
+      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? PR.myTitle() : '' });
     el.replaceChildren(
       avatarFor(s, s === me),
       h('span', { className: 'ini', 'aria-hidden': 'true', textContent: (nameOf(st, s).trim()[0] || '?').toUpperCase() }),
@@ -520,6 +521,40 @@ function doDiscard(id) {
   commit(d => G.discard(d, me, id));
 }
 
+// ---------- progress (Phase 1): every finished hand counts once toward Games played, Mastery points and Level ----------
+// Counted when the score card opens, for the person sitting at the table (never the demo game behind the menus).
+function progressInfo(st, me) {
+  const r = st.result || {}, won = !r.draw && st.winner === me;
+  const melds = (st.melds && st.melds[me]) || [];
+  const vsBots = [0, 1, 2, 3].some(i => st.seats[i] && st.seats[i].bot);
+  let hand = null;
+  if (won) {
+    if (r.am) hand = 'am:' + r.hand;
+    else { const top = (r.items || []).slice().sort((a, b) => (b.fan || 0) - (a.fan || 0))[0]; hand = 'cl:' + (top ? top.label : 'Mahjong'); }
+  }
+  return { won, vsBots, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand };
+}
+function renderProgress(st, me) {
+  const el = $('resProg');
+  if (!el) return;
+  if (me < 0 || st.code === 'DEMO') { el.hidden = true; return; }
+  const key = st.code + '|' + (st.born || '') + '|' + st.handNo + '|' + (st.code === 'SOLO' && !st.born ? st.n : '');
+  const got = PR.record(key, progressInfo(st, me));
+  const p = got ? got.p : PR.load(), step = PR.nextStep(p), title = PR.titleOf(p);
+  const kids = [];
+  if (got && got.levelUp) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: 'New level: ' + got.levelUp.title + '!' }), h('span', { textContent: ' · +' + got.earned + ' Mastery points' })));
+  const row = h('div', { className: 'lv' }, h('b', { textContent: title }));
+  if (got && !got.levelUp) row.prepend(h('span', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
+  if (step) {
+    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
+    row.append(h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
+      h('span', { className: 'cnt', textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games to ${step.rung.title}` : step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
+  } else row.append(h('span', { className: 'cnt', textContent: 'Top of the ladder' }));
+  kids.push(row);
+  el.replaceChildren(...kids);
+  el.hidden = false;
+}
+
 function renderResult(st, me) {
   const show = st.phase === 'over' && performance.now() >= tourUntil - 50 && reviewN !== st.n;
   $('result').hidden = !show; document.body.classList.toggle('won', show);
@@ -529,6 +564,7 @@ function renderResult(st, me) {
   if (sig === resSig) return;
   resSig = sig;
   const r = st.result, row = (a, b, cls) => h('tr', { className: cls || '' }, h('td', { textContent: a }), h('td', { textContent: b }));
+  renderProgress(st, me);
   $('resPts').hidden = !!r.draw;
   if (r.draw) {
     $('resKick').textContent = 'Wall exhausted';
@@ -1379,6 +1415,7 @@ $('code').value = store.get('code') || '';
 
 $('practiceBtn').addEventListener('click', () => {
   const st = G.newTable('SOLO', uid, variant()), bots = Number($('botsN').value) || 3;
+  st.born = Date.now();   // tells one solo table's hands apart from the next one's, for progress
   st.seats[0] = { uid, name: nick(), bot: false };
   const spots = bots === 1 ? [2] : bots === 2 ? [1, 3] : [1, 2, 3];
   for (const i of spots) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
@@ -1414,6 +1451,7 @@ async function newGame() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
   const st = G.newTable(code, uid, variant());
+  st.born = Date.now();
   st.seats[0] = { uid, name: nick(), bot: false };
   try { const ref = db.doc('tables/' + code); await ref.set(st); openTable(ref, st); }
   catch (e) { toast('Could not create a table. You need permission to contribute to this page.'); }
@@ -1440,6 +1478,35 @@ $('lobBack').addEventListener('click', () => $('leaveBtn').click());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lobby').hidden && $('menu').hidden && $('invite').hidden && !document.querySelector('#tut:not([hidden]), #namePanel:not([hidden])')) $('leaveBtn').click(); });
 $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G.startHand(d) : false)));
 $('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; });
+// My journey: the ladder, where you stand, and what the next level asks for
+function renderJourney() {
+  const p = PR.load(), now = PR.rung(p.level || 1), step = PR.nextStep(p);
+  $('jTitle').textContent = now.title;
+  $('jRealm').textContent = 'Level ' + now.n + ' of 10 · ' + now.realm + ' realm';
+  const stat = (v, l) => h('div', {}, h('b', { textContent: String(v) }), h('span', { textContent: l }));
+  $('jStats').replaceChildren(stat(p.games, 'Games played'), stat(p.mp, 'Mastery points'), stat(p.wins, 'Wins'));
+  if (step) {
+    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
+    $('jNext').replaceChildren(
+      h('div', { className: 't' }, h('b', { textContent: 'Next: ' + step.rung.title }), h('span', { textContent: step.gamesLeft ? step.gamesLeft + ' games to go' : 'Games done' })),
+      h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
+      h('div', { className: 't' }, h('span', { textContent: 'Test: ' + step.rung.test }), h('span', { textContent: step.status })));
+  } else $('jNext').replaceChildren(h('div', { className: 't' }, h('b', { textContent: 'You have reached the top of the ladder.' })));
+  let realm = '';
+  $('jLadder').replaceChildren(...PR.LADDER.map(r => {
+    const cls = (r.n < now.n ? 'done' : r.n === now.n ? 'now' : '') + (r.realm !== realm && r.n > 1 ? ' realm' : '');
+    realm = r.realm;
+    const st = r.n <= now.n ? (r.n === now.n ? 'You are here' : '✓') : r.games + ' games';
+    return h('li', { className: cls }, h('span', { className: 'n', textContent: r.n }),
+      h('span', { className: 'nm' }, h('b', { textContent: r.title }), h('span', { textContent: r.n === 1 ? r.realm + ' realm' : r.test })),
+      h('span', { className: 'st', textContent: st }));
+  }));
+  const mile = [['Wins against bots', p.botWins], ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
+  $('jMile').replaceChildren(...mile.map(([l, v]) => h('span', { textContent: l + ': ' + v })));
+}
+$('journeyBtn').addEventListener('click', () => { renderJourney(); $('journey').hidden = !$('journey').hidden; });
+$('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
 {
   const root = document.documentElement, fsBtn = $('fsBtn');
   const req = root.requestFullscreen || root.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;

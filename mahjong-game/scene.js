@@ -451,7 +451,7 @@ export class Stage {
     }
     const art = this._plateImg.complete && this._plateImg.naturalWidth ? this._plateImg : null;
     const p = pl.info, img = p.av && !p.av.hidden ? p.av.querySelector('img') : null, src = img && img.complete && img.naturalWidth ? img.src : '';
-    const key = [!!art, p.name, p.score, p.turn, src.length, src.slice(-24)].join('|');
+    const key = [!!art, p.name, p.score, p.title || '', p.turn, src.length, src.slice(-24)].join('|');
     if (key === pl.key) return;
     pl.key = key;
     const g = pl.c.getContext('2d'), W2 = pl.c.width, H2 = pl.c.height, cx = 681 * W2 / 1400;
@@ -484,9 +484,10 @@ export class Stage {
     g.font = face(fs); while (g.measureText(p.name).width > 980 && fs > 60) { fs -= 2; g.font = face(fs); }
     emboss(p.name, cx, 322, '#efe6cb');
     // points, inside the card's gold frame
-    const sc = String(p.score).replace('-', '−') + (Math.abs(p.score) === 1 ? ' POINT' : ' POINTS');
+    // with the player's level in front when we know it ("BAMBOO · 150 POINTS")
+    const sc = (p.title ? p.title.toUpperCase() + ' · ' : '') + String(p.score).replace('-', '−') + (Math.abs(p.score) === 1 ? ' POINT' : ' POINTS');
     let ps = 46; g.font = `700 ${ps}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
-    while (g.measureText(sc).width > 300 && ps > 24) { ps -= 2; g.font = `700 ${ps}px "DM Sans", "Helvetica Neue", Arial, sans-serif`; }
+    while (g.measureText(sc).width > (p.title ? 340 : 300) && ps > 22) { ps -= 2; g.font = `700 ${ps}px "DM Sans", "Helvetica Neue", Arial, sans-serif`; }
     g.textBaseline = 'middle'; emboss(sc, cx, 397, '#ddc996');
     pl.t.needsUpdate = true;
   }

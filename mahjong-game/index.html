@@ -283,6 +283,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
   <button id="commentBtn" hidden>Comments</button>
   <button id="cardBtn" hidden>The card (American hands)</button>
   <button id="coachBtn">Hand coach: on</button>
+  <button id="journeyBtn">My journey</button>
   <button id="rulesBtn">Rules</button>
   <button id="leaveBtn" hidden>Leave table</button>
 </div>
@@ -884,6 +885,39 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 @media (max-width:600px){#result .sbox{padding:12px 14px 40px} #result .pts b{font-size:30px} #result .pts span{font-size:17px}
   #result #resScores{border-spacing:0 5px} #resScores tr:not(.hd) td{padding:6px 10px} #resScores tr.hd td{font-size:12px!important;padding:0 10px!important} #resScores td:nth-child(2),#resScores tr:not(.hd) td:nth-child(2){width:4em;font-size:15px} #resScores tr:not(.hd) td:first-child{font-size:16px} #result .sbox{margin-bottom:28px} #result .dvd{display:none} #result h2{margin-top:0} #resScores td:last-child,#resScores tr:not(.hd) td:last-child{font-size:22px} #result .dealbtn{min-height:50px;font-size:21px}}
 
+/* progress (Phase 1): the strip on the score card and the Journey page */
+#result .prog{display:grid;gap:3px;margin:0;font:12.5px/1.25 var(--body);color:var(--ivory);text-align:center}
+#result .prog .lvup{font:15px var(--display);letter-spacing:.08em;color:#2a1c06;background:linear-gradient(90deg,transparent,#e9cf8a 20%,#f6e2a6 50%,#e9cf8a 80%,transparent);padding:3px 0;animation:lvup 1.2s ease-out}
+#result .prog .lvup b{font-weight:400}
+#result .prog .lv{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+#result .prog .lv b{font:14px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+#result .prog .mp{color:var(--jade);font-weight:700}
+#result .prog .bar,#journey .bar{flex:0 1 110px;height:6px;border-radius:4px;background:rgba(246,241,228,.16);overflow:hidden;min-width:50px}
+#result .prog .bar i,#journey .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fae80,#e2c27a)}
+#result .prog .cnt{opacity:.8}
+@media (max-height:560px){#result .prog{gap:1px;font-size:11px}#result .prog .lvup{font-size:12px;padding:1px 0}#result .prog .lv{gap:6px;flex-wrap:nowrap}#result .prog .lv b{font-size:12px}#result .prog .cnt{display:none}#result .prog .bar{flex-basis:70px}#result .prog .mp{white-space:nowrap}#result .prog .lvup~.lv{display:none}#result .prog .lvup span{display:none}}
+@keyframes lvup{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#result .prog .lvup{animation:none}}
+#journey{width:min(560px,calc(100vw - 32px))}
+#journey .jhead{display:grid;gap:2px;text-align:center}
+#journey .jk{font:12px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--jade)}
+#journey h2{font:30px var(--display);color:var(--gold);letter-spacing:.04em}
+#journey .jrealm{font-size:13px;opacity:.8}
+#journey .jstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#journey .jstats div{border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+#journey .jstats b{display:block;font:22px var(--display);color:var(--ivory)} #journey .jstats span{font-size:12px;opacity:.8}
+#journey .jnext{border:1px solid rgba(216,183,106,.5);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+#journey .jnext .bar{flex:none;width:100%;height:8px;background:rgba(246,241,228,.14)}
+#journey .jnext .t{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+#journey .jladder{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#journey .jladder li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 10px;border-radius:10px;font-size:13px;opacity:.6}
+#journey .jladder li .n{font:15px var(--display);color:var(--gold);text-align:center}
+#journey .jladder li .nm b{font:15px var(--display);margin-right:6px} #journey .jladder li .nm span{opacity:.8}
+#journey .jladder li.done{opacity:.9} #journey .jladder li.done .st{color:var(--jade)}
+#journey .jladder li.now{opacity:1;background:rgba(216,183,106,.14);box-shadow:0 0 0 1px rgba(216,183,106,.55) inset}
+#journey .jladder li.realm{margin-top:6px}
+#journey .jmile{display:flex;flex-wrap:wrap;gap:6px}
+#journey .jmile span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px}
 #rules{width:min(520px,calc(100vw - 32px))} #rules ul{margin:0;padding-left:18px;display:grid;gap:6px}
 
 /* ---- win card on a phone turned sideways: two columns (winning hand 70%, scores 30%), Deal across the bottom ---- */
@@ -1242,6 +1276,7 @@ b.pn{font-weight:700;color:#fff3cf}
       <table id="resItems"></table>
     </div>
     <div class="pts" id="resPts"><div class="pl1"><i aria-hidden="true">★</i><b id="resPtsN"></b><em id="resPtsU">points</em><i aria-hidden="true">★</i></div><span id="resPtsL"></span></div>
+    <div class="prog" id="resProg" hidden></div>
     <table id="resScores"></table>
     <div class="dvd" aria-hidden="true"></div>
     <button class="dealbtn" id="nextBtn"><svg class="kn l" aria-hidden="true"><use href="#knot"/></svg><span>Deal the next hand</span><svg class="kn r" aria-hidden="true"><use href="#knot"/></svg></button>
@@ -1295,6 +1330,15 @@ b.pn{font-weight:700;color:#fff3cf}
     <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li>
   </ul>
   <div class="row"><button id="rulesClose">Close</button></div>
+</section>
+<section class="sheet" id="journey" hidden aria-labelledby="jTitle">
+  <div class="jhead"><span class="jk">My journey</span><h2 id="jTitle"></h2><span class="jrealm" id="jRealm"></span></div>
+  <div class="jstats" id="jStats"></div>
+  <div class="jnext" id="jNext"></div>
+  <ol class="jladder" id="jLadder"></ol>
+  <div class="jmile" id="jMile"></div>
+  <p class="mnote">Progress is saved on this device for now. Free accounts that carry it to your other devices are coming.</p>
+  <div class="row"><button id="journeyClose">Close</button></div>
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
