@@ -1,5 +1,5 @@
 // journey.js — the My journey page, built with the same patterns as the Studio dashboard:
-// a sticky header, a row of KPI tiles, then cards on a 12-column grid (title, hint, chart or table),
+// a row of KPI tiles, then cards on a 12-column grid (title, hint, chart or table),
 // bar lists with values at the end, pills for status, and a tooltip on every bar.
 import * as PR from './progress.js';
 
@@ -69,17 +69,10 @@ function recentChart(log) {
   return svg;
 }
 
-// ctx: { between (no hand in progress), onTest(t), onContinue(), onClose() }
+// ctx: { frame, panel, x (the score card's own frame, progress panel and close mark), between (no hand in progress), onTest(t), onContinue(), onClose() }
 export function renderJourney(root, ctx) {
   const p = PR.load(), now = PR.rung(p.level || 1), step = PR.nextStep(p);
   const t = PR.offerableTest(p), live = p.series, sk = PR.skillOffer(p);
-
-  // header: brand on the left, actions on the right (Studio header)
-  const head = h('header', { className: 'jhd' }, [
-    h('div', { className: 'brand' }, [h('div', {}, [h('b', { textContent: 'My journey' }), h('small', { textContent: PR.titleOf(p) + ' · ' + now.realm + ' realm' })])]),
-    p.rankedEligible ? pill('Ranked Eligible', 'good') : null,
-    h('button', { className: 'jbtn', id: 'journeyClose', textContent: 'Close', onclick: ctx.onClose }),
-  ]);
 
   // KPI tiles
   const winRate = p.games ? Math.round((p.wins / p.games) * 100) + '%' : '–';
@@ -97,7 +90,7 @@ export function renderJourney(root, ctx) {
     const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
     const kind = step.testDone ? 'good' : /Ready|In progress/.test(step.status) ? 'warn' : /Try again/.test(step.status) ? 'bad' : 'muted';
     nextBody.push(
-      h('div', { className: 'jrow' }, [h('b', { className: 'big', textContent: step.rung.title }), h('span', { className: 'sub2', textContent: `${fmt(p.games)} of ${fmt(step.gamesNeed)} games` })]),
+      h('div', { className: 'jrow' }, [h('b', { className: 'big' }, [step.rung.title, h('img', { src: PR.levelArt(step.rung.n, true), alt: '' })]), h('span', { className: 'sub2', textContent: `${fmt(p.games)} of ${fmt(step.gamesNeed)} games` })]),
       h('div', { className: 'jbar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, h('i', { style: 'width:' + pct + '%' })),
       h('div', { className: 'jrow' }, [h('span', { textContent: step.rung.test }), pill(step.status, kind)]));
   } else nextBody.push(h('div', { className: 'jrow' }, [h('b', { className: 'big', textContent: 'Top of the ladder' }), h('span', { className: 'sub2', textContent: 'A star every ' + PR.STAR_GAMES + ' games' })]));
@@ -150,7 +143,7 @@ export function renderJourney(root, ctx) {
   const recent = log.length ? recentChart(log) : h('div', { className: 'empty', textContent: 'Your recent games show up here.' });
 
   const grid = h('div', { className: 'jgrid' }, [
-    card('w7', 'Next level', 'Games played gates each test; Mastery points track how you play.', ...nextBody),
+    card('w7', 'Next level', 'Games played gates each test; Mastery points track how you play.', h('div', { className: 'jnext' }, [h('div', {}, nextBody), step ? h('img', { src: PR.levelArt(step.rung.n), alt: step.rung.title }) : null])),
     card('w5', 'Wins by House Player', 'Harder House Players pay more Mastery points.', winsCard),
     card('w7', 'Recent games', 'Mastery points per game; wins in gold. Hover a bar for details.', h('div', { className: 'jlegend' }, [h('span', {}, [h('i', { style: 'background:#d8b76a' }), 'Win']), h('span', {}, [h('i', { style: 'background:' + C[3] }), 'Game'])]), recent),
     card('w5', 'Milestones', 'Goals that tick off in ordinary play.', mileCard),
@@ -158,8 +151,14 @@ export function renderJourney(root, ctx) {
     card('w12', 'Unlocks', 'Tile backs are chosen in the menu.', unl),
   ]);
 
-  const main = h('main', { className: 'jmain' }, [kpis, grid, h('p', { className: 'jfoot', textContent: 'Progress is saved on this device for now. Free accounts that carry it to your other devices are coming.' })]);
-  root.replaceChildren(head, main);
-  root.scrollTop = 0;
+  const left = h('div', { className: 'jleft' }, [
+    h('img', { className: 'jword', src: 'brand/wordmark2.png', alt: 'Mahjong at the Jade Table' }),
+    h('img', { className: 'jfig', src: PR.levelArt(now.n), alt: PR.titleOf(p) }),
+    p.rankedEligible ? pill('Ranked Eligible', 'good') : null,
+    ctx.panel,
+  ]);
+  const right = h('div', { className: 'jright', tabIndex: 0 }, [kpis, grid, h('p', { className: 'jfoot', textContent: 'Progress is saved on this device for now. Free accounts that carry it to your other devices are coming.' })]);
+  const close = h('button', { id: 'journeyClose', ariaLabel: 'Close My journey', onclick: ctx.onClose }, ctx.x);
+  root.replaceChildren(...ctx.frame, close, h('div', { className: 'jin' }, [left, right]));
 }
 const SKILL_HINT = 'Win 3 of 5 games against Masters. Opens ranked play without raising your Level.';

@@ -551,8 +551,25 @@ function progressInfo(st, me) {
 }
 // a table with other people at it: tests are never pushed there (only the badge dot)
 const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
-// each level's emblem is one of the owner's tile faces: 1 Dot, 2 Bam, a flower, the bird (Animal realm), then the three dragons
-const LEVEL_FACE = [0, 10, 34, 9, 9, 9, 9, 33, 31, 32];
+// what the "Your progress" panel says, on the score card and on My journey
+function progressBody(p, got) {
+  const step = PR.nextStep(p), title = PR.titleOf(p);
+  // level emblem: the owner's mini badge in the jade frame
+  const lv = PR.rung(p.level || 1);
+  const med = h('div', { className: 'med' }, h('div', { className: 'oct' }, h('img', { src: PR.levelArt(lv.n, true), alt: '' })), h('b', { textContent: title }), h('small', { textContent: 'Level ' + lv.n + ' · ' + lv.realm }));
+  const body = [med];
+  if (step) {
+    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
+    body.push(h('div', { className: 'cap', textContent: 'Level progression' }),
+      h('div', { className: 'bar', role: 'progressbar', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
+      step.gamesLeft ? h('div', { className: 'cnt' }, document.createTextNode(`${p.games} / ${step.gamesNeed} games`), h('i', { textContent: ` (${pct}%)` })) : h('div', { className: 'cnt', textContent: step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
+  } else body.push(h('div', { className: 'cap', textContent: 'Top of the ladder' }), h('div', { className: 'bar' }, h('i', { style: 'width:100%' })), h('div', { className: 'cnt', textContent: p.games + ' games played' }));
+  if (got) body.push(h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
+  // the ladder as ten jade diamonds, lit up to the level reached
+  body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
+  if (step) body.push(h('div', { className: 'next full', textContent: 'Next: ' + step.rung.title + (step.gamesLeft ? ` · ${step.gamesLeft} game${step.gamesLeft === 1 ? '' : 's'} remaining` : ' · ' + step.rung.test) }));
+  return body;
+}
 function renderProgress(st, me) {
   const el = $('resProg');
   if (!el) return;
@@ -573,20 +590,7 @@ function renderProgress(st, me) {
   if (got && got.levelUp) kids.push(h('div', { className: 'lvup', textContent: 'New level: ' + got.levelUp.title + '!' }));
   if (got && got.unlocks.length) applyBack();
   if (got && got.unlocks.length) kids.push(h('div', { className: 'unl', textContent: 'Unlocked: ' + got.unlocks.map(u => u.name).join(', ') }));
-  // level emblem: the owner's own tile art in the jade frame
-  const lv = PR.rung(p.level || 1);
-  const med = h('div', { className: 'med' }, h('div', { className: 'oct' }, faceCanvas(LEVEL_FACE[lv.n - 1])), h('b', { textContent: title }), h('small', { textContent: 'Level ' + lv.n + ' · ' + lv.realm }));
-  const body = [med];
-  if (step) {
-    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    body.push(h('div', { className: 'cap', textContent: 'Level progression' }),
-      h('div', { className: 'bar', role: 'progressbar', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
-      step.gamesLeft ? h('div', { className: 'cnt' }, document.createTextNode(`${p.games} / ${step.gamesNeed} games`), h('i', { textContent: ` (${pct}%)` })) : h('div', { className: 'cnt', textContent: step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
-  } else body.push(h('div', { className: 'cap', textContent: 'Top of the ladder' }), h('div', { className: 'bar' }, h('i', { style: 'width:100%' })), h('div', { className: 'cnt', textContent: p.games + ' games played' }));
-  if (got) body.push(h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
-  // the ladder as ten jade diamonds, lit up to the level reached
-  body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
-  if (step) body.push(h('div', { className: 'next full', textContent: 'Next: ' + step.rung.title + (step.gamesLeft ? ` · ${step.gamesLeft} game${step.gamesLeft === 1 ? '' : 's'} remaining` : ' · ' + step.rung.test) }));
+  const body = progressBody(p, got);
   for (const k of kids) k.classList.add('full');
   kids.unshift(...body);
   // the offer: a ribbon at the natural pause after a game, never at a table with other people, never at a test table
@@ -1596,9 +1600,14 @@ $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G
 $('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; });
 // My journey: the ladder, where you stand, and what the next level asks for
 function renderJourney() {
-  // the same patterns as the Studio dashboard: header, KPI tiles, cards on a grid (journey.js)
+  // the same patterns as the Studio dashboard: KPI tiles, cards on a grid (journey.js), on a card framed like the score card
   const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase);
-  JR.renderJourney($('journey'), { between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });
+  // the frame and the progress panel are the score card's own
+  const frame = [...document.querySelectorAll('#result > .fret, #result > .jw')].map(e => e.cloneNode(true));
+  const panel = $('resProgPan').cloneNode(true); panel.removeAttribute('id'); panel.hidden = false;
+  const prog = panel.querySelector('.prog'); prog.removeAttribute('id'); prog.replaceChildren(...progressBody(PR.load(), null));
+  const x = $('resClose').querySelector('svg').cloneNode(true);
+  JR.renderJourney($('journey'), { frame, panel, x, between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });
 }
 // (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
 if ($('journeyBtn') && $('journey')) {

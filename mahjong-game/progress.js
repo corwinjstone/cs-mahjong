@@ -161,3 +161,7 @@ export function record(key, info) {
   const unlocks = UNLOCKS.filter(u => u.at > before && u.at <= p.level);
   return { p: copy(p), earned, newHand, levelUp: p.level > before ? rung(p.level) : null, series, unlocks };
 }
+
+// the owner's level art (cut from his "Player Level Indicators" sheet, pixels unchanged): the figure, or its mini badge
+const ART = ['coin', 'bamboo', 'blossom', 'sparrow', 'crane', 'peacock', 'tiger', 'white-dragon', 'red-dragon', 'jade-dragon'];
+export const levelArt = (n, badge = false) => `brand/levels/${ART[Math.max(1, Math.min(10, n)) - 1]}${badge ? '-badge' : ''}.webp`;
