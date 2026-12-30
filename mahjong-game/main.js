@@ -1604,7 +1604,8 @@ function renderJourney() {
   const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase);
   // the frame and the progress panel are the score card's own
   const frame = [...document.querySelectorAll('#result > .fret, #result > .jw')].map(e => e.cloneNode(true));
-  const panel = $('resProgPan').cloneNode(true); panel.removeAttribute('id'); panel.hidden = false;
+  const panel = $('resProgPan').cloneNode(true); for (const a of ['id', 'role', 'tabindex', 'aria-label']) panel.removeAttribute(a);
+  panel.classList.remove('link'); panel.hidden = false; panel.querySelector('.go2')?.remove();
   const prog = panel.querySelector('.prog'); prog.removeAttribute('id'); prog.replaceChildren(...progressBody(PR.load(), null));
   const x = $('resClose').querySelector('svg').cloneNode(true);
   JR.renderJourney($('journey'), { frame, panel, x, between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });
@@ -1612,6 +1613,12 @@ function renderJourney() {
 // (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
 if ($('journeyBtn') && $('journey')) {
   $('journeyBtn').addEventListener('click', () => { try { renderJourney(); } catch (e) { /* keep the menu working */ } $('journey').hidden = !$('journey').hidden; });
+  // the score card's progress panel opens My journey on top; closing it comes back to the score card
+  const pan = $('resProgPan'), openJ = () => { try { renderJourney(); } catch (e) { return; } $('journey').hidden = false; $('journeyClose')?.focus({ preventScroll: true }); };
+  if (pan) {
+    pan.addEventListener('click', e => { if (!e.target.closest('button')) openJ(); });   // (the test offer's own buttons still work)
+    pan.addEventListener('keydown', e => { if (e.target === pan && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openJ(); } });
+  }
   if ($('testCard')) $('testCard').addEventListener('click', takeWaitingTest);
   refreshOffers();
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });

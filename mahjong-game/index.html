@@ -1377,6 +1377,9 @@ b.pn{font-weight:700;color:#fff3cf}
 #journey .jleft .pprog{margin-top:10px}
 @media (max-width:1100px){#journey .jkpi .l{font-size:11px;letter-spacing:0} #journey .jkpi .d{font-size:11px}}
 @media (max-height:500px) and (orientation:landscape){#journey .jkpi .d{display:none} #journey .jkpi{padding:8px} #journey .jkpi .l{font-size:9.5px}}
+/* the score card's progress panel is a way into My journey */
+#result .pprog.link{cursor:pointer;transition:filter .15s ease} #result .pprog.link:hover{filter:brightness(1.12)} #result .pprog.link:active{filter:brightness(.95)}
+#result .pprog.link:focus-visible{outline:2px solid #f3d891;outline-offset:3px} #result .ptab .go2{font-style:normal}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>
@@ -1398,9 +1401,9 @@ b.pn{font-weight:700;color:#fff3cf}
     <div class="hand" id="resHand" aria-label="Winning hand"></div>
     </div>
     <div class="colR">
-    <div class="pan pprog" id="resProgPan" hidden>
+    <div class="pan pprog link" id="resProgPan" role="button" tabindex="0" aria-label="Your progress: open My journey" hidden>
     <span class="pf tl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf tr"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf bl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf br"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
-    <div class="ptab gold" aria-hidden="true"><span>Your progress</span></div>
+    <div class="ptab gold" aria-hidden="true"><span>Your progress<i class="go2"> ›</i></span></div>
     <div class="prog" id="resProg"></div>
     </div>
     <div class="pan pgame">
