@@ -61,10 +61,12 @@ export function layoutState(st, me, sel, hideOwn, order, flat = false) {
       put(id, v, (col - (rowLen - 1) / 2) * 0.35, D / 2, 1.38 + row * 0.42, Q_UP);
     });
   }
-  // a small stack in the middle stands in for the wall
-  const wall = st.wall || [], pile = Math.min(12, Math.ceil(wall.length / 10));
-  for (let i = 0; i < pile; i++) {
-    const layer = Math.floor(i / 6), j = i % 6;
+  // the stack in the middle is the wall: the next 12 tiles to be drawn, two layers of six. Draws come off the
+  // end of the wall, so the top layer goes first and each drawn tile is lifted off the stack into the hand.
+  // When the stack is used up, the next 12 tiles drop from above onto the table (see show()).
+  const wall = st.wall || [], base = wall.length ? 12 * Math.floor((wall.length - 1) / 12) : 0;
+  for (let i = base; i < wall.length; i++) {
+    const slot = i - base, layer = Math.floor(slot / 6), j = slot % 6;
     put(wall[i], 0, ((j % 3) - 1) * 0.34, D / 2 + layer * D, (Math.floor(j / 3) - 0.5) * 0.41, Q_DOWN, true);
     out.get(wall[i]).owner = -1; // the wall belongs to nobody
   }
@@ -148,6 +150,7 @@ export class Stage {
     this.zoom = 0; this.zoomT = 0; this.onZoom = null;
     this.closePos = new T.Vector3(0, 2, 8); this.closeTarget = new T.Vector3(0, 0.2, HZ); this.closeDist = 3;
     this.camPos = new T.Vector3(); this.camTarget = new T.Vector3();
+    this.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.dragId = null; this.dragPos = new T.Vector3(); this.onDrag = null; this.onDrop = null; this.onCenter = null; this.onFocus = null;
     this.focus = 0; this.focusT = 0; this.focusP = new T.Vector3(); this.focusV = 0; this.focusDist = 3.4;
     this.focusPos = new T.Vector3(); this.focusTarget = new T.Vector3(); this._lastTap = null; this._centerTimer = 0;
@@ -245,6 +248,9 @@ export class Stage {
   // move every tile toward its place in the given layout; tiles not in it are hidden
   show(map, pickable) {
     this.pickable = new Set(pickable || []);
+    let drops = 0;
+    // the falling wall lands bottom layer first: hand out the new wall tiles in order of height
+    map = new Map([...map].sort((a, b) => (a[1].owner === -1 && b[1].owner === -1) ? a[1].p.y - b[1].p.y : 0));
     for (const [id, to] of map) {
       const g = this.tile(id), u = g.userData;
       // a tile crossing the band where the name plates stand (into a hand, or out of one) hops up and over it
@@ -260,9 +266,19 @@ export class Stage {
         u.face.material = to.hidden ? this.ivoryMat : this.faceMat(kindOf(id));
         u.face.geometry = to.hidden ? this.flatGeo : this.faceGeo;
       }
-      if (!u.placed) { g.position.set(0, 0.5, 0); if (u.lp) u.lp.copy(g.position); u.arcH = 0; g.quaternion.copy(to.q); u.placed = true; g.visible = true; }
+      if (!u.placed) {
+        u.arcH = 0; u.placed = true;
+        if (to.owner === -1 && !this.reduceMotion) {
+          // a fresh tile for the wall falls from above, tumbling a little, one after another (bottom layer first)
+          const k = drops++;
+          g.position.set(to.p.x + (Math.random() - 0.5) * 0.6, to.p.y + 5.5 + k * 0.12, to.p.z + (Math.random() - 0.5) * 0.6);
+          g.quaternion.setFromEuler(new T.Euler((Math.random() - 0.5) * 2.4, Math.random() * 6.3, (Math.random() - 0.5) * 2.4));
+          u.wait = performance.now() + k * 70; g.visible = false;
+        } else { g.position.set(0, 0.5, 0); g.quaternion.copy(to.q); u.wait = 0; g.visible = true; }
+        if (u.lp) u.lp.copy(g.position);
+      }
     }
-    for (const [id, g] of this.tiles) if (!map.has(id)) { g.visible = false; g.userData.placed = false; }
+    for (const [id, g] of this.tiles) if (!map.has(id)) { g.visible = false; g.userData.placed = false; g.userData.wait = 0; }
   }
 
   fit() {
@@ -777,7 +793,9 @@ export class Stage {
       this.glow.material.opacity = this.glowA * (0.78 + 0.22 * Math.sin(t / 380));
     }
     const m = 1 - Math.exp(-dt * 13);
+    const now = performance.now();
     for (const g of this.tiles.values()) {
+      if (g.userData.wait) { if (now < g.userData.wait || !g.userData.placed) continue; g.userData.wait = 0; g.visible = true; }
       if (!g.visible) continue;
       const dragging = g.userData.id === this.dragId;
       const u = g.userData, lp = u.lp || (u.lp = g.position.clone());
