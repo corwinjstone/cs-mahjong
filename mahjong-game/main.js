@@ -226,7 +226,7 @@ setInterval(fastSync, 1000);
 const nick = () => $('nick').value.trim().slice(0, 16) || 'Player';
 const mySeat = st => (table.local ? 0 : [0, 1, 2, 3].find(i => st.seats[i] && st.seats[i].uid === uid) ?? -1);
 const isHost = st => table.local || st.host === uid;
-const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ? 'Bot' : 'Player') : 'Empty'; };
+const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ? 'House Player' : 'Player') : 'Empty'; };
 
 // ---------- rendering ----------
 let actSig = '', resSig = '', lobbySig = '';
@@ -439,7 +439,7 @@ function renderWho(st, view, me) {
     el.className = 'who plq' + (st.phase === 'play' && st.turn === s ? ' turn' : '') + (whoOpen.has(s) ? '' : ' mini');
     el.title = whoOpen.has(s) ? '' : nameOf(st, s) + ' · tap for details';
     plates.push({ v, seat: s, name: nameOf(st, s), wind: G.WINDS[G.windOf(st, s)], score: st.scores[s] || 0,
-      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? safeTitle() : '' });
+      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? safeTitle() : '', ...(s === me && st.code !== 'DEMO' ? myPlateLook() : {}) });
     el.replaceChildren(
       avatarFor(s, s === me),
       h('span', { className: 'ini', 'aria-hidden': 'true', textContent: (nameOf(st, s).trim()[0] || '?').toUpperCase() }),
@@ -524,6 +524,16 @@ function doDiscard(id) {
 // ---------- progress (Phase 1): every finished hand counts once toward Games played, Mastery points and Level ----------
 // Counted when the score card opens, for the person sitting at the table (never the demo game behind the menus).
 function safeTitle() { try { return PR.myTitle(); } catch (e) { return ''; } }
+function myPlateLook() { try { const p = PR.load(); return { realm: PR.rung(p.level || 1).realm, gold: PR.unlocked(p, 'gold') }; } catch (e) { return {}; } }
+// tile backs unlocked by Level, picked in the menu (locked ones show the level that opens them)
+function fillBacks() {
+  const sel = $('backSel'); if (!sel) return;
+  const p = PR.load(), cur = PR.unlocked(p, store.get('back') || 'jade') ? (store.get('back') || 'jade') : 'jade';
+  sel.replaceChildren(...PR.UNLOCKS.filter(u => u.kind === 'back').map(u => h('option', { value: u.id, disabled: !PR.unlocked(p, u.id), textContent: u.name.replace(' tile back', '') + (PR.unlocked(p, u.id) ? '' : ' · ' + PR.rung(u.at).title) })));
+  sel.value = cur;
+  return cur;
+}
+function applyBack() { const cur = fillBacks(); try { if (stage && stage.setBack) stage.setBack(cur || 'jade'); } catch (e) { /* the 3D view may not be ready */ } }
 function progressInfo(st, me) {
   const r = st.result || {}, won = !r.draw && st.winner === me;
   const melds = (st.melds && st.melds[me]) || [];
@@ -533,8 +543,13 @@ function progressInfo(st, me) {
     if (r.am) hand = 'am:' + r.hand;
     else { const top = (r.items || []).slice().sort((a, b) => (b.fan || 0) - (a.fan || 0))[0]; hand = 'cl:' + (top ? top.label : 'Mahjong'); }
   }
-  return { won, vsBots, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand };
+  // first or second this game: a win, a draw, or no more than one player finished ahead (ties share a place)
+  const pay = r.pay || {}, mine = pay[me] || 0;
+  const top2 = won || !!r.draw || Object.keys(pay).filter(k => Number(k) !== me && (pay[k] || 0) > mine).length <= 1;
+  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null };
 }
+// a table with other people at it: tests are never pushed there (only the badge dot)
+const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
 function renderProgress(st, me) {
   const el = $('resProg');
   if (!el) return;
@@ -543,7 +558,18 @@ function renderProgress(st, me) {
   const got = PR.record(key, progressInfo(st, me));
   const p = got ? got.p : PR.load(), step = PR.nextStep(p), title = PR.titleOf(p);
   const kids = [];
+  // a test table: how the series stands, and how it ended
+  const sr = got && got.series;
+  if (sr) {
+    const word = sr.count === 'top2' ? 'top-two finishes' : 'wins';
+    if (sr.passed) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: sr.id === 'skill' ? 'Skill check passed: Ranked Eligible!' : sr.title + ' passed!' })));
+    else if (sr.over) kids.push(h('div', { className: 'tst over', textContent: `${sr.title} over: ${sr.got} of ${sr.need} ${word}. Try again after ${PR.RETRY_GAMES} more games.` }));
+    else kids.push(h('div', { className: 'tst', textContent: `${sr.title}: ${sr.got} of ${sr.need} ${word} · ${sr.left} game${sr.left === 1 ? '' : 's'} left` }));
+    if (sr.over && st.test) { delete st.test; if (table && table.state === st) delete table.state.test; }   // the next deal is an ordinary game
+  }
   if (got && got.levelUp) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: 'New level: ' + got.levelUp.title + '!' }), h('span', { textContent: ' · +' + got.earned + ' Mastery points' })));
+  if (got && got.unlocks.length) applyBack();
+  if (got && got.unlocks.length) kids.push(h('div', { className: 'unl', textContent: 'Unlocked: ' + got.unlocks.map(u => u.name).join(', ') }));
   const row = h('div', { className: 'lv' }, h('b', { textContent: title }));
   if (got && !got.levelUp) row.prepend(h('span', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
   if (step) {
@@ -552,8 +578,56 @@ function renderProgress(st, me) {
       h('span', { className: 'cnt', textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games to ${step.rung.title}` : step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
   } else row.append(h('span', { className: 'cnt', textContent: 'Top of the ladder' }));
   kids.push(row);
+  // the offer: a ribbon at the natural pause after a game, never at a table with other people, never at a test table
+  const offer = !st.test && !othersHere(st) && PR.offerableTest(p);
+  if (offer && !PR.snoozed(p, offer.id)) {
+    kids.push(h('div', { className: 'offer' }, h('span', {}, document.createTextNode(offer.title), h('i', { textContent: ' unlocked' })),
+      h('button', { className: 'go', onclick: () => startTest(offer) }, document.createTextNode('Take it'), h('i', { textContent: ' now' })),
+      h('button', { textContent: 'Later', onclick: e => { PR.snooze(offer.id); e.target.closest('.offer').remove(); refreshOffers(); } })));
+  }
   el.replaceChildren(...kids);
   el.hidden = false;
+  refreshOffers();
+}
+
+// ---------- House Player tiers and test tables ----------
+const tierPick = () => Math.max(1, Math.min(4, Number(store.get('tier')) || 1));
+function setTierPick(n) {
+  store.set('tier', String(n));
+  for (const b of document.querySelectorAll('.tpick button')) b.setAttribute('aria-checked', String(Number(b.dataset.t) === n));
+}
+// a test table: three House Players at the test's tier; its games count toward that series
+function startTest(t) {
+  if (table && table.state && !table.local && table.state.phase !== 'over' && table.state.phase !== 'lobby') { toast('Finish this game first: tests start between games.'); return; }
+  const series = PR.startSeries(t);
+  closeTable();
+  for (const id of ['journey', 'result', 'menu']) { const e = $(id); if (e) e.hidden = true; }
+  const st = G.newTable('SOLO', uid, variant());
+  st.born = Date.now();
+  st.botLvl = t.tier; st.test = { id: t.id, title: t.title };
+  st.seats[0] = { uid, name: nick(), bot: false };
+  for (const i of [1, 2, 3]) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
+  G.startHand(st);
+  openTable(null, st);
+  render();
+  const played = series.res.length, won = series.res.filter(Boolean).length;
+  toast(`${t.title} against ${PR.tierPlural(t.tier)} · game ${played + 1} of ${PR.SERIES_LEN}` + (played ? ` · ${won} so far` : ''));
+}
+// the home screen card and the badge dot on the menu: shown while a test waits to be taken
+function refreshOffers() {
+  const p = PR.load(), t = PR.offerableTest(p), live = p.series;
+  const card = $('testCard');
+  if (card) {
+    card.hidden = !(t || live);
+    card.textContent = live ? `Continue your ${live.title} (${live.res.length} of ${PR.SERIES_LEN} played)` : t ? `Ready for your ${t.title}` : '';
+  }
+  const dot = !!(t || live);
+  for (const id of ['menuBtn', 'journeyBtn']) { const b = $(id); if (b) b.classList.toggle('dot', dot); }
+}
+function takeWaitingTest() {
+  const p = PR.load(), live = p.series;
+  if (live) startTest({ id: live.id, n: live.n, title: live.title, tier: live.tier, need: live.need, count: live.count });
+  else { const t = PR.offerableTest(p); if (t) startTest(t); }
 }
 
 function renderResult(st, me) {
@@ -681,7 +755,7 @@ function fitResult() {
 addEventListener('resize', () => requestAnimationFrame(fitResult));
 
 function renderLobby(st) {
-  const sig = JSON.stringify([st.seats, st.host, uid, canWrite]);
+  const sig = JSON.stringify([st.seats, st.host, uid, canWrite, st.botLvl]);
   if (sig === lobbySig) return;
   lobbySig = sig;
   $('lobbyCode').textContent = st.code;
@@ -697,7 +771,7 @@ function renderLobby(st) {
     const acts = h('span', { className: 'acts' });
     if (!p && canWrite && !seated) acts.append(btn('Sit here', 'go', () => sit(i)));
     if (!p && seated) acts.append(btn('Invite a player', 'go', () => shareInvite(null)));
-    if (!p && host) acts.append(btn('Add bot', '', () => patch({ seats: { [i]: { uid: 'bot' + i, name: botName(st), bot: true } } })));
+    if (!p && host) acts.append(btn('Add House Player', '', () => patch({ seats: { [i]: { uid: 'bot' + i, name: botName(st), bot: true } } })));
     if (p && p.bot && host) acts.append(btn('Remove', '', () => patch({ seats: { [i]: null } })));
     if (meHere) acts.append(btn('Stand up', '', () => patch({ seats: { [i]: null } })));
     if (acts.children.length) r.append(acts);
@@ -708,6 +782,8 @@ function renderLobby(st) {
   const filled = [0, 1, 2, 3].filter(i => st.seats[i]).length;
   $('startBtn').hidden = !host; $('startBtn').disabled = filled < 2;
   $('lobbyNote').textContent = host ? '' : 'Waiting for the host to deal.'; $('lobbyNote').hidden = host;
+  const tier = st.botLvl || 2;
+  for (const b of document.querySelectorAll('#lobTier button')) { b.setAttribute('aria-checked', String(Number(b.dataset.t) === tier)); b.disabled = !host; }
 }
 
 async function sit(i) {
@@ -824,7 +900,7 @@ const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pep
 function botName(st, taken = []) {
   const used = new Set([...taken, ...[0, 1, 2, 3].map(i => st.seats[i] && st.seats[i].name)].filter(Boolean).map(n => String(n).replace(/\*$/, '')));
   const free = BOT_NAMES.filter(n => !used.has(n));
-  return (free.length ? free[Math.floor(Math.random() * free.length)] : 'Bot ' + (used.size + 1)) + '*';
+  return (free.length ? free[Math.floor(Math.random() * free.length)] : 'House Player ' + (used.size + 1)) + '*';
 }
 // the camera flies over to whoever just completed a set (or won), you included, and looks down on it,
 // with the picture slid aside so the set isn't hidden under the call card
@@ -1024,7 +1100,7 @@ function crackle(n, big) {
 const variant = () => (store.get('variant') === 'american' ? 'american' : 'classic');
 function setVariantPick(v) {
   store.set('variant', v);
-  for (const b of document.querySelectorAll('.vpick button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
+  for (const b of document.querySelectorAll('.vpick:not(.tpick) button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
 }
 for (const b of document.querySelectorAll('#homeVer button')) b.addEventListener('click', () => setVariantPick(b.dataset.v));
 setVariantPick(variant());
@@ -1051,6 +1127,14 @@ function chooseVersion(v) {
   else { patch({ nextVariant: v }); toast(G.VARIANTS[v] + ' Mahjong starts with the next deal.'); }
 }
 for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) b.addEventListener('click', () => chooseVersion(b.dataset.v));
+// House Player tier: picked on the start screen for the next table; the host can change it in the lobby
+function chooseTier(n) {
+  setTierPick(n);
+  const st = table && table.state;
+  if (st && st.phase === 'lobby' && isHost(st) && !st.test) patch({ botLvl: n });
+}
+for (const b of document.querySelectorAll('.tpick button')) b.addEventListener('click', () => chooseTier(Number(b.dataset.t)));
+setTierPick(tierPick());
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
 const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
@@ -1396,6 +1480,8 @@ if (stage) {
   $('envSel').value = env;
   stage.setEnv($('envSel').value);
   $('envSel').addEventListener('change', e => { stage.setEnv(e.target.value); store.set('env', e.target.value); });
+  applyBack();
+  if ($('backSel')) $('backSel').addEventListener('change', e => { store.set('back', e.target.value); applyBack(); });
 }
 // keyboard: left and right arrows walk the hand, Enter discards the chosen tile
 window.addEventListener('keydown', e => {
@@ -1420,6 +1506,7 @@ $('code').value = store.get('code') || '';
 $('practiceBtn').addEventListener('click', () => {
   const st = G.newTable('SOLO', uid, variant()), bots = Number($('botsN').value) || 3;
   st.born = Date.now();   // tells one solo table's hands apart from the next one's, for progress
+  st.botLvl = tierPick();
   st.seats[0] = { uid, name: nick(), bot: false };
   const spots = bots === 1 ? [2] : bots === 2 ? [1, 3] : [1, 2, 3];
   for (const i of spots) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
@@ -1456,6 +1543,7 @@ async function newGame() {
   const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
   const st = G.newTable(code, uid, variant());
   st.born = Date.now();
+  st.botLvl = tierPick();
   st.seats[0] = { uid, name: nick(), bot: false };
   try { const ref = db.doc('tables/' + code); await ref.set(st); openTable(ref, st); }
   catch (e) { toast('Could not create a table. You need permission to contribute to this page.'); }
@@ -1485,17 +1573,26 @@ $('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').
 // My journey: the ladder, where you stand, and what the next level asks for
 function renderJourney() {
   const p = PR.load(), now = PR.rung(p.level || 1), step = PR.nextStep(p);
-  $('jTitle').textContent = now.title;
-  $('jRealm').textContent = 'Level ' + now.n + ' of 10 · ' + now.realm + ' realm';
+  $('jTitle').textContent = PR.titleOf(p);
+  $('jRealm').replaceChildren(document.createTextNode('Level ' + now.n + ' of 10 · ' + now.realm + ' realm'),
+    ...(p.rankedEligible ? [h('span', { className: 'jbadge', textContent: 'Ranked Eligible' })] : []));
   const stat = (v, l) => h('div', {}, h('b', { textContent: String(v) }), h('span', { textContent: l }));
   $('jStats').replaceChildren(stat(p.games, 'Games played'), stat(p.mp, 'Mastery points'), stat(p.wins, 'Wins'));
+  const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase) || table.local && table.state.phase === 'over';
+  const kids = [];
   if (step) {
     const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    $('jNext').replaceChildren(
-      h('div', { className: 't' }, h('b', { textContent: 'Next: ' + step.rung.title }), h('span', { textContent: step.gamesLeft ? step.gamesLeft + ' games to go' : 'Games done' })),
+    kids.push(h('div', { className: 't' }, h('b', { textContent: 'Next: ' + step.rung.title }), h('span', { textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games` : 'Games done' })),
       h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
       h('div', { className: 't' }, h('span', { textContent: 'Test: ' + step.rung.test }), h('span', { textContent: step.status })));
-  } else $('jNext').replaceChildren(h('div', { className: 't' }, h('b', { textContent: 'You have reached the top of the ladder.' })));
+  } else kids.push(h('div', { className: 't' }, h('b', { textContent: 'You have reached the top of the ladder.' }), h('span', { textContent: 'A star every ' + PR.STAR_GAMES + ' games' })));
+  // tests are taken between games only, never mid-hand
+  const t = PR.offerableTest(p), live = p.series, sk = PR.skillOffer(p);
+  const acts = h('div', { className: 'jacts' });
+  if (live || t) acts.append(h('button', { className: 'go', textContent: live ? 'Continue the ' + live.title : 'Take the ' + t.title, disabled: !between, onclick: takeWaitingTest }));
+  if (sk && !(live && live.id !== 'skill')) acts.append(h('button', { textContent: live && live.id === 'skill' ? 'Continue the Skill check' : 'Skill check: ' + sk.test, title: 'Opens ranked play without raising your Level', disabled: !between, onclick: () => startTest(sk) }));
+  if (acts.children.length) { kids.push(acts); if (!between) kids.push(h('div', { className: 't' }, h('span', { textContent: 'Tests start between games.' }))); }
+  $('jNext').replaceChildren(...kids);
   let realm = '';
   $('jLadder').replaceChildren(...PR.LADDER.map(r => {
     const cls = (r.n < now.n ? 'done' : r.n === now.n ? 'now' : '') + (r.realm !== realm && r.n > 1 ? ' realm' : '');
@@ -1505,13 +1602,17 @@ function renderJourney() {
       h('span', { className: 'nm' }, h('b', { textContent: r.title }), h('span', { textContent: r.n === 1 ? r.realm + ' realm' : r.test })),
       h('span', { className: 'st', textContent: st }));
   }));
-  const mile = [['Wins against bots', p.botWins], ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
+  const wins = [1, 2, 3, 4].map(n => [PR.tierPlural(n), p.winsBy[n] || 0]).filter(([, v]) => v);
+  const mile = [...wins.map(([l, v]) => ['Wins against ' + l, v]), ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
   $('jMile').replaceChildren(...mile.map(([l, v]) => h('span', { textContent: l + ': ' + v })));
+  $('jUnl').replaceChildren(...PR.UNLOCKS.map(u => h('span', { className: PR.unlocked(p, u.id) ? 'on' : '', textContent: (PR.unlocked(p, u.id) ? '' : '🔒 ') + u.name + (PR.unlocked(p, u.id) ? '' : ' · ' + PR.rung(u.at).title) })));
 }
 // (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
 if ($('journeyBtn') && $('journey')) {
   $('journeyBtn').addEventListener('click', () => { try { renderJourney(); } catch (e) { /* keep the menu working */ } $('journey').hidden = !$('journey').hidden; });
   $('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
+  if ($('testCard')) $('testCard').addEventListener('click', takeWaitingTest);
+  refreshOffers();
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
 }
 {
@@ -1597,12 +1698,12 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 
 (async () => {
   const c = window.claude;
-  const offline = () => { $('netNote').textContent = 'Let’s play starts a game against bots.'; };
+  const offline = () => { $('netNote').textContent = 'Let’s play starts a game against House Players.'; };
   if (!c || !c.use) {
     import('./install.js').then(x => x.setupInstall()).catch(() => {});
     // the public website: Firebase, if this copy of the site has been given its setup keys
     const cfg = await import('./firebase-config.js').then(x => x.default).catch(() => null);
-    if (!cfg || !cfg.apiKey) { $('netNote').textContent = 'Let’s play starts a game against bots.'; return; }
+    if (!cfg || !cfg.apiKey) { $('netNote').textContent = 'Let’s play starts a game against House Players.'; return; }
     try {
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);

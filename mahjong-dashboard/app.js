@@ -349,9 +349,9 @@ function draw() {
   // gameplay
   const hpd = bs.map(() => 0); for (const e of hands) { const i = bucketOf(bs, e.at); if (i >= 0) hpd[i]++; }
   card($('cHands'), { title: `Hands per ${per}`, hint: 'Finished hands, wins and draws', table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Hands'], rows: labels.map((l, i) => [l, hpd[i]]) } }, hands.length ? columnChart(labels, hpd, C[1], ' hands') : null);
-  const win = [{ label: 'Player won', value: hands.filter(e => e.d.winner === 'human').length }, { label: 'Bot won', value: hands.filter(e => e.d.winner === 'bot').length }, { label: 'Draw', value: hands.filter(e => e.d.draw).length }];
+  const win = [{ label: 'Player won', value: hands.filter(e => e.d.winner === 'human').length }, { label: 'House Player won', value: hands.filter(e => e.d.winner === 'bot').length }, { label: 'Draw', value: hands.filter(e => e.d.draw).length }];
   card($('cWinner'), { title: 'Who wins', hint: 'Share of finished hands', table: { cols: ['', 'Hands'], rows: win.map(r => [r.label, r.value]) } }, hands.length ? barList(win, C[1], share(win)) : null);
-  const tbl = countBy(games, e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ bots' : ''}`.trim() : `Solo vs ${e.d.bots} bot${e.d.bots === 1 ? '' : 's'}`);
+  const tbl = countBy(games, e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ House Players' : ''}`.trim() : `Solo vs ${e.d.bots} House Player${e.d.bots === 1 ? '' : 's'}`);
   card($('cTable'), { title: 'Tables', hint: 'Who sat down to each game', table: { cols: ['', 'Games'], rows: tbl.map(r => [r.label, r.value]) } }, games.length ? barList(top(tbl), C[1], share(tbl)) : null);
   const sum = k2 => hands.reduce((a, e) => a + (e.d[k2] || 0), 0);
   const calls = [{ label: 'Chow (run)', value: sum('chow') }, { label: 'Pung (3 of a kind)', value: sum('pung') }, { label: 'Kong (4 of a kind)', value: sum('kong') }];
@@ -388,7 +388,7 @@ function draw() {
   const recent = [...events].sort((a, b) => b.at - a.at).slice(0, 60);
   const summary = e => { const d = e.d || {}; switch (e.t) {
     case 'session': return `${d.kind} · ${d.os} ${d.browser}${d.app ? ' · app' : ''} · ${d.newUser ? 'new' : 'visit ' + d.visits} · ${(d.loadMs / 1000).toFixed(1)} s load`;
-    case 'game': return d.online ? `${d.humans} friends${d.bots ? ' + ' + d.bots + ' bots' : ''}` : `solo vs ${d.bots} bots`;
+    case 'game': return d.online ? `${d.humans} friends${d.bots ? ' + ' + d.bots + ' House Players' : ''}` : `solo vs ${d.bots} House Players`;
     case 'hand': return d.draw ? `draw · ${d.secs}s` : `${d.winner} won · ${d.fan} fan · ${d.pts} pts${d.self ? ' · self-drawn' : ''} · ${d.secs}s`;
     case 'perf': return `${d.fps} fps (low ${d.low}) · ${d.os} ${d.browser}`;
     case 'error': return `${d.msg} @ ${d.where}`;
@@ -406,7 +406,7 @@ function drawLive() {
   el.append(h('div', { className: 'hint', textContent: 'Each row is one table, reported by its host' }));
   if (!tables.length) { el.append(h('div', { className: 'empty', textContent: 'Nobody is playing right now.' })); return; }
   const phase = { lobby: 'Seating', play: 'Playing', claim: 'Calling', over: 'Hand over' };
-  el.append(dataTable(['Table', 'Status', 'Players', 'Bots', 'Hand', 'Tiles left', 'Seen'],
+  el.append(dataTable(['Table', 'Status', 'Players', 'House Players', 'Hand', 'Tiles left', 'Seen'],
     tables.sort((a, b) => b.at - a.at).map((x, i) => ['Table ' + (i + 1), phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago'])));
 }
 

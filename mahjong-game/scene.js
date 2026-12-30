@@ -176,6 +176,7 @@ export class Stage {
     const jadeTex = loader.load('rooms/jade.jpg'); jadeTex.encoding = T.sRGBEncoding; jadeTex.wrapS = jadeTex.wrapT = T.RepeatWrapping; jadeTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     this.ivoryMat = new T.MeshStandardMaterial({ color: new T.Color(0xece0c4).convertSRGBToLinear(), roughness: 0.4, metalness: 0, envMapIntensity: 0 });
     this.jadeMat = new T.MeshStandardMaterial({ map: jadeTex, color: 0xffffff, vertexColors: true, roughness: 0.14, metalness: 0, envMapIntensity: 0 });
+    this.jadeTex = jadeTex;
 
     preloadFaces();
     this.ray = new T.Raycaster(); this.v2 = new T.Vector2(); this.v3 = new T.Vector3();
@@ -451,12 +452,16 @@ export class Stage {
     }
     const art = this._plateImg.complete && this._plateImg.naturalWidth ? this._plateImg : null;
     const p = pl.info, img = p.av && !p.av.hidden ? p.av.querySelector('img') : null, src = img && img.complete && img.naturalWidth ? img.src : '';
-    const key = [!!art, p.name, p.score, p.title || '', p.turn, src.length, src.slice(-24)].join('|');
+    const key = [!!art, p.name, p.score, p.title || '', p.realm || '', !!p.gold, p.turn, src.length, src.slice(-24)].join('|');
     if (key === pl.key) return;
     pl.key = key;
     const g = pl.c.getContext('2d'), W2 = pl.c.width, H2 = pl.c.height, cx = 681 * W2 / 1400;
     g.clearRect(0, 0, W2, H2);
     if (art) g.drawImage(art, 0, 0, W2, H2); else { g.fillStyle = '#1b4a39'; g.fillRect(0, 0, W2, H2); }
+    if (p.gold) {   // Jade Dragon: the same card, washed in gold (the owner's art underneath keeps its carving)
+      g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = '#c9a03a'; g.fillRect(0, 0, W2, H2);
+      g.globalCompositeOperation = 'soft-light'; g.fillStyle = 'rgba(255,214,120,.45)'; g.fillRect(0, 0, W2, H2); g.restore();
+    }
     if (p.turn) {   // whose turn: a soft warm light across the card
       const gl = g.createRadialGradient(W2 / 2, H2 / 2, 30, W2 / 2, H2 / 2, W2 * 0.55); gl.addColorStop(0, 'rgba(255,226,150,.20)'); gl.addColorStop(1, 'rgba(255,226,150,0)');
       g.fillStyle = gl; g.fillRect(0, 0, W2, H2);
@@ -482,13 +487,13 @@ export class Stage {
     g.textBaseline = 'alphabetic';
     let fs = 132; const face = s => `${s}px Marcellus, "Cormorant Garamond", Georgia, serif`;
     g.font = face(fs); while (g.measureText(p.name).width > 980 && fs > 60) { fs -= 2; g.font = face(fs); }
-    emboss(p.name, cx, 322, '#efe6cb');
+    emboss(p.name, cx, 322, p.gold ? '#3b2707' : '#efe6cb');
     // points, inside the card's gold frame
     // with the player's level in front when we know it ("BAMBOO · 150 POINTS")
     const sc = (p.title ? p.title.toUpperCase() + ' · ' : '') + String(p.score).replace('-', '−') + (Math.abs(p.score) === 1 ? ' POINT' : ' POINTS');
     let ps = 46; g.font = `700 ${ps}px "DM Sans", "Helvetica Neue", Arial, sans-serif`;
     while (g.measureText(sc).width > (p.title ? 340 : 300) && ps > 22) { ps -= 2; g.font = `700 ${ps}px "DM Sans", "Helvetica Neue", Arial, sans-serif`; }
-    g.textBaseline = 'middle'; emboss(sc, cx, 397, '#ddc996');
+    g.textBaseline = 'middle'; emboss(sc, cx, 397, p.gold ? '#4a3208' : p.title ? (REALM_INK[p.realm] || '#ddc996') : '#ddc996');
     pl.t.needsUpdate = true;
   }
   _hitPlate(e) {
@@ -948,6 +953,36 @@ export class Stage {
     c.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; this.dragId = null; down = null; });
   }
 
+  // ---------- tile backs (unlocked by Level) ----------
+  // Jade is the owner's own stone; the others are that same stone in grey, tinted, so the grain stays his.
+  setBack(id) {
+    const tint = BACKS[id];
+    this.backId = tint ? id : 'jade';
+    if (!tint) { this.jadeMat.map = this.jadeTex; this.jadeMat.color.set(0xffffff); this.jadeMat.needsUpdate = true; return; }
+    const apply = () => {
+      if (this.backId !== id) return;
+      if (!this._greyTex) {
+        const img = this.jadeTex.image, c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+        let lo = 255, hi = 0;
+        for (let i = 0; i < px.length; i += 4) { const v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; if (v < lo) lo = v; if (v > hi) hi = v; }
+        for (let i = 0; i < px.length; i += 4) { const v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; px[i] = px[i + 1] = px[i + 2] = 255 * (0.5 + 0.5 * (v - lo) / Math.max(1, hi - lo)); }
+        g.putImageData(d, 0, 0);
+        const t = new T.CanvasTexture(c);
+        t.encoding = this.jadeTex.encoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = this.jadeTex.anisotropy;
+        t.repeat.copy(this.jadeTex.repeat); t.offset.copy(this.jadeTex.offset);
+        this._greyTex = t;
+      }
+      this.jadeMat.map = this._greyTex;
+      this.jadeMat.color.set(tint).convertSRGBToLinear();
+      this.jadeMat.needsUpdate = true;
+    };
+    const img = this.jadeTex.image;
+    if (img && img.width) apply(); else { const t0 = setInterval(() => { const im = this.jadeTex.image; if (im && im.width) { clearInterval(t0); apply(); } }, 200); }
+  }
+
   // ---------- rooms ----------
   setEnv(name) {
     if (this.env) {
@@ -961,6 +996,10 @@ export class Stage {
     this.scene.environment = null;
   }
 }
+
+// the level line on a player's own nameplate takes the colour of their realm
+const REALM_INK = { Earth: '#e2b27c', Animal: '#e6e9ee', Mystical: '#a9ecc4' };
+const BACKS = { rose: 0xecaab6, lapis: 0x5c80d6, onyx: 0x5c5e68, cinnabar: 0xd6543e, imperial: 0x28b969 };
 
 // ---------- photographic rooms ----------
 // Each room is the owner's photograph wrapped around the table as a panorama (with a mirrored copy behind,

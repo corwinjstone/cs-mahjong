@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Mahjong">
 <meta name="theme-color" content="#082a20">
 <link rel="apple-touch-icon" href="brand/icon180.png">
-<meta name="claude:search" content="A 3D multiplayer Mahjong table for two to four players on separate phones or computers. Players create or join a table with a code, take a seat, and play classic Mahjong with ivory and jade tiles from a first-person seat view. Three rooms to sit in: a café, a kitchen and a backyard. Includes practice against bots.">
+<meta name="claude:search" content="A 3D multiplayer Mahjong table for two to four players on separate phones or computers. Players create or join a table with a code, take a seat, and play classic Mahjong with ivory and jade tiles from a first-person seat view. Three rooms to sit in: a café, a kitchen and a backyard. Includes practice against House Players.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Oswald:wght@500;600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -237,7 +237,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <p class="code" id="invCode"></p>
     <p class="hint2" id="invHint">Send this link by text or email. It opens the game with your table code filled in.</p>
     <div class="ib"><button class="go" id="invCopy">Copy invite link</button><button id="invShare" hidden>Share access</button></div>
-    <button id="invBot" hidden>Seat a bot here instead</button>
+    <button id="invBot" hidden>Seat a House Player here instead</button>
     <p class="note" id="invNote"></p>
   </div>
 </aside>
@@ -264,6 +264,9 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <option value="kitchen">Kitchen</option>
     <option value="backyard">Backyard</option>
   </select>
+  <div class="hd">Tile back</div>
+  <label for="backSel" hidden>Tile back</label>
+  <select id="backSel" aria-label="Tile back"></select>
   <div class="hd">Version</div>
   <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
   <p class="mnote" id="menuVerNote"></p>
@@ -612,6 +615,9 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #home > *{grid-column:1 / -1;justify-self:center}
  #home .vpick{grid-column:1;margin:0;justify-self:end} #home .vpick button{min-height:30px;padding:2px 14px;font-size:13px}
  #home .playbtn{grid-column:2;width:min(300px,34vw);justify-self:start}
+ #home:has(.tpick){grid-template-columns:auto auto auto}
+ #home .tpick{grid-column:2;grid-row:2;margin:0;justify-self:center} #home .tpick button{min-height:30px;padding:2px 9px;font-size:12px}
+ #home:has(.tpick) .playbtn{grid-column:3;grid-row:2;width:min(220px,26vw)} #home:has(.tpick) .vpick:not(.tpick){grid-row:2}
  #home .plaque{width:min(560px,125vh)}
 }
 
@@ -636,12 +642,14 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Tap to type" autocomplete="nickname"></div>
     </div>
     <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
+    <div class="vpick tpick" id="homeTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div>
     <button class="playbtn" id="createBtn">Let’s play</button>
+    <button class="codelnk testcard" id="testCard" hidden></button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
     <button class="codelnk" id="haveCode" aria-expanded="false" aria-controls="codeRow">Have a table code?</button>
     <div class="coderow" id="codeRow" hidden><input id="code" maxlength="4" placeholder="CODE" aria-label="Table code" autocapitalize="characters"><button id="joinBtn" disabled>Join</button></div>
     <p class="net" id="netNote"></p>
-    <div hidden><button id="practiceBtn" tabindex="-1">Practice</button><select id="botsN" tabindex="-1"><option value="3">3 bots</option></select></div>
+    <div hidden><button id="practiceBtn" tabindex="-1">Practice</button><select id="botsN" tabindex="-1"><option value="3">3 House Players</option></select></div>
   </section>
 </div>
 </div>
@@ -700,6 +708,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
     <div class="lb2"><button id="copyCode" class="cp go">Copy invite link</button><button id="lobShare" class="cp" hidden>Share access</button></div>
   </div>
   <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
+  <div class="verrow tierrow"><span class="il">House Players</span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
   <div id="seats"></div>
   <div class="row"><button class="deco hot" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
@@ -895,7 +904,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #result .prog .bar,#journey .bar{flex:0 1 110px;height:6px;border-radius:4px;background:rgba(246,241,228,.16);overflow:hidden;min-width:50px}
 #result .prog .bar i,#journey .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fae80,#e2c27a)}
 #result .prog .cnt{opacity:.8}
-@media (max-height:560px){#result .prog{gap:1px;font-size:11px}#result .prog .lvup{font-size:12px;padding:1px 0}#result .prog .lv{gap:6px;flex-wrap:nowrap}#result .prog .lv b{font-size:12px}#result .prog .cnt{display:none}#result .prog .bar{flex-basis:70px}#result .prog .mp{white-space:nowrap}#result .prog .lvup~.lv{display:none}#result .prog .lvup span{display:none}}
+@media (max-height:560px){#result .prog{gap:1px;font-size:11px}#result .prog .lvup{font-size:12px;padding:1px 0}#result .prog .lv{gap:6px;flex-wrap:nowrap}#result .prog .lv b{font-size:12px}#result .prog .cnt{display:none}#result .prog .bar{flex-basis:70px}#result .prog .mp{white-space:nowrap}#result .prog .lvup~.lv{display:none}#result .prog .lvup span{display:none}#result .prog .offer~*{display:none}#result .prog:has(.offer) .bar,#result .prog:has(.offer) .lv b,#result .prog .offer i{display:none}#result .prog .offer button i{display:none}}
 @keyframes lvup{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){#result .prog .lvup{animation:none}}
 #journey{width:min(560px,calc(100vw - 32px))}
@@ -918,6 +927,28 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #journey .jladder li.realm{margin-top:6px}
 #journey .jmile{display:flex;flex-wrap:wrap;gap:6px}
 #journey .jmile span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px}
+/* House Player tiers, test offers and the badge dot */
+.tpick button{white-space:nowrap}
+#home .tpick{margin-top:-.4vh} #home .tpick button{min-height:30px;padding:2px 10px;font-size:12.5px}
+#lobby .tierrow .tpick button{min-height:30px;padding:2px 8px;font-size:12.5px}
+#lobby .tierrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex-wrap:nowrap} #lobby .tierrow .il{white-space:nowrap}
+@media (min-height:501px) and (max-height:820px){#lobby{gap:9px} #lobby .cell{min-height:52px;padding-top:4px;padding-bottom:4px} #lobby .invite{padding:8px 12px 10px} #lobby .invite .big{font-size:36px}}
+#home .testcard{color:#f3d891;border:1px solid rgba(216,183,106,.7);border-radius:999px;padding:4px 14px;background:rgba(6,30,26,.6);text-decoration:none}
+#menuBtn.dot::after,#journeyBtn.dot::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e0493c;box-shadow:0 0 0 2px rgba(10,20,16,.85)}
+#menuBtn,#journeyBtn{position:relative}
+#result .prog .tst{font-weight:700;color:#f3d891} #result .prog .tst.over{color:#e9b7a8}
+#result .prog .unl{color:#bfe8d3;font-size:12px}
+#result .prog .offer{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:nowrap;margin-top:2px;padding:4px 6px 4px 12px;border:1px solid rgba(216,183,106,.7);border-radius:999px;background:rgba(216,183,106,.12)}
+#result .prog .offer span{flex:1;text-align:left;white-space:nowrap}
+#result .prog .offer span{font:13px var(--display);letter-spacing:.06em;color:#f3d891}
+#result .prog .offer button{min-height:28px;padding:2px 12px;font-size:12.5px;white-space:nowrap}
+#result .prog .offer i{font-style:normal}
+@media (max-height:560px){#result .prog .offer{padding:1px 3px 1px 8px;gap:4px;max-width:100%;box-sizing:border-box}#result .prog .offer span{font-size:11px;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#result .prog .offer button{min-height:22px;padding:0 7px;font-size:11px}}
+#journey .jbadge{margin-left:8px;padding:2px 10px;border-radius:999px;background:var(--jade);color:#04150f;font-weight:700;font-size:12px}
+#journey .jacts{display:flex;flex-wrap:wrap;gap:8px}
+#journey .jacts button{min-height:34px;padding:4px 12px;font-size:13px}
+#journey .jk2{font:12px var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--jade)}
+#journey .junl span{opacity:.6} #journey .junl span.on{opacity:1;border-color:rgba(216,183,106,.7);color:var(--gold)}
 #rules{width:min(520px,calc(100vw - 32px))} #rules ul{margin:0;padding-left:18px;display:grid;gap:6px}
 
 /* ---- win card on a phone turned sideways: two columns (winning hand 70%, scores 30%), Deal across the bottom ---- */
@@ -986,7 +1017,7 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 
 /* lobby on a phone turned sideways: invite code on the left, seats and Deal on the right, all on screen */
 @media (max-height:500px) and (orientation:landscape){
- #lobby{width:min(860px,calc(100vw - 24px));top:calc(50% + 26px);max-height:calc(100% - 64px);display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr auto auto;column-gap:16px;row-gap:8px;padding:12px 14px;align-items:start}
+ #lobby{width:min(860px,calc(100vw - 24px));top:calc(50% + 26px);max-height:calc(100% - 64px);display:grid!important;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr auto auto auto;column-gap:16px;row-gap:8px;padding:12px 14px;align-items:start}
  #lobby[hidden]{display:none!important}
  #lobby .lobback{grid-column:1;grid-row:1;margin:0;justify-self:start}
  #lobby .invite{grid-column:1;grid-row:2;padding:10px 10px 12px;align-self:stretch;justify-content:center}
@@ -996,7 +1027,10 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
  #seats .cell{min-height:44px;padding-top:4px;padding-bottom:4px}
  #lobby > .row{grid-column:2;grid-row:3;margin:0}
  #lobby > .row .deco{min-height:46px}
- #lobby .note{grid-column:1 / -1;grid-row:4;margin:0}
+ #lobby .tierrow{grid-row:4} #lobby .tierrow .tpick button{padding:2px 8px;font-size:12px}
+ #lobby:has(.tierrow) #seats{grid-row:1 / 4} #lobby:has(.tierrow) > .row{grid-row:4}
+ #lobby .invite{padding-top:6px;padding-bottom:8px}
+ #lobby .note{grid-column:1 / -1;grid-row:5;margin:0}
  #lobby .note:empty{display:none}
 }
 
@@ -1337,6 +1371,8 @@ b.pn{font-weight:700;color:#fff3cf}
   <div class="jnext" id="jNext"></div>
   <ol class="jladder" id="jLadder"></ol>
   <div class="jmile" id="jMile"></div>
+  <div class="jk2">Unlocks</div>
+  <div class="jmile junl" id="jUnl"></div>
   <p class="mnote">Progress is saved on this device for now. Free accounts that carry it to your other devices are coming.</p>
   <div class="row"><button id="journeyClose">Close</button></div>
 </section>
