@@ -261,6 +261,7 @@ export class Stage {
           u.arcD0 = Math.max(0.05, Math.hypot(cur.x - to.p.x, cur.z - to.p.z)); u.arcH = 0.62;
         } else u.arcH = 0;
       }
+      if (!u.placed || Math.abs(u.tp.x - to.p.x) > 0.01 || Math.abs(u.tp.y - to.p.y) > 0.01 || Math.abs(u.tp.z - to.p.z) > 0.01) this.lastMoveAt = performance.now();
       u.tp.copy(to.p); u.tq.copy(to.q); u.owner = to.owner;
       if (u.hidden !== to.hidden) {
         u.hidden = to.hidden;
@@ -268,7 +269,7 @@ export class Stage {
         u.face.geometry = to.hidden ? this.flatGeo : this.faceGeo;
       }
       if (!u.placed) {
-        u.arcH = 0; u.placed = true;
+        u.arcH = 0; u.placed = true; if (u.rest) u.rest.set(NaN, NaN, NaN);
         if (to.owner === -1 && !this.reduceMotion) {
           // a fresh tile for the wall falls from above, tumbling a little, one after another (bottom layer first)
           const k = drops++;
@@ -800,9 +801,12 @@ export class Stage {
     }
     const m = 1 - Math.exp(-dt * 13);
     const now = performance.now();
+    let moving = 0;
     for (const g of this.tiles.values()) {
-      if (g.userData.wait) { if (now < g.userData.wait || !g.userData.placed) continue; g.userData.wait = 0; g.visible = true; }
+      if (g.userData.wait) { if (g.userData.placed) moving++; if (now < g.userData.wait || !g.userData.placed) continue; g.userData.wait = 0; g.visible = true; }
       if (!g.visible) continue;
+      // a tile already resting where it belongs needs no work this frame
+      if (g.userData.rest && g.userData.id !== this.dragId && g.userData.rest.equals(g.userData.tp) && g.userData.restQ.equals(g.userData.tq)) continue;
       const dragging = g.userData.id === this.dragId;
       const u = g.userData, lp = u.lp || (u.lp = g.position.clone());
       if (dragging) { g.position.lerp(this.dragPos, 1 - Math.exp(-dt * 30)); lp.copy(g.position); u.arcH = 0; }
@@ -815,6 +819,22 @@ export class Stage {
         g.position.copy(lp); g.position.y += lift;
       }
       g.quaternion.slerp(u.tq, m);
+      // close enough: land exactly and rest (the driver waits for tiles in flight before the next move)
+      const dx = lp.x - u.tp.x, dy = lp.y - u.tp.y, dz = lp.z - u.tp.z;
+      if (!dragging && !u.arcH && dx * dx + dy * dy + dz * dz < 0.0001 && Math.abs(g.quaternion.dot(u.tq)) > 0.99998) {
+        lp.copy(u.tp); g.position.copy(u.tp); g.quaternion.copy(u.tq);
+        (u.rest || (u.rest = u.tp.clone())).copy(u.tp); (u.restQ || (u.restQ = u.tq.clone())).copy(u.tq);
+      } else { if (u.rest) u.rest.set(NaN, NaN, NaN); if (!dragging) moving++; }
+    }
+    this.moving = moving;
+    if (moving) this.lastMoveAt = now;
+    // shadows are the heaviest part of a frame: redraw them only while tiles are moving (and a couple of times
+    // a second besides, so a room or light change is never missed); resting tiles keep the shadows they have
+    const sm = this.renderer.shadowMap;
+    if (sm) {
+      sm.autoUpdate = false;
+      this._sf = (this._sf || 0) + 1;
+      if (moving || this.dragId != null || now - (this.lastMoveAt || 0) < 500 || this._sf % 30 === 0) sm.needsUpdate = true;
     }
     if (this.water) { this.water.offset.x = t * 0.000012; this.water.offset.y = t * 0.000008; }
     this.renderer.render(this.scene, this.cam);
@@ -952,6 +972,9 @@ export class Stage {
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; this.dragId = null; down = null; });
   }
+
+  // are tiles still in flight (or about to be)? A short settle gap keeps one move's motion from overlapping the next.
+  busy() { return performance.now() - (this.lastMoveAt || 0) < 140; }
 
   // ---------- tile backs (unlocked by Level) ----------
   // Jade is the owner's own stone; the others are that same stone in grey, tinted, so the grain stays his.

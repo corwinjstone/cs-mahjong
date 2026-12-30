@@ -1398,17 +1398,20 @@ function drive() {
   const t = table, st = t && t.state;
   if (!st || st.phase === 'lobby' || st.phase === 'over') return;
   const el = performance.now() - nAt, me = mySeat(st), host = isHost(st);
+  // one thing at a time: the next House Player move waits for the tiles from the last one to land, so flights
+  // never pile up (lighter on the device). Never more than 3 s, and not at all when the page can't draw.
+  const calm = el > 3000 || document.hidden || !stage || !stage.busy || stage.busy() !== true;
   if (st.phase === 'play') {
     const p = st.seats[st.turn];
     // if the host has gone quiet for 9 s, any seated player moves the bot instead
-    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && performance.now() > tourUntil) || (me >= 0 && el > TAKEOVER))) {
+    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && calm && performance.now() > tourUntil) || (me >= 0 && el > TAKEOVER))) {
       const n = st.n;
       commit(d => (d.n !== n || d.phase !== 'play' ? false : G.act(d, d.turn, G.botTurn(d, d.turn))));
     }
   } else if (st.phase === 'charleston') {
     const ch = st.ch, notes = st.active.some(s => !st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] && chPick(st, s) : !(s in ch.votes) && chVoted(st, s)));
     if (notes && (host || (me >= 0 && el > 1200))) { const n = st.n; commit(d => (d.n !== n ? false : chApply(d))); return; }
-    if (!(host && el > 700) && !(me >= 0 && el > TAKEOVER)) return;
+    if (!(host && el > 700 && calm) && !(me >= 0 && el > TAKEOVER)) return;
     const bot = st.active.find(s => st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes)));
     if (bot == null) return;
     const n = st.n;
@@ -1425,14 +1428,14 @@ function drive() {
     const winCalled = humans.some(s => answered(s) && st.claims[s].type === 'win');
     const allIn = humans.every(answered) || (winCalled && humans.every(s => answered(s) || !(G.claimOptions(st, +s) || {}).win));
     const wait = humans.length ? G.CLAIM_MS : 900;
-    if ((host && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
+    if ((host && calm && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
       const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
     }
     const left = Math.max(0, Math.ceil((G.CLAIM_MS - el) / 1000)) + ' s';
     for (const id of ['count', 'count2']) { const c = $(id); if (c) c.textContent = left; }
   }
 }
-setInterval(drive, 300);
+setInterval(drive, 150);   // checked often so the wait for tiles to land adds almost nothing to the pace
 
 // ---------- controls ----------
 if (stage) stage.freeRect = () => {
