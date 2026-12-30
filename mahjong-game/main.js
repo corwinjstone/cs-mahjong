@@ -551,10 +551,12 @@ function progressInfo(st, me) {
 }
 // a table with other people at it: tests are never pushed there (only the badge dot)
 const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
+// each level's emblem is one of the owner's tile faces: 1 Dot, 2 Bam, a flower, the bird (Animal realm), then the three dragons
+const LEVEL_FACE = [0, 10, 34, 9, 9, 9, 9, 33, 31, 32];
 function renderProgress(st, me) {
   const el = $('resProg');
   if (!el) return;
-  if (me < 0 || st.code === 'DEMO') { el.hidden = true; return; }
+  if (me < 0 || st.code === 'DEMO') { $('resProgPan').hidden = true; return; }
   const key = st.code + '|' + (st.born || '') + '|' + st.handNo + '|' + (st.code === 'SOLO' && !st.born ? st.n : '');
   const got = PR.record(key, progressInfo(st, me));
   const p = got ? got.p : PR.load(), step = PR.nextStep(p), title = PR.titleOf(p);
@@ -568,26 +570,34 @@ function renderProgress(st, me) {
     else kids.push(h('div', { className: 'tst', textContent: `${sr.title}: ${sr.got} of ${sr.need} ${word} · ${sr.left} game${sr.left === 1 ? '' : 's'} left` }));
     if (sr.over && st.test) { delete st.test; if (table && table.state === st) delete table.state.test; }   // the next deal is an ordinary game
   }
-  if (got && got.levelUp) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: 'New level: ' + got.levelUp.title + '!' }), h('span', { textContent: ' · +' + got.earned + ' Mastery points' })));
+  if (got && got.levelUp) kids.push(h('div', { className: 'lvup', textContent: 'New level: ' + got.levelUp.title + '!' }));
   if (got && got.unlocks.length) applyBack();
   if (got && got.unlocks.length) kids.push(h('div', { className: 'unl', textContent: 'Unlocked: ' + got.unlocks.map(u => u.name).join(', ') }));
-  const row = h('div', { className: 'lv' }, h('b', { textContent: title }));
-  if (got && !got.levelUp) row.prepend(h('span', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
+  // level emblem: the owner's own tile art in the jade frame
+  const lv = PR.rung(p.level || 1);
+  const med = h('div', { className: 'med' }, h('div', { className: 'oct' }, faceCanvas(LEVEL_FACE[lv.n - 1])), h('b', { textContent: title }), h('small', { textContent: 'Level ' + lv.n + ' · ' + lv.realm }));
+  const body = [med];
   if (step) {
     const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    row.append(h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
-      h('span', { className: 'cnt', textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games to ${step.rung.title}` : step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
-  } else row.append(h('span', { className: 'cnt', textContent: 'Top of the ladder' }));
-  kids.push(row);
+    body.push(h('div', { className: 'cap', textContent: 'Level progression' }),
+      h('div', { className: 'bar', role: 'progressbar', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
+      step.gamesLeft ? h('div', { className: 'cnt' }, document.createTextNode(`${p.games} / ${step.gamesNeed} games`), h('i', { textContent: ` (${pct}%)` })) : h('div', { className: 'cnt', textContent: step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
+  } else body.push(h('div', { className: 'cap', textContent: 'Top of the ladder' }), h('div', { className: 'bar' }, h('i', { style: 'width:100%' })), h('div', { className: 'cnt', textContent: p.games + ' games played' }));
+  if (got) body.push(h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
+  // the ladder as ten jade diamonds, lit up to the level reached
+  body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
+  if (step) body.push(h('div', { className: 'next full', textContent: 'Next: ' + step.rung.title + (step.gamesLeft ? ` · ${step.gamesLeft} game${step.gamesLeft === 1 ? '' : 's'} remaining` : ' · ' + step.rung.test) }));
+  for (const k of kids) k.classList.add('full');
+  kids.unshift(...body);
   // the offer: a ribbon at the natural pause after a game, never at a table with other people, never at a test table
   const offer = !st.test && !othersHere(st) && PR.offerableTest(p);
   if (offer && !PR.snoozed(p, offer.id)) {
-    kids.push(h('div', { className: 'offer' }, h('span', {}, document.createTextNode(offer.title), h('i', { textContent: ' unlocked' })),
+    kids.push(h('div', { className: 'offer full' }, h('span', {}, document.createTextNode(offer.title), h('i', { textContent: ' unlocked' })),
       h('button', { className: 'go', onclick: () => startTest(offer) }, document.createTextNode('Take it'), h('i', { textContent: ' now' })),
       h('button', { textContent: 'Later', onclick: e => { PR.snooze(offer.id); e.target.closest('.offer').remove(); refreshOffers(); } })));
   }
   el.replaceChildren(...kids);
-  el.hidden = false;
+  $('resProgPan').hidden = false;
   refreshOffers();
 }
 
@@ -643,7 +653,7 @@ function renderResult(st, me) {
   if (sig === resSig) return;
   resSig = sig;
   const r = st.result, row = (a, b, cls) => h('tr', { className: cls || '' }, h('td', { textContent: a }), h('td', { textContent: b }));
-  try { renderProgress(st, me); } catch (e) { const el = $('resProg'); if (el) el.hidden = true; }   // progress never stops the score card
+  try { renderProgress(st, me); } catch (e) { const el = $('resProgPan'); if (el) el.hidden = true; }   // progress never stops the score card
   $('resPts').hidden = !!r.draw;
   if (r.draw) {
     $('resKick').textContent = 'Wall exhausted';
@@ -743,8 +753,18 @@ function fitResult() {
   if (box.hidden) return;
   const colR = box.querySelector('.colR');
   // the score column: compact text only if the normal size doesn't fit its 35%
+  const pans = [...colR.querySelectorAll('.pan')];
+  for (const q of pans) q.style.zoom = '';
   inn.classList.remove('tight');
   if (colR.scrollHeight > colR.clientHeight + 1) inn.classList.add('tight');
+  // side by side with the tiles, the two panels must fit the card's height: scale them down together if they don't
+  // (stacked under the tiles on a tall screen the column simply scrolls)
+  if (getComputedStyle(inn).gridTemplateColumns.split(' ').length > 1) {
+    for (let pass = 0, z = 1; pass < 6 && colR.scrollHeight > colR.clientHeight + 1; pass++) {
+      z = Math.max(0.6, z * (colR.clientHeight / colR.scrollHeight) - 0.01);
+      for (const q of pans) q.style.zoom = z;
+    }
+  }
   // the winning tiles: the largest size that fits the bottom two thirds of the left side
   const set = tw => hand.style.setProperty('--tw', tw + 'px', 'important');
   const over = () => hand.scrollHeight > hand.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1;

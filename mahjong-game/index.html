@@ -28,6 +28,7 @@ button.hot{background:var(--coral);color:#2a0d04;border-color:transparent;font-w
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 [hidden],#lastCard[hidden],#result[hidden],#chance[hidden],#rack[hidden],#rotate[hidden],#installCard[hidden],#updBar[hidden],#namePanel[hidden],#invite[hidden],#lobby[hidden],#intro[hidden],#avDock[hidden],#log[hidden],#menu[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
@@ -895,18 +896,6 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
   #result #resScores{border-spacing:0 5px} #resScores tr:not(.hd) td{padding:6px 10px} #resScores tr.hd td{font-size:12px!important;padding:0 10px!important} #resScores td:nth-child(2),#resScores tr:not(.hd) td:nth-child(2){width:4em;font-size:15px} #resScores tr:not(.hd) td:first-child{font-size:16px} #result .sbox{margin-bottom:28px} #result .dvd{display:none} #result h2{margin-top:0} #resScores td:last-child,#resScores tr:not(.hd) td:last-child{font-size:22px} #result .dealbtn{min-height:50px;font-size:21px}}
 
 /* progress (Phase 1): the strip on the score card and the Journey page */
-#result .prog{display:grid;gap:3px;margin:0;font:12.5px/1.25 var(--body);color:var(--ivory);text-align:center}
-#result .prog .lvup{font:15px var(--display);letter-spacing:.08em;color:#2a1c06;background:linear-gradient(90deg,transparent,#e9cf8a 20%,#f6e2a6 50%,#e9cf8a 80%,transparent);padding:3px 0;animation:lvup 1.2s ease-out}
-#result .prog .lvup b{font-weight:400}
-#result .prog .lv{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
-#result .prog .lv b{font:14px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
-#result .prog .mp{color:var(--jade);font-weight:700}
-#result .prog .bar{flex:0 1 110px;height:6px;border-radius:4px;background:rgba(246,241,228,.16);overflow:hidden;min-width:50px}
-#result .prog .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3fae80,#e2c27a)}
-#result .prog .cnt{opacity:.8}
-@media (max-height:560px){#result .prog{gap:1px;font-size:11px}#result .prog .lvup{font-size:12px;padding:1px 0}#result .prog .lv{gap:6px;flex-wrap:nowrap}#result .prog .lv b{font-size:12px}#result .prog .cnt{display:none}#result .prog .bar{flex-basis:70px}#result .prog .mp{white-space:nowrap}#result .prog .lvup~.lv{display:none}#result .prog .lvup span{display:none}#result .prog .offer~*{display:none}#result .prog:has(.offer) .bar,#result .prog:has(.offer) .lv b,#result .prog .offer i{display:none}#result .prog .offer button i{display:none}}
-@keyframes lvup{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){#result .prog .lvup{animation:none}}
 /* House Player tiers, test offers and the badge dot */
 .tpick button{white-space:nowrap}
 #home .tpick{margin-top:-.4vh} #home .tpick button{min-height:30px;padding:2px 10px;font-size:12.5px}
@@ -916,14 +905,6 @@ button.deco.pass::before{background:linear-gradient(#173f35,#0c2a23)} button.dec
 #home .testcard{color:#f3d891;border:1px solid rgba(216,183,106,.7);border-radius:999px;padding:4px 14px;background:rgba(6,30,26,.6);text-decoration:none}
 #menuBtn.dot::after,#journeyBtn.dot::after{content:'';position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e0493c;box-shadow:0 0 0 2px rgba(10,20,16,.85)}
 #menuBtn,#journeyBtn{position:relative}
-#result .prog .tst{font-weight:700;color:#f3d891} #result .prog .tst.over{color:#e9b7a8}
-#result .prog .unl{color:#bfe8d3;font-size:12px}
-#result .prog .offer{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:nowrap;margin-top:2px;padding:4px 6px 4px 12px;border:1px solid rgba(216,183,106,.7);border-radius:999px;background:rgba(216,183,106,.12)}
-#result .prog .offer span{flex:1;text-align:left;white-space:nowrap}
-#result .prog .offer span{font:13px var(--display);letter-spacing:.06em;color:#f3d891}
-#result .prog .offer button{min-height:28px;padding:2px 12px;font-size:12.5px;white-space:nowrap}
-#result .prog .offer i{font-style:normal}
-@media (max-height:560px){#result .prog .offer{padding:1px 3px 1px 8px;gap:4px;max-width:100%;box-sizing:border-box}#result .prog .offer span{font-size:11px;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#result .prog .offer button{min-height:22px;padding:0 7px;font-size:11px}}
 /* My journey: the Studio dashboard's patterns (header, KPI tiles, cards on a 12-column grid, bar lists, pills, data table) */
 .jpage{position:fixed;inset:0;z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#081c16;color:#efe9d8;font:14px/1.45 var(--body);
   --s1:#122b22;--s2:#173529;--ln:rgba(232,224,200,.12);--ln2:rgba(232,224,200,.22);--t2:#a9b8ae;--t3:#7f9187;--g:#d8b76a;--good:#3fbf6a;--warn:#e0a52c;--bad:#ef6a5e}
@@ -1293,6 +1274,87 @@ b.pn{font-weight:700;color:#fff3cf}
   #review{flex-wrap:nowrap;gap:12px;padding-top:18px} #revSeats{min-width:0} #revSeats,#review .go{gap:6px} #review .go{flex:none}
   #review button{padding:6px 11px;font-size:14px;max-width:112px} #review #revDeal{padding:6px 14px}
 }
+/* =====================================================================================================
+   Score card, right side (Dec 30): two framed panels, as in the owner's mock-up.
+   "Your progress" (level emblem, progression bar, Mastery points) above "This game" (patterns, scores, deal).
+   Built only from the game's own art: brand/frame.png (the jade octagon), ui/btn_frame.png (plaque tabs),
+   ui/chip_gold.png, the owner's tile faces as level emblems, the fret corners and the jade diamonds.
+   ===================================================================================================== */
+#result .colR{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;gap:clamp(16px,3.4vh,34px)!important;justify-content:center}
+#result .colR::before{display:none!important}
+#result .pan{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:clamp(4px,.9vh,11px);min-width:0;
+  padding:clamp(15px,2.5vh,30px) clamp(12px,1.4vw,24px) clamp(8px,1.3vh,18px);
+  background:radial-gradient(120% 70% at 50% 0%,rgba(31,110,78,.55),rgba(5,36,26,.85) 70%);
+  border:2px solid #c9a55a;box-shadow:inset 0 0 0 5px #0c3a2b,inset 0 0 0 6.5px rgba(226,194,122,.55),0 0 0 1px rgba(0,0,0,.4),0 14px 30px rgba(0,0,0,.4)}
+#result .pan>*{flex-shrink:0}
+#result .ptab{position:absolute;left:50%;top:0;transform:translate(-50%,-52%);z-index:2;border:solid transparent;border-width:9px 26px;border-image:url(ui/btn_frame.png) 92 196 fill / 9px 26px stretch;
+  padding:1px 6px;white-space:nowrap;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+#result .ptab span{font:600 clamp(11px,1.5vh,15px)/1 Oswald,var(--display);letter-spacing:.14em;text-transform:uppercase;color:#f3d891;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#result .ptab.gold span{color:#ffe9a6}
+/* progress panel */
+#result .prog{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:clamp(10px,1.2vw,20px);row-gap:clamp(3px,.7vh,8px);align-items:center;color:#f3efe2;font:clamp(11px,1.5vh,14px)/1.3 var(--body)}
+#result .prog>.full{grid-column:1 / -1}
+#result .prog .med{grid-row:span 4;align-self:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+#result .prog .med .oct{position:relative;width:clamp(56px,10vh,112px);aspect-ratio:1;background:url(brand/frame.png) center/contain no-repeat;display:grid;place-items:center;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#result .prog .med canvas{width:47%;height:auto;border-radius:12%;box-shadow:0 2px 0 #1d6b4a,0 4px 8px rgba(0,0,0,.5)}
+#result .prog .med b{font:600 clamp(11px,1.7vh,16px)/1 Oswald,var(--display);letter-spacing:.1em;text-transform:uppercase;color:#f3d891;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap}
+#result .prog .med small{font:500 clamp(8px,1.1vh,11px)/1 Oswald,var(--body);letter-spacing:.14em;text-transform:uppercase;color:#bfe8d3}
+#result .prog .cap{font:500 clamp(10px,1.4vh,14px)/1 Oswald,var(--body);letter-spacing:.12em;text-transform:uppercase;color:#d8b76a}
+#result .prog .bar{position:relative;height:clamp(9px,1.7vh,18px);border-radius:999px;border:1.5px solid #c9a55a;background:#062a1f;box-shadow:inset 0 2px 4px rgba(0,0,0,.6);overflow:hidden}
+#result .prog .bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(180deg,#9ff0c8,#3fbf86 45%,#1f8a5c);box-shadow:0 0 10px rgba(127,224,176,.6);transition:width .9s ease}
+#result .prog .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(6,42,31,.55) calc(10% - 1px) 10%)}
+#result .prog .cnt{color:#e8efe9}
+#result .prog .mp{justify-self:start;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;padding:clamp(3px,.6vh,7px) clamp(12px,1.2vw,20px);background:linear-gradient(90deg,#b8923f,#f6dc93 50%,#b8923f);border:1px solid #f3d891;border-radius:999px;
+  font:600 clamp(11px,1.6vh,16px)/1 Oswald,var(--display);letter-spacing:.06em;text-transform:uppercase;color:#2a1c06;text-shadow:0 1px 0 rgba(255,240,200,.6);box-shadow:0 0 14px rgba(247,221,146,.35),0 2px 4px rgba(0,0,0,.4)}
+#result .prog .track{display:flex;align-items:center;justify-content:space-between;position:relative;padding:0 2px;margin:2px 0}
+#result .prog .track::before{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;transform:translateY(-50%);background:rgba(201,165,90,.55)}
+#result .prog .track i{position:relative;width:clamp(7px,1.2vh,12px);aspect-ratio:1;transform:rotate(45deg);background:#0c3a2b;border:1.5px solid #c9a55a}
+#result .prog .track i.on{background:linear-gradient(135deg,#7fe0b0,#1f8a5c 45%,#0b4d33);box-shadow:0 0 6px rgba(127,224,176,.7)}
+#result .prog .track i.now{transform:rotate(45deg) scale(1.35);border-color:#ffe9a6;box-shadow:0 0 10px rgba(247,221,146,.9)}
+#result .prog .next{color:#cfe3d7;font-size:clamp(10px,1.3vh,13px)}
+#result .prog .lvup{text-align:center;font:600 clamp(12px,1.8vh,17px)/1.2 Oswald,var(--display);letter-spacing:.08em;text-transform:uppercase;color:#2a1c06;padding:4px 0;
+  background:linear-gradient(90deg,transparent,#d8b45c 18%,#f6dc93 50%,#d8b45c 82%,transparent);animation:lvup 1.2s ease-out}
+#result .prog .tst{text-align:center;font-weight:700;color:#f3d891} #result .prog .tst.over{color:#ff8a72}
+#result .prog .unl{text-align:center;color:#bfe8d3;font-size:clamp(10px,1.3vh,13px)}
+#result .prog .offer{display:flex;gap:8px;align-items:center;padding:3px 4px 3px 12px;border:1px solid rgba(201,165,90,.7);border-radius:999px;background:rgba(0,0,0,.22)}
+#result .prog .offer span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 clamp(11px,1.5vh,14px) Oswald,var(--display);letter-spacing:.08em;text-transform:uppercase;color:#f3d891}
+#result .prog .offer i{font-style:normal}
+#result .prog .offer button{min-height:26px;padding:2px 12px;font-size:12px;white-space:nowrap}
+@keyframes lvup{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#result .prog .lvup{animation:none} #result .prog .bar i{transition:none}}
+#result .pprog .pf{width:clamp(14px,1.5vw,22px)!important;height:clamp(14px,1.5vw,22px)!important}
+#result .pprog .prog{margin:0 clamp(4px,.6vw,12px) clamp(2px,.5vh,8px)}
+#result .prog .cnt i{font-style:normal}
+/* game panel: the patterns box keeps its thin gold frame */
+#result .pgame .sbox{padding:clamp(2px,.5vh,8px) clamp(8px,1vw,16px)!important}
+#result .pgame #resItems tr td{font-size:clamp(11px,1.4vh,15px)!important;padding:clamp(3px,.65vh,9px) 4px!important} #result .pgame #resItems tr td:first-child{padding-left:14px!important}
+#result .pgame #resScores tr:not(.hd) td{padding-top:clamp(4px,.95vh,13px)!important;padding-bottom:clamp(4px,.95vh,13px)!important}
+#result .pgame #resSee{min-height:0!important;padding:2px 10px!important;margin:0!important}
+#result .pgame .pts{margin:0!important}
+#result .pgame .sbox{margin:0!important}
+#result .pgame .dealbtn{margin-top:clamp(2px,.8vh,10px)!important}
+/* narrow score column */
+@container (max-width:400px){
+  #result .ptab{border-width:7px 20px;border-image-width:7px 20px}
+  #result .prog .med .oct{width:clamp(50px,9vh,84px)}
+  #result .prog .offer button{padding:2px 8px}
+}
+/* sideways phones: one tight row of progress above a tight game panel */
+@media (max-height:560px){
+  #result .colR{gap:13px!important;padding-top:6px!important}
+  #result .pan{padding:11px 9px 6px;gap:3px;border-width:1.5px;box-shadow:inset 0 0 0 3px #0c3a2b,inset 0 0 0 4px rgba(226,194,122,.5)}
+  #result .ptab{border-width:5px 14px;border-image-width:5px 14px;padding:0 3px} #result .ptab span{font-size:8.5px}
+  #result .prog{grid-template-columns:auto minmax(54px,1fr) auto;column-gap:7px;row-gap:1px;font-size:10px} #result .prog:has(.offer) .cnt{display:none} #result .prog:has(.offer) .bar{grid-row:1 / span 2}
+  #result .prog .med{grid-row:span 2;flex-direction:row;gap:5px} #result .prog .med .oct{width:30px} #result .prog .med small{display:none} #result .prog .med b{font-size:10.5px}
+  #result .prog .cap,#result .prog .track,#result .prog .next{display:none}
+  #result .prog .bar{height:7px;grid-column:2} #result .prog .cnt{grid-column:2;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #result .prog .mp{grid-column:3;grid-row:1 / span 2;align-self:center;padding:3px 7px;font-size:9px;letter-spacing:0}
+  #result .prog .cnt i{display:none} #result .pprog .pf{width:10px!important;height:10px!important} #result .pprog .prog{margin:0 2px}
+  #result .prog .lvup{font-size:10.5px;padding:1px 0} #result .prog .tst,#result .prog .unl{font-size:9.5px}
+  #result .prog .offer{padding:1px 2px 1px 8px;gap:4px} #result .prog .offer span{font-size:9.5px} #result .prog .offer button{min-height:20px;padding:0 7px;font-size:10px} #result .prog .offer button i{display:none}
+  #result .prog:has(.offer) .unl,#result .prog:has(.lvup) .unl{display:none}
+  #result .pgame .dealbtn{margin-top:1px!important}
+}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>
@@ -1314,18 +1376,23 @@ b.pn{font-weight:700;color:#fff3cf}
     <div class="hand" id="resHand" aria-label="Winning hand"></div>
     </div>
     <div class="colR">
+    <div class="pan pprog" id="resProgPan" hidden>
     <span class="pf tl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf tr"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf bl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf br"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+    <div class="ptab gold" aria-hidden="true"><span>Your progress</span></div>
+    <div class="prog" id="resProg"></div>
+    </div>
+    <div class="pan pgame">
+    <span class="pf tl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf tr"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf bl"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="pf br"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 38V2h36M8 38V8h30M14 32V14h16v10h-8v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>
+    <div class="ptab" aria-hidden="true"><span>This game</span></div>
     <div class="sbox">
-      <div class="sorn" aria-hidden="true"><svg><use href="#swirl"/></svg><i></i><svg class="fl"><use href="#swirl"/></svg></div>
       <table id="resItems"></table>
     </div>
     <div class="pts" id="resPts"><div class="pl1"><i aria-hidden="true">★</i><b id="resPtsN"></b><em id="resPtsU">points</em><i aria-hidden="true">★</i></div><span id="resPtsL"></span></div>
-    <div class="prog" id="resProg" hidden></div>
     <table id="resScores"></table>
-    <div class="dvd" aria-hidden="true"></div>
     <button class="dealbtn" id="nextBtn"><svg class="kn l" aria-hidden="true"><use href="#knot"/></svg><span>Deal the next hand</span><svg class="kn r" aria-hidden="true"><use href="#knot"/></svg></button>
     <p class="note" id="resNote"></p>
     <button id="resSee">See everyone’s tiles</button>
+    </div>
     </div>
   </div>
 </section>
