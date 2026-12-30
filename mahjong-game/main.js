@@ -439,7 +439,7 @@ function renderWho(st, view, me) {
     el.className = 'who plq' + (st.phase === 'play' && st.turn === s ? ' turn' : '') + (whoOpen.has(s) ? '' : ' mini');
     el.title = whoOpen.has(s) ? '' : nameOf(st, s) + ' · tap for details';
     plates.push({ v, seat: s, name: nameOf(st, s), wind: G.WINDS[G.windOf(st, s)], score: st.scores[s] || 0,
-      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? PR.myTitle() : '' });
+      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? safeTitle() : '' });
     el.replaceChildren(
       avatarFor(s, s === me),
       h('span', { className: 'ini', 'aria-hidden': 'true', textContent: (nameOf(st, s).trim()[0] || '?').toUpperCase() }),
@@ -523,6 +523,7 @@ function doDiscard(id) {
 
 // ---------- progress (Phase 1): every finished hand counts once toward Games played, Mastery points and Level ----------
 // Counted when the score card opens, for the person sitting at the table (never the demo game behind the menus).
+function safeTitle() { try { return PR.myTitle(); } catch (e) { return ''; } }
 function progressInfo(st, me) {
   const r = st.result || {}, won = !r.draw && st.winner === me;
   const melds = (st.melds && st.melds[me]) || [];
@@ -557,6 +558,9 @@ function renderProgress(st, me) {
 
 function renderResult(st, me) {
   const show = st.phase === 'over' && performance.now() >= tourUntil - 50 && reviewN !== st.n;
+  // still admiring the winning hand: come back when the tour ends. (The tour can start a few frames after the
+  // win, so a timer set at the win could fire too early and leave the score card waiting for a tap.)
+  if (st.phase === 'over' && !show && reviewN !== st.n && !resWait) resWait = setTimeout(() => { resWait = 0; render(); }, Math.max(60, tourUntil - performance.now() + 30));
   $('result').hidden = !show; document.body.classList.toggle('won', show);
   if (!show) { resSig = ''; return; }
   $('pip').classList.remove('on');
@@ -564,7 +568,7 @@ function renderResult(st, me) {
   if (sig === resSig) return;
   resSig = sig;
   const r = st.result, row = (a, b, cls) => h('tr', { className: cls || '' }, h('td', { textContent: a }), h('td', { textContent: b }));
-  renderProgress(st, me);
+  try { renderProgress(st, me); } catch (e) { const el = $('resProg'); if (el) el.hidden = true; }   // progress never stops the score card
   $('resPts').hidden = !!r.draw;
   if (r.draw) {
     $('resKick').textContent = 'Wall exhausted';
@@ -812,7 +816,7 @@ function tileRow(groups, hi) {
   return row;
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
-var pipTimer = 0, tourUntil = 0;
+var pipTimer = 0, tourUntil = 0, resWait = 0;
 var DRAW_HOLD = 2200;  // a hand with no winner: the title shows this long before the score card
 var WIN_TOUR = 4000;   // the fireworks run this long before the score card   // how long the camera admires a winning hand before the score card
 // bots get a playful single name; the * marks them as bots
@@ -1504,9 +1508,12 @@ function renderJourney() {
   const mile = [['Wins against bots', p.botWins], ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
   $('jMile').replaceChildren(...mile.map(([l, v]) => h('span', { textContent: l + ': ' + v })));
 }
-$('journeyBtn').addEventListener('click', () => { renderJourney(); $('journey').hidden = !$('journey').hidden; });
-$('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
+// (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
+if ($('journeyBtn') && $('journey')) {
+  $('journeyBtn').addEventListener('click', () => { try { renderJourney(); } catch (e) { /* keep the menu working */ } $('journey').hidden = !$('journey').hidden; });
+  $('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
+}
 {
   const root = document.documentElement, fsBtn = $('fsBtn');
   const req = root.requestFullscreen || root.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;
