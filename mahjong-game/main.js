@@ -622,28 +622,17 @@ const NARROW = matchMedia('(max-width:899px), (max-aspect-ratio:5/4)');
 function fitResult() {
   const box = $('result'), inn = box.querySelector('.in'), hand = $('resHand');
   if (box.hidden) return;
-  const colL = box.querySelector('.colL');
-  const set = tw => hand.style.setProperty('--tw', tw + 'px', 'important');
   const colR = box.querySelector('.colR');
-  const over = () => inn.scrollHeight > inn.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1 || colL.scrollWidth > colL.clientWidth + 1
-    || colL.scrollHeight > colL.clientHeight + 1 || colR.scrollHeight > colR.clientHeight + 1 || scoresHitDeal();
-  // the score table must end above the Deal button (on a sideways phone they share the same column)
-  const scoresHitDeal = () => {
-    const sc = $('resScores').getBoundingClientRect(), d = $('nextBtn'), lim = !d.hidden && d.offsetParent ? d.getBoundingClientRect() : inn.getBoundingClientRect();
-    return sc.bottom > (d.hidden || !d.offsetParent ? lim.bottom : lim.top) + 1 && sc.top < lim.top;
-  };
-  // the widest row is a run of up to seven tiles, so that sets the ceiling
-  const top = Math.max(16, Math.min(260, Math.floor((colL.clientWidth - 24) / 7.4)));
-  const floor = SHORT.matches ? 14 : NARROW.matches ? Math.min(top, 34) : 24;
-  const best = tight => {
-    inn.classList.toggle('tight', tight);
-    let lo = floor, hi = top, ok = 0;
-    while (lo <= hi) { const m = (lo + hi) >> 1; set(m); if (!over()) { ok = m; lo = m + 1; } else hi = m - 1; }
-    return ok;
-  };
+  // the score column: compact text only if the normal size doesn't fit its 35%
   inn.classList.remove('tight');
-  const a = best(false), b = a < top ? best(true) : 0;
-  if (a >= b && a) { inn.classList.remove('tight'); set(a); } else if (b) { inn.classList.add('tight'); set(b); } else { inn.classList.remove('tight'); set(floor); }
+  if (colR.scrollHeight > colR.clientHeight + 1) inn.classList.add('tight');
+  // the winning tiles: the largest size that fits the bottom two thirds of the left side
+  const set = tw => hand.style.setProperty('--tw', tw + 'px', 'important');
+  const over = () => hand.scrollHeight > hand.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1;
+  const top = Math.max(16, Math.min(300, Math.floor(hand.clientHeight / 1.3), Math.floor((hand.clientWidth - 12) / 3.4)));
+  let lo = 12, hi = top, ok = 12;
+  while (lo <= hi) { const m = (lo + hi) >> 1; set(m); if (!over()) { ok = m; lo = m + 1; } else hi = m - 1; }
+  set(ok);
 }
 addEventListener('resize', () => requestAnimationFrame(fitResult));
 

@@ -1017,6 +1017,33 @@ b.pn{font-weight:700;color:#fff3cf}
   #resScores td:last-child,#resScores tr:not(.hd) td:last-child{font-size:24px}
   #result .div{display:none} #result .dealbtn{min-height:48px;font-size:20px;margin-top:8px}
 }
+
+/* ---- owner's layout, kept at every size: winning side 65% (logo + winner on the top third, the tiles filling the
+   bottom two thirds) and the score card 35% down the right ---- */
+#result .in,#result .in.tight{display:grid!important;grid-template-columns:minmax(0,65fr) minmax(0,35fr)!important;grid-template-rows:minmax(0,1fr)!important;
+  gap:0 clamp(16px,2.6vw,48px)!important;align-items:stretch!important;padding:clamp(18px,4.2vh,52px) clamp(18px,3.4vw,60px)!important;overflow:hidden!important}
+#result .colL{grid-column:1!important;grid-row:1!important;display:grid!important;grid-template-rows:minmax(0,1fr) minmax(0,2fr);gap:clamp(8px,2vh,24px);min-height:0;min-width:0;padding:0!important;border:0!important;align-items:stretch;justify-content:stretch!important}
+#result .ctop{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden;gap:2px}
+#result .ctop .crest{display:block!important;width:auto!important;max-width:min(380px,60%);height:auto;max-height:52%;min-height:0;flex:0 1 auto;object-fit:contain;margin:0!important}
+#result .ctop h2{font-size:clamp(22px,min(6vh,4vw),64px)!important;margin:0!important;line-height:1.05}
+#result .ctop .sub{font-size:clamp(12px,min(2.3vh,1.6vw),22px)!important;margin:0!important}
+#result .hand{min-height:0;height:100%;width:100%;overflow:hidden;display:flex!important;flex-direction:column;justify-content:center;align-items:center;padding:0!important;margin:0!important}
+#result .colR{grid-column:2!important;grid-row:1!important;display:flex!important;flex-direction:column;justify-content:center;align-items:stretch;min-height:0;min-width:0;overflow:hidden;border-left:0!important;padding:0!important;gap:clamp(4px,1vh,10px)}
+#result .colR>*{grid-column:auto!important;grid-row:auto!important;flex-shrink:0}
+#result .colR #resScores{height:auto!important}
+#result .dealbtn{position:relative!important}
+#result .colR{container-type:inline-size}
+@container (max-width:400px){
+  #resItems td{font-size:12px!important}
+  #result .sbox{padding:10px 12px 34px!important}
+  #result .pts{padding:6px 22px 7px!important;gap:6px!important} #result .pts b{font-size:26px!important} #result .pts span{font-size:14px!important}
+  #resScores tr.hd td{font-size:11px!important;padding:0 6px 2px!important}
+  #resScores tr:not(.hd) td{padding:8px 6px!important}
+  #resScores tr:not(.hd) td:first-child{font-size:16px!important} #resScores td:first-child i{font-size:8px!important;padding:0 4px!important;margin-left:4px!important}
+  #resScores td:nth-child(2),#resScores tr:not(.hd) td:nth-child(2){font-size:14px!important;width:3.8em!important}
+  #resScores td:last-child,#resScores tr:not(.hd) td:last-child{font-size:20px!important;width:3em!important}
+  #result .dealbtn{font-size:18px!important;min-height:46px!important;padding:6px 26px!important}
+}
 </style>
 <style>
 /* after a hand: close the card and look over everyone's tiles */
@@ -1050,10 +1077,12 @@ b.pn{font-weight:700;color:#fff3cf}
   <span class="jw t" aria-hidden="true"></span><span class="jw b" aria-hidden="true"></span><span class="jw l" aria-hidden="true"></span><span class="jw r" aria-hidden="true"></span>
   <div class="in">
     <div class="colL">
+    <div class="ctop">
     <img class="crest" src="brand/header.png" alt="Mahjong at the Jade Table">
     <p class="orn" id="resKick" hidden></p>
     <h2 id="resTitle"></h2>
     <p class="sub" id="resSub"></p>
+    </div>
     <div class="hand" id="resHand" aria-label="Winning hand"></div>
     </div>
     <div class="colR">
