@@ -50,7 +50,7 @@ export const UNLOCKS = [
 export const unlocked = (p, id) => UNLOCKS.some(u => u.id === id && (p.level || 1) >= u.at);
 
 const KEY = 'mj.progress';
-const fresh = () => ({ v: 2, games: 0, mp: 0, wins: 0, winsBy: {}, concealedWins: 0, callWins: 0, gmCallWins: 0, hands: [], level: 1, passed: [], series: null, retryAt: {}, snooze: {}, rankedEligible: false, seen: [] });
+const fresh = () => ({ v: 2, games: 0, mp: 0, wins: 0, winsBy: {}, concealedWins: 0, callWins: 0, gmCallWins: 0, hands: [], level: 1, passed: [], series: null, retryAt: {}, snooze: {}, rankedEligible: false, seen: [], log: [] });
 function migrate(p) {
   if (!p || typeof p !== 'object') return fresh();
   if (p.v === 1) {   // Phase 1 counted every House Player as an Apprentice
@@ -122,7 +122,7 @@ export function nextStep(p) {
 }
 
 // Count one completed game. `key` makes it count once (a reload or a late copy of the table never counts it twice).
-// info: { won, tier (House Player tier at the table, 0 if none), concealed, fromCall, hand, top2, test (series id or null) }
+// info: { won, tier (House Player tier at the table, 0 if none), concealed, fromCall, hand, top2, test (series id or null), variant }
 export function record(key, info) {
   const p = load();
   if (p.seen.includes(key)) return null;
@@ -138,6 +138,7 @@ export function record(key, info) {
     if (info.hand && !p.hands.includes(info.hand)) { p.hands.push(info.hand); earned += MP.newHand; newHand = true; }
   }
   p.mp += earned;
+  p.log = (p.log || []).concat({ n: p.games, mp: earned, won: !!info.won, tier: t, v: info.variant || '', test: !!info.test }).slice(-40);
   // a game at a test table counts toward the series that table was set up for
   let series = null;
   const s = p.series;

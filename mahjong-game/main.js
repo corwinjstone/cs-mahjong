@@ -4,6 +4,7 @@ import * as G from './game.js';
 import * as AMH from './american.js';
 import { faceCanvas } from './tiles.js';
 import * as PR from './progress.js';
+import * as JR from './journey.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -546,7 +547,7 @@ function progressInfo(st, me) {
   // first or second this game: a win, a draw, or no more than one player finished ahead (ties share a place)
   const pay = r.pay || {}, mine = pay[me] || 0;
   const top2 = won || !!r.draw || Object.keys(pay).filter(k => Number(k) !== me && (pay[k] || 0) > mine).length <= 1;
-  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null };
+  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null, variant: st.variant };
 }
 // a table with other people at it: tests are never pushed there (only the badge dot)
 const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
@@ -1572,45 +1573,13 @@ $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G
 $('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; });
 // My journey: the ladder, where you stand, and what the next level asks for
 function renderJourney() {
-  const p = PR.load(), now = PR.rung(p.level || 1), step = PR.nextStep(p);
-  $('jTitle').textContent = PR.titleOf(p);
-  $('jRealm').replaceChildren(document.createTextNode('Level ' + now.n + ' of 10 · ' + now.realm + ' realm'),
-    ...(p.rankedEligible ? [h('span', { className: 'jbadge', textContent: 'Ranked Eligible' })] : []));
-  const stat = (v, l) => h('div', {}, h('b', { textContent: String(v) }), h('span', { textContent: l }));
-  $('jStats').replaceChildren(stat(p.games, 'Games played'), stat(p.mp, 'Mastery points'), stat(p.wins, 'Wins'));
-  const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase) || table.local && table.state.phase === 'over';
-  const kids = [];
-  if (step) {
-    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    kids.push(h('div', { className: 't' }, h('b', { textContent: 'Next: ' + step.rung.title }), h('span', { textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games` : 'Games done' })),
-      h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
-      h('div', { className: 't' }, h('span', { textContent: 'Test: ' + step.rung.test }), h('span', { textContent: step.status })));
-  } else kids.push(h('div', { className: 't' }, h('b', { textContent: 'You have reached the top of the ladder.' }), h('span', { textContent: 'A star every ' + PR.STAR_GAMES + ' games' })));
-  // tests are taken between games only, never mid-hand
-  const t = PR.offerableTest(p), live = p.series, sk = PR.skillOffer(p);
-  const acts = h('div', { className: 'jacts' });
-  if (live || t) acts.append(h('button', { className: 'go', textContent: live ? 'Continue the ' + live.title : 'Take the ' + t.title, disabled: !between, onclick: takeWaitingTest }));
-  if (sk && !(live && live.id !== 'skill')) acts.append(h('button', { textContent: live && live.id === 'skill' ? 'Continue the Skill check' : 'Skill check: ' + sk.test, title: 'Opens ranked play without raising your Level', disabled: !between, onclick: () => startTest(sk) }));
-  if (acts.children.length) { kids.push(acts); if (!between) kids.push(h('div', { className: 't' }, h('span', { textContent: 'Tests start between games.' }))); }
-  $('jNext').replaceChildren(...kids);
-  let realm = '';
-  $('jLadder').replaceChildren(...PR.LADDER.map(r => {
-    const cls = (r.n < now.n ? 'done' : r.n === now.n ? 'now' : '') + (r.realm !== realm && r.n > 1 ? ' realm' : '');
-    realm = r.realm;
-    const st = r.n <= now.n ? (r.n === now.n ? 'You are here' : '✓') : r.games + ' games';
-    return h('li', { className: cls }, h('span', { className: 'n', textContent: r.n }),
-      h('span', { className: 'nm' }, h('b', { textContent: r.title }), h('span', { textContent: r.n === 1 ? r.realm + ' realm' : r.test })),
-      h('span', { className: 'st', textContent: st }));
-  }));
-  const wins = [1, 2, 3, 4].map(n => [PR.tierPlural(n), p.winsBy[n] || 0]).filter(([, v]) => v);
-  const mile = [...wins.map(([l, v]) => ['Wins against ' + l, v]), ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
-  $('jMile').replaceChildren(...mile.map(([l, v]) => h('span', { textContent: l + ': ' + v })));
-  $('jUnl').replaceChildren(...PR.UNLOCKS.map(u => h('span', { className: PR.unlocked(p, u.id) ? 'on' : '', textContent: (PR.unlocked(p, u.id) ? '' : '🔒 ') + u.name + (PR.unlocked(p, u.id) ? '' : ' · ' + PR.rung(u.at).title) })));
+  // the same patterns as the Studio dashboard: header, KPI tiles, cards on a grid (journey.js)
+  const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase);
+  JR.renderJourney($('journey'), { between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });
 }
 // (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
 if ($('journeyBtn') && $('journey')) {
   $('journeyBtn').addEventListener('click', () => { try { renderJourney(); } catch (e) { /* keep the menu working */ } $('journey').hidden = !$('journey').hidden; });
-  $('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
   if ($('testCard')) $('testCard').addEventListener('click', takeWaitingTest);
   refreshOffers();
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
