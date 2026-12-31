@@ -26,7 +26,7 @@ button:hover{background:rgba(246,241,228,.16)} button:disabled{opacity:.45;curso
 button.go{background:var(--jade);color:#06302a;border-color:transparent;font-weight:700} button.go:hover{background:#a6e0c8}
 button.hot{background:var(--coral);color:#2a0d04;border-color:transparent;font-weight:700}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-[hidden],#lastCard[hidden],#result[hidden],#chance[hidden],#rack[hidden],#rotate[hidden],#installCard[hidden],#updBar[hidden],#namePanel[hidden],#invite[hidden],#lobby[hidden],#intro[hidden],#avDock[hidden],#log[hidden],#menu[hidden]{display:none!important}
+[hidden],#lastCard[hidden],#result[hidden],#chance[hidden],#rack[hidden],#rotate[hidden],#installCard[hidden],#updBar[hidden],#namePanel[hidden],#tierInfo[hidden],#invite[hidden],#lobby[hidden],#intro[hidden],#avDock[hidden],#log[hidden],#menu[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 </style>
@@ -226,6 +226,14 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <p class="err" id="nmErr" aria-live="polite"></p>
     <button class="b-conf" id="nmSave">Save</button>
   </form>
+</aside>
+<aside id="tierInfo" class="plq" role="dialog" aria-labelledby="tiH" hidden>
+  <div class="in">
+    <div class="lh"><span id="tiH">House Players</span><button class="b-rnd" type="button" id="tierInfoClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <ul class="tiers" id="tierList"></ul>
+    <p class="why">Harder House Players earn more Mastery Points, and some levels on your journey need wins against them.</p>
+    <button type="button" class="lnk" id="tierRules">See the full rules</button>
+  </div>
 </aside>
 <div id="updBar" role="status" hidden><span>A new version of Mahjong is ready.</span><button class="b-conf" id="updGo">Update</button><button class="b-sec" id="updLater" aria-label="Later">Later</button></div>
 <aside id="installCard" class="ins" role="dialog" aria-labelledby="insT" hidden>
@@ -643,7 +651,7 @@ body.celebrating #winVeil{opacity:1}
     <div class="lb2"><button id="copyCode" class="b-conf">Copy invite link</button><button id="lobShare" class="b-sec" hidden>Share access</button></div>
   </div>
   <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
-  <div class="verrow tierrow"><span class="il">House Players</span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
+  <div class="verrow tierrow"><span class="ilr"><span class="il">House Players</span><button type="button" class="b-info" id="tierInfoBtn" aria-label="About House Players" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6v.01"/></svg></button></span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
   <div id="seats"></div>
   <div class="row"><button class="b-main" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
@@ -1393,6 +1401,33 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 .ddo span{flex:1;min-width:0} .ddo.at{background:rgba(143,208,182,.16)} .ddo[aria-selected="true"]{color:#f3d891}
 .ddo[aria-disabled="true"]{color:#a9bfb4;cursor:default} .ddo small{font:400 12px/1.2 var(--body);color:#a9bfb4} .ddo .lock{width:14px;height:14px} .ddo .tick{width:18px;height:18px}
 @media (prefers-reduced-motion:reduce){.dd .chev{transition:none}}
+/* ---- House Players explained (Dec 31): the "i" by the level switch, its card, and the Rules section ---- */
+.ilr{display:inline-flex;align-items:center;gap:7px}
+:is(#b#b#b,.b-info){position:relative;flex:none;width:22px;height:22px;min-width:0;min-height:0;margin:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(6,30,26,.75);border:1.5px solid #d8b76a;color:#f3d891;cursor:pointer}
+:is(#b#b#b,.b-info) svg{width:15px;height:15px} :is(#b#b#b,.b-info):hover{background:#14513c} :is(#b#b#b,.b-info):focus-visible{outline:2px solid #f7dd92;outline-offset:2px}
+.b-info::after{content:"";position:absolute;inset:-16px -14px -6px -10px}   /* a fingertip-sized target around a small mark */
+#tierInfo{position:fixed;z-index:34;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));--cut:14px}
+#tierInfo .in{margin:2px;padding:14px 18px 10px;--c:13px;clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c));background:linear-gradient(#0f3f31,#082a20);display:grid;gap:12px;max-height:calc(100dvh - 24px);overflow-y:auto}
+#tierInfo .lh{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1.5px solid #c9a55a;font:24px/1.2 var(--display);color:#f3d891}
+#tierInfo .tiers{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#tierInfo .tiers li{padding:9px 12px 10px;border-radius:10px;border:1px solid rgba(216,183,106,.28);background:rgba(3,28,20,.45);font-size:14px;line-height:1.4;color:#e6dcc0}
+#tierInfo .tiers b{display:block;font:400 20px/1.25 var(--display);color:#f3efe2}
+#tierInfo .tiers li.on{border-color:#e2c27a;background:linear-gradient(100deg,rgba(226,194,122,.3),rgba(226,194,122,.1));color:#fff6dc} #tierInfo .tiers li.on b{color:#f7dd92}
+#tierInfo .tiers small{float:right;font:500 12px/25px var(--body);letter-spacing:.04em;color:#f3d891}
+#tierInfo .why{margin:0;font-size:14px;line-height:1.45;color:#cfe0d5}
+:is(#b#b#b,#tierInfo) .lnk{justify-self:center;min-height:44px;padding:0 14px;background:none;border:0;font:500 14px var(--body);color:#f3d891;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#rules{z-index:35;padding-right:calc(var(--brd) + 22px)} #rules #rulesClose{margin-right:calc(var(--brd)*-1 - 8px)}   /* the close button has its own column, clear of the text */
+#rules .rp{margin:0} #rulesTiers b{color:#f3d891;font-weight:500} #rulesHouse{scroll-margin-top:16px}
+@media (max-height:560px){
+  #tierInfo{width:min(680px,calc(100vw - 24px))} #tierInfo .in{gap:8px;padding:8px 16px 4px} #tierInfo .lh{padding-bottom:5px}
+  #tierInfo .tiers{grid-template-columns:1fr 1fr}
+}
+@media (max-height:500px) and (orientation:landscape){
+  #lobby .tierrow{flex-direction:row;gap:9px} .ilr{order:2}   :is(#b#b#b,#lobTier) button{padding:0 5px}
+}
+@media (max-height:500px) and (orientation:landscape) and (max-width:800px){   /* small phones: even columns, so the level switch fits beside its "i" */
+  #lobby{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} #lobby .tierrow{gap:6px} :is(#b#b#b,#seats) .cell.empty .acts button{flex:1 1 auto;min-width:max-content;padding:0 7px;font-size:12px} :is(#b#b#b,#lobTier) button{padding:0 4px;font-size:11px}
+}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>
@@ -1479,6 +1514,10 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
     <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>
     <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li>
   </ul>
+  <h3 id="rulesHouse">House Players</h3>
+  <p class="rp">House Players fill any empty seat. The host picks their level on the start screen, before the first deal.</p>
+  <ul id="rulesTiers"></ul>
+  <p class="rp">Harder House Players earn more Mastery Points, and some levels on your journey need wins against them.</p>
 </section>
 <section class="jpage" id="journey" hidden aria-label="My journey"></section>
 

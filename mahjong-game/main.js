@@ -1210,6 +1210,31 @@ function chooseTier(n) {
 }
 for (const b of document.querySelectorAll('.tpick button')) b.addEventListener('click', () => chooseTier(Number(b.dataset.t)));
 setTierPick(tierPick());
+// what each level is like to play against: the card behind the "i" on the start screen, and the same words in Rules
+const TIER_NOTES = [
+  ['Apprentice', 'Makes mistakes and lets some calls go by. Best for learning.'],
+  ['Club Player', 'Plays a steady, simple game and rarely misses a call.'],
+  ['Master', 'Weighs every discard to finish its hand sooner.'],
+  ['Grandmaster', 'Plays like a Master, and avoids discards that could help you win.'],
+];
+if ($('tierInfo')) {
+  const card = $('tierInfo'), from = $('tierInfoBtn');
+  const close = back => { card.hidden = true; if (back) from.focus({ preventScroll: true }); };
+  $('rulesTiers').replaceChildren(...TIER_NOTES.map(([n, t]) => h('li', {}, h('b', { textContent: n + ': ' }), t)));
+  from.addEventListener('click', () => {
+    const st = table && table.state, now = (st && st.botLvl) || tierPick();
+    $('tierList').replaceChildren(...TIER_NOTES.map(([n, t], i) => h('li', { className: i + 1 === now ? 'on' : '' }, ...(i + 1 === now ? [h('small', { textContent: 'Selected' })] : []), h('b', { textContent: n }), t)));
+    card.hidden = false; $('tierInfoClose').focus({ preventScroll: true });
+  });
+  $('tierInfoClose').addEventListener('click', () => close(true));
+  $('tierRules').addEventListener('click', () => { close(false); $('rules').hidden = false; $('rulesHouse').scrollIntoView({ block: 'start' }); $('rulesClose').focus({ preventScroll: true }); });
+  document.addEventListener('pointerdown', e => { if (!card.hidden && !card.contains(e.target)) { e.stopPropagation(); close(false); } }, true);
+  // Escape closes the card or the Rules first; it must not also leave the start screen behind them
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || (card.hidden && $('rules').hidden)) return;
+    e.stopImmediatePropagation(); if (!card.hidden) close(true); else $('rules').hidden = true;
+  }, true);
+}
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
 const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
@@ -1648,7 +1673,7 @@ $('startBtn').addEventListener('click', () => commit(d => (d.phase === 'lobby' ?
 $('lobBack').addEventListener('click', () => $('leaveBtn').click());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lobby').hidden && $('menu').hidden && $('invite').hidden && !document.querySelector('#tut:not([hidden]), #namePanel:not([hidden])')) $('leaveBtn').click(); });
 $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G.startHand(d) : false)));
-$('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; });
+$('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; $('rules').scrollTop = 0; });
 // My journey: the ladder, where you stand, and what the next level asks for
 function renderJourney() {
   // the same patterns as the Studio dashboard: KPI tiles, cards on a grid (journey.js), on a card framed like the score card
