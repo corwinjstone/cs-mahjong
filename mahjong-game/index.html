@@ -227,14 +227,6 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <button class="b-conf" id="nmSave">Save</button>
   </form>
 </aside>
-<aside id="tierInfo" class="plq" role="dialog" aria-labelledby="tiH" hidden>
-  <div class="in">
-    <div class="lh"><span id="tiH">House Players</span><button class="b-rnd" type="button" id="tierInfoClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <ul class="tiers" id="tierList"></ul>
-    <p class="why">Harder House Players earn more Mastery Points, and some levels on your journey need wins against them.</p>
-    <button type="button" class="lnk" id="tierRules">See the full rules</button>
-  </div>
-</aside>
 <div id="updBar" role="status" hidden><span>A new version of Mahjong is ready.</span><button class="b-conf" id="updGo">Update</button><button class="b-sec" id="updLater" aria-label="Later">Later</button></div>
 <aside id="installCard" class="ins" role="dialog" aria-labelledby="insT" hidden>
   <img src="brand/icon192.png" alt="" class="ico">
@@ -651,10 +643,26 @@ body.celebrating #winVeil{opacity:1}
     <div class="lb2"><button id="copyCode" class="b-conf">Copy invite link</button><button id="lobShare" class="b-sec" hidden>Share access</button></div>
   </div>
   <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
-  <div class="verrow tierrow"><span class="ilr"><span class="il">House Players</span><button type="button" class="b-info" id="tierInfoBtn" aria-label="About House Players" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6v.01"/></svg></button></span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="House Player level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
+  <div class="verrow tierrow"><span class="ilr"><span class="il" id="tierLbl">Difficulty Level</span><button type="button" class="b-info" id="tierInfoBtn" aria-label="About difficulty levels" aria-expanded="false" aria-controls="tierInfo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6v.01"/></svg></button></span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="Difficulty level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
   <div id="seats"></div>
   <div class="row"><button class="b-main" id="startBtn">Deal the tiles</button></div>
   <p class="note" id="lobbyNote"></p>
+  <!-- the drawer: slides in from the right, inside this panel. Page 1 explains the difficulty levels, page 2 is the rules -->
+  <div class="drawer" id="tierInfo" role="region" aria-labelledby="tiH" hidden>
+    <div class="track">
+      <div class="dpg" id="dpLevels">
+        <button type="button" class="b-sec dback" id="tierInfoClose">Back</button>
+        <span class="il" id="tiH">Difficulty Level</span>
+        <div class="tiers" id="tierList" role="radiogroup" aria-labelledby="tiH"></div>
+        <p class="note">House Players fill any empty seat, and this sets how well they play. Higher levels earn more Mastery Points, and some steps on your journey need wins at a set level.</p>
+        <button type="button" class="b-sec" id="tierRules">Full rules</button>
+      </div>
+      <div class="dpg" id="dpRules">
+        <button type="button" class="b-sec dback" id="dRulesBack">Back</button>
+        <div id="dRulesBody"></div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <style>
@@ -1406,27 +1414,40 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 :is(#b#b#b,.b-info){position:relative;flex:none;width:22px;height:22px;min-width:0;min-height:0;margin:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(6,30,26,.75);border:1.5px solid #d8b76a;color:#f3d891;cursor:pointer}
 :is(#b#b#b,.b-info) svg{width:15px;height:15px} :is(#b#b#b,.b-info):hover{background:#14513c} :is(#b#b#b,.b-info):focus-visible{outline:2px solid #f7dd92;outline-offset:2px}
 .b-info::after{content:"";position:absolute;inset:-16px -14px -6px -10px}   /* a fingertip-sized target around a small mark */
-#tierInfo{position:fixed;z-index:34;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));--cut:14px}
-#tierInfo .in{margin:2px;padding:14px 18px 10px;--c:13px;clip-path:polygon(var(--c) 0,calc(100% - var(--c)) 0,100% var(--c),100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,var(--c) 100%,0 calc(100% - var(--c)),0 var(--c));background:linear-gradient(#0f3f31,#082a20);display:grid;gap:12px;max-height:calc(100dvh - 24px);overflow-y:auto}
-#tierInfo .lh{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1.5px solid #c9a55a;font:24px/1.2 var(--display);color:#f3d891}
-#tierInfo .tiers{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-#tierInfo .tiers li{padding:9px 12px 10px;border-radius:10px;border:1px solid rgba(216,183,106,.28);background:rgba(3,28,20,.45);font-size:14px;line-height:1.4;color:#e6dcc0}
-#tierInfo .tiers b{display:block;font:400 20px/1.25 var(--display);color:#f3efe2}
-#tierInfo .tiers li.on{border-color:#e2c27a;background:linear-gradient(100deg,rgba(226,194,122,.3),rgba(226,194,122,.1));color:#fff6dc} #tierInfo .tiers li.on b{color:#f7dd92}
-#tierInfo .tiers small{float:right;font:500 12px/25px var(--body);letter-spacing:.04em;color:#f3d891}
-#tierInfo .why{margin:0;font-size:14px;line-height:1.45;color:#cfe0d5}
-:is(#b#b#b,#tierInfo) .lnk{justify-self:center;min-height:44px;padding:0 14px;background:none;border:0;font:500 14px var(--body);color:#f3d891;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+/* the drawer borrows the start screen's own pieces: seat-row frames, the gold label, Marcellus 20 and DM Sans 14 */
+#lobby{overflow-x:hidden} #lobby.drawn{overflow:hidden}
+#lobby>:not(.drawer){transition:transform .34s cubic-bezier(.3,.7,.2,1),opacity .24s} 
+.drawer{position:absolute;left:0;top:0;width:100%;z-index:3;overflow:hidden;background:#0a2a2e;border-left:1.5px solid #c9a55a;box-shadow:-18px 0 36px rgba(0,0,0,.45);transform:translateX(102%);transition:transform .34s cubic-bezier(.3,.7,.2,1);box-sizing:border-box}
+#lobby.drawn .drawer{transform:none}
+.drawer .track{display:flex;width:200%;height:100%;transition:transform .34s cubic-bezier(.3,.7,.2,1)} .drawer.rules .track{transform:translateX(-50%)}
+.dpg{width:50%;height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(216,183,106,.5) transparent;padding:14px 20px 20px 14px;display:flex;flex-direction:column;gap:12px}
+.dpg>*{flex:none} .dpg .dback{align-self:flex-start} .dpg>.il{text-align:center} .dpg #tierRules{align-self:center}
+#lobby .dpg .note{text-align:left;opacity:1;color:#cfe0d5;line-height:1.45}
+.tiers{display:grid;gap:10px}
+:is(#b#b#b,.tiers) .cell{width:100%;min-height:62px;margin:0;border-radius:0;text-align:left;font:400 14px/1.4 var(--body);color:#dfe9e0;cursor:pointer;white-space:normal}
+:is(#b#b#b,.tiers) .cell:disabled{opacity:1;cursor:default} :is(#b#b#b,.tiers) .cell:not(:disabled):hover{border-color:#e2c27a} :is(#b#b#b,.tiers) .cell:focus-visible{outline:2px solid #f3dc9a;outline-offset:1px}
+:is(#b#b#b,.tiers) .cell[aria-checked="true"]{border-color:#7fe0b0}
+.tiers .cell .tx{flex:1;min-width:0} .tiers .cell .nm{display:block;margin-bottom:1px}
+/* accordions, as in the website's questions: a gold rule between topics, the question in Marcellus */
+.acc{display:grid;gap:18px} .acc .il{display:block;text-align:center;font:500 12px var(--body);letter-spacing:.04em;color:#d8b76a;margin-bottom:8px}
+.acc details{border-top:1px solid rgba(236,200,120,.4)} .acc details:last-child{border-bottom:1px solid rgba(236,200,120,.4)}
+.acc summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:6px 4px 6px 0;font:400 20px/1.25 var(--display);color:#f6efd9;cursor:pointer;list-style:none} .acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 6px 0 0;border:solid #f3d891;border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .18s} .acc details[open] summary::after{transform:rotate(-135deg);margin-top:5px}
+.acc summary:hover{color:#ffe9a6} .acc summary:focus-visible{outline:2px solid #f3dc9a;outline-offset:2px}
+.acc details>ul,.acc details>p{margin:0 0 14px;font:400 14px/1.5 var(--body);color:#dfe9e0} .acc details>ul{padding-left:18px;display:grid;gap:7px} .acc b{font-weight:500;color:#f3d891}
+@media (prefers-reduced-motion:reduce){.drawer,.drawer .track,#lobby>:not(.drawer),.acc summary::after{transition:none}}
+/* panels one column wide: the start screen moves aside as the drawer covers it */
+@media not all and (max-height:500px) and (orientation:landscape){#lobby.drawn>:not(.drawer){transform:translateX(-16%);opacity:0}}
 #rules{z-index:35;padding-right:calc(var(--brd) + 22px)} #rules #rulesClose{margin-right:calc(var(--brd)*-1 - 8px)}   /* the close button has its own column, clear of the text */
-#rules .rp{margin:0} #rulesTiers b{color:#f3d891;font-weight:500} #rulesHouse{scroll-margin-top:16px}
-@media (max-height:560px){
-  #tierInfo{width:min(680px,calc(100vw - 24px))} #tierInfo .in{gap:8px;padding:8px 16px 4px} #tierInfo .lh{padding-bottom:5px}
-  #tierInfo .tiers{grid-template-columns:1fr 1fr}
+@media (max-height:500px) and (orientation:landscape){   /* sideways phones: the drawer is the right panel, so the switch stays in view */
+  .drawer{left:auto;right:0;width:calc(58.4% - 10px)} #lobby.drawn #lobBack{visibility:hidden} .dpg{padding:10px 14px 14px;gap:8px} .dpg #tierInfoClose{display:inline-flex}
+  .tiers{gap:7px} :is(#b#b#b,.tiers) .cell{min-height:50px;padding:5px 10px}
 }
 @media (max-height:500px) and (orientation:landscape){
   #lobby .tierrow{flex-direction:row;gap:9px} .ilr{order:2}   :is(#b#b#b,#lobTier) button{padding:0 5px}
 }
 @media (max-height:500px) and (orientation:landscape) and (max-width:800px){   /* small phones: even columns, so the level switch fits beside its "i" */
-  #lobby{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} #lobby .tierrow{gap:6px} :is(#b#b#b,#seats) .cell.empty .acts button{flex:1 1 auto;min-width:max-content;padding:0 7px;font-size:12px} :is(#b#b#b,#lobTier) button{padding:0 4px;font-size:11px}
+  #lobby{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .drawer{width:calc(50% - 2px)} #lobby .tierrow{gap:6px} :is(#b#b#b,#seats) .cell.empty .acts button{flex:1 1 auto;min-width:max-content;padding:0 7px;font-size:12px} :is(#b#b#b,#lobTier) button{padding:0 4px;font-size:11px}
 }
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
@@ -1487,37 +1508,32 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 <section class="sheet" id="rules" hidden>
   <button aria-label="Close the rules" class="b-rnd" id="rulesClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <h2>How this table plays</h2>
-  <h3>Classic</h3>
-  <ul>
-    <li>Classic Mahjong with 144 tiles. A winning hand is four sets and a pair. A set is a chow (three in a row in one suit), a pung (three alike) or a kong (four alike). Seven pairs and thirteen orphans also win.</li>
-    <li>On your turn you draw, then tap a tile and tap it again to discard. Flowers are set aside and replaced automatically.</li>
-    <li>When someone discards, you may call Pung, Kong or Mahjong from any seat, and Chow only from the player before you. Mahjong beats Pung and Kong, which beat Chow. You have 15 seconds to call.</li>
-    <li>Scoring is simplified Hong Kong style: each fan doubles the points (1 point at 0 fan, up to 256). Only the winner gains. A self-drawn win is paid by every other player; a win on a discard is paid double by the player who discarded, and nobody else pays.</li>
-    <li>Drag tiles in your hand to arrange your own sets and pairs. Sort hand puts them back in suit order.</li>
-    <li>Look around by moving the mouse, dragging empty space, or tilting your phone with Tilt view on.</li>
-    <li>Double-tap on or near any tiles to lean in and read them from their owner’s side; double-tap again to get closer. While leaning in, drag to slide around the table like a map, and pinch or scroll to zoom. Double-tap bare green felt (or press Esc) to return to your hand.</li>
-    <li>Something covering the board? Drag any empty part of the table to slide the whole board around the screen. Double-tap bare felt, or choose Center the table in the menu, to put it back.</li>
-    <li>Other players’ concealed hands always show blank faces, from any angle.</li>
-    <li>When you can claim a discard, it pops up large with the calls you can make. Tap the discarded tile on the table, the middle of the table, or press L to see it again; if you can’t take it, the card says why.</li>
-    <li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li>
-    <li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li>
-  </ul>
-  <h3>American</h3>
-  <ul>
-    <li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li>
-    <li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li>
-    <li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li>
-    <li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li>
-    <li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li>
-    <li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table plays the Jade Table Practice Card (2027 Edition): 36 original hands in the same style. While you play, the card shows the hands nearest to your tiles.</li>
-    <li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li>
-    <li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li>
-    <li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li>
-  </ul>
-  <h3 id="rulesHouse">House Players</h3>
-  <p class="rp">House Players fill any empty seat. The host picks their level on the start screen, before the first deal.</p>
-  <ul id="rulesTiers"></ul>
-  <p class="rp">Harder House Players earn more Mastery Points, and some levels on your journey need wins against them.</p>
+  <div class="acc" id="rulesBody">
+  <div data-v="classic">
+    <span class="il">Classic</span>
+    <details><summary>How to win</summary><ul><li>Classic Mahjong with 144 tiles. A winning hand is four sets and a pair. A set is a chow (three in a row in one suit), a pung (three alike) or a kong (four alike). Seven pairs and thirteen orphans also win.</li></ul></details>
+    <details><summary>Taking a turn</summary><ul><li>On your turn you draw, then tap a tile and tap it again to discard. Flowers are set aside and replaced automatically.</li></ul></details>
+    <details><summary>Calling a discard</summary><ul><li>When someone discards, you may call Pung, Kong or Mahjong from any seat, and Chow only from the player before you. Mahjong beats Pung and Kong, which beat Chow. You have 15 seconds to call.</li><li>When you can claim a discard, it pops up large with the calls you can make. Tap the discarded tile on the table, the middle of the table, or press L to see it again; if you can’t take it, the card says why.</li></ul></details>
+    <details><summary>Scoring</summary><ul><li>Scoring is simplified Hong Kong style: each fan doubles the points (1 point at 0 fan, up to 256). Only the winner gains. A self-drawn win is paid by every other player; a win on a discard is paid double by the player who discarded, and nobody else pays.</li></ul></details>
+  </div>
+  <div data-v="american">
+    <span class="il">American</span>
+    <details><summary>The tiles and first turn</summary><ul><li>152 tiles: the classic set plus 8 jokers. Flowers stay in your hand; they are part of many hands.</li><li>East starts with 14 tiles and discards first. Then each turn you draw and discard as usual.</li></ul></details>
+    <details><summary>The Charleston</summary><ul><li><b>The Charleston</b> comes before play. Everyone chooses 3 tiles and passes them right, then across, then left. Then everyone is asked about a second Charleston (left, across, right); anyone can stop it. Jokers are never passed. With three players the across passes are skipped; with two, every pass goes to the other player.</li></ul></details>
+    <details><summary>The card</summary><ul><li><b>You win only with a hand from the card</b> (menu › The card). The official league card is copyrighted and changes every year, so this table plays the Jade Table Practice Card (2027 Edition): 36 original hands in the same style. While you play, the card shows the hands nearest to your tiles.</li></ul></details>
+    <details><summary>Calls and jokers</summary><ul><li>A discard can be called only to complete a group of 3, 4 or 5 identical tiles (Pung, Kong, Quint), which you then lay face up, or to win. There are no chows. Concealed (C) hands can't call except for Mahjong.</li><li><b>Jokers</b> stand in for any tile in a group of 3 or more, never in a single or a pair. On your turn you may take a joker from any exposed group by giving the real tile it stands for. A discarded joker can't be called.</li></ul></details>
+    <details><summary>Scoring</summary><ul><li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li></ul></details>
+    <details><summary>The hand coach</summary><ul><li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li></ul></details>
+  </div>
+  <div>
+    <span class="il">At the table</span>
+    <details><summary>Classic or American</summary><ul><li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li></ul></details>
+    <details><summary>Difficulty levels</summary><p>House Players fill any empty seat. The host picks how well they play on the start screen, before the first deal.</p><ul class="tierNotes"></ul><p>Higher levels earn more Mastery Points, and some steps on your journey need wins at a set level.</p></details>
+    <details><summary>Moving your tiles</summary><ul><li>Drag tiles in your hand to arrange your own sets and pairs. Sort hand puts them back in suit order.</li></ul></details>
+    <details><summary>Moving the view</summary><ul><li>Look around by moving the mouse, dragging empty space, or tilting your phone with Tilt view on.</li><li>Double-tap on or near any tiles to lean in and read them from their owner’s side; double-tap again to get closer. While leaning in, drag to slide around the table like a map, and pinch or scroll to zoom. Double-tap bare green felt (or press Esc) to return to your hand.</li><li>Something covering the board? Drag any empty part of the table to slide the whole board around the screen. Double-tap bare felt, or choose Center the table in the menu, to put it back.</li><li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li><li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li></ul></details>
+    <details><summary>What others can see</summary><ul><li>Other players’ concealed hands always show blank faces, from any angle.</li></ul></details>
+  </div>
+  </div>
 </section>
 <section class="jpage" id="journey" hidden aria-label="My journey"></section>
 

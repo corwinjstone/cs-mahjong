@@ -144,7 +144,7 @@ export function renderJourney(root, ctx) {
 
   const grid = h('div', { className: 'jgrid' }, [
     card('w7', 'Next level', 'Games played gates each test; Mastery points track how you play.', h('div', { className: 'jnext' }, [h('div', {}, nextBody), step ? h('img', { src: PR.levelArt(step.rung.n), alt: step.rung.title }) : null])),
-    card('w5', 'Wins by House Player', 'Harder House Players pay more Mastery points.', winsCard),
+    card('w5', 'Wins by difficulty', 'Higher difficulty levels pay more Mastery points.', winsCard),
     card('w7', 'Recent games', 'Mastery points per game; wins in gold. Hover a bar for details.', h('div', { className: 'jlegend' }, [h('span', {}, [h('i', { style: 'background:#d8b76a' }), 'Win']), h('span', {}, [h('i', { style: 'background:' + C[3] }), 'Game'])]), recent),
     card('w5', 'Milestones', 'Goals that tick off in ordinary play.', mileCard),
     card('w12', 'The ladder', 'Ten levels in three realms. The game totals are running totals.', h('div', { className: 'jscroll' }, ladder)),

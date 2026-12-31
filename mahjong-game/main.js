@@ -859,6 +859,7 @@ function renderLobby(st) {
   $('lobbyNote').textContent = host ? '' : 'Waiting for the host to deal.'; $('lobbyNote').hidden = host;
   const tier = st.botLvl || 2;
   for (const b of document.querySelectorAll('#lobTier button')) { b.setAttribute('aria-checked', String(Number(b.dataset.t) === tier)); b.disabled = !host; }
+  drawer.paint();
 }
 
 async function sit(i) {
@@ -1217,24 +1218,60 @@ const TIER_NOTES = [
   ['Master', 'Weighs every discard to finish its hand sooner.'],
   ['Grandmaster', 'Plays like a Master, and avoids discards that could help you win.'],
 ];
-if ($('tierInfo')) {
-  const card = $('tierInfo'), from = $('tierInfoBtn');
-  const close = back => { card.hidden = true; if (back) from.focus({ preventScroll: true }); };
-  $('rulesTiers').replaceChildren(...TIER_NOTES.map(([n, t]) => h('li', {}, h('b', { textContent: n + ': ' }), t)));
-  from.addEventListener('click', () => {
-    const st = table && table.state, now = (st && st.botLvl) || tierPick();
-    $('tierList').replaceChildren(...TIER_NOTES.map(([n, t], i) => h('li', { className: i + 1 === now ? 'on' : '' }, ...(i + 1 === now ? [h('small', { textContent: 'Selected' })] : []), h('b', { textContent: n }), t)));
-    card.hidden = false; $('tierInfoClose').focus({ preventScroll: true });
-  });
+for (const u of document.querySelectorAll('.tierNotes')) u.replaceChildren(...TIER_NOTES.map(([n, t]) => h('li', {}, h('b', { textContent: n + ': ' }), t)));
+// The drawer inside the start screen's panel. On a sideways phone it covers the right panel only, so the level switch stays in view.
+const drawer = (() => {
+  const lob = $('lobby'), d = $('tierInfo'), from = $('tierInfoBtn');
+  if (!d) return { paint() {}, reset() {} };
+  let timer = 0;
+  const side = () => matchMedia('(max-height:500px) and (orientation:landscape)').matches;
+  const isOpen = () => lob.classList.contains('drawn');
+  // what the drawer covers can't be reached until it closes
+  const cover = on => { for (const e of lob.children) if (e !== d) e.inert = on && (!side() || e.id === 'seats' || e.classList.contains('row')); };
+  const page = rules => { d.classList.toggle('rules', rules); $('dpLevels').inert = rules; $('dpRules').inert = !rules; };
+  const paint = () => {
+    const st = table && table.state, now = (st && st.botLvl) || tierPick(), can = !st || isHost(st);
+    const had = $('tierList').contains(document.activeElement);
+    $('tierList').replaceChildren(...TIER_NOTES.map(([n, t], i) => h('button', { type: 'button', className: 'cell', role: 'radio', ariaChecked: String(i + 1 === now), disabled: !can, onclick: () => { chooseTier(i + 1); } },
+      h('span', { className: 'no', textContent: String(i + 1) }), h('span', { className: 'tx' }, h('span', { className: 'nm', textContent: n }), t), ...(i + 1 === now ? [h('i', { className: 'you', textContent: 'SELECTED' })] : []))));
+    if (had) $('tierList').children[now - 1]?.focus({ preventScroll: true });
+  };
+  const place = () => { d.style.top = lob.scrollTop + 'px'; d.style.height = lob.clientHeight + 'px'; };
+  const open = () => {
+    clearTimeout(timer); paint(); page(false);
+    d.hidden = false; place(); $('dpLevels').scrollTop = 0; void d.offsetWidth;
+    lob.classList.add('drawn'); from.setAttribute('aria-expanded', 'true'); cover(true); $('tierInfoClose').focus({ preventScroll: true });
+  };
+  const close = back => {
+    if (!isOpen()) return;
+    lob.classList.remove('drawn'); from.setAttribute('aria-expanded', 'false'); cover(false);
+    clearTimeout(timer); timer = setTimeout(() => { d.hidden = true; }, 360);
+    if (back) from.focus({ preventScroll: true });
+  };
+  const rules = () => {
+    // the version chosen for this table comes first
+    const st = table && table.state, v = (st && st.variant) || variant(), body = $('rulesBody').cloneNode(true); body.removeAttribute('id');
+    for (const e of body.querySelectorAll('details')) e.open = false;
+    const first = body.querySelector('[data-v="' + v + '"]'); if (first) body.prepend(first);
+    $('dRulesBody').replaceChildren(body); $('dpRules').scrollTop = 0; page(true); $('dRulesBack').focus({ preventScroll: true });
+  };
+  from.addEventListener('click', () => (isOpen() ? close(true) : open()));
   $('tierInfoClose').addEventListener('click', () => close(true));
-  $('tierRules').addEventListener('click', () => { close(false); $('rules').hidden = false; $('rulesHouse').scrollIntoView({ block: 'start' }); $('rulesClose').focus({ preventScroll: true }); });
-  document.addEventListener('pointerdown', e => { if (!card.hidden && !card.contains(e.target)) { e.stopPropagation(); close(false); } }, true);
-  // Escape closes the card or the Rules first; it must not also leave the start screen behind them
+  $('tierRules').addEventListener('click', rules);
+  $('dRulesBack').addEventListener('click', () => { page(false); $('tierRules').focus({ preventScroll: true }); });
+  addEventListener('resize', () => { if (isOpen()) { place(); cover(true); } });
+  // leaving the start screen puts the drawer away
+  new MutationObserver(() => { if (lob.hidden && isOpen()) { close(false); d.hidden = true; } }).observe(lob, { attributes: true, attributeFilter: ['hidden'] });
+  // Escape steps back one level: rules, then the drawer; only then does it leave the start screen
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || (card.hidden && $('rules').hidden)) return;
-    e.stopImmediatePropagation(); if (!card.hidden) close(true); else $('rules').hidden = true;
+    if (e.key !== 'Escape') return;
+    if (!$('rules').hidden) $('rules').hidden = true;
+    else if (!lob.hidden && isOpen()) { if (d.classList.contains('rules')) $('dRulesBack').click(); else close(true); }
+    else return;
+    e.stopImmediatePropagation();
   }, true);
-}
+  return { paint: () => { if (isOpen()) paint(); } };
+})();
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
 const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
