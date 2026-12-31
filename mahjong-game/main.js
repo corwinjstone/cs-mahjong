@@ -612,7 +612,7 @@ function progressBody(p, got) {
   const body = [med, h('div', { className: 'pr' },
     h('div', { className: 'ph' }, h('span', { className: 'cap', textContent: step ? 'Level progression' : 'Top of the ladder' }), h('span', { className: 'cnt' }, ...count)),
     h('div', { className: 'bar', role: 'progressbar', ariaLabel: 'Level progression', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
-    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') })
+    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '' }, '+' + got.earned + ' ', h('span', { className: 'mw', textContent: 'Mastery ' }), 'points' + (got.newHand ? ' ★' : ''))
       : h('div', { className: 'mp none', ariaHidden: 'true', textContent: '+0 Mastery points' }))];
   // the ladder as ten jade diamonds, lit up to the level reached
   body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
@@ -1664,7 +1664,7 @@ $('practiceBtn').addEventListener('click', () => {
 var invite = '';
 function setInvite(code) {
   invite = code; $('code').value = code;
-  $('createBtn').textContent = $('leaveBtn').textContent = 'Join table ' + code; $('newBtn').hidden = false;
+  $('createBtn').textContent = $('leaveBtn').textContent = $('newYes').textContent = 'Join table ' + code; $('newWhy').textContent = 'Joining another table ends the game you’re playing now.'; $('newBtn').hidden = false;
   $('netNote').textContent = 'You’re invited to table ' + code + '. Type your name, then join.';
 }
 // an invitation that arrives while the installed game is already open (install.js)
@@ -1676,7 +1676,7 @@ addEventListener('mj:invite', e => {
 });
 function clearInvite() {
   invite = ''; $('code').value = '';
-  $('createBtn').textContent = 'Let’s play'; $('leaveBtn').textContent = 'Start new game'; $('newBtn').hidden = true;
+  $('createBtn').textContent = 'Let’s play'; $('leaveBtn').textContent = $('newYes').textContent = 'Start new game'; $('newWhy').textContent = 'Starting a new game ends the one you’re playing now.'; $('newBtn').hidden = true;
   if (/[?&]table=/.test(location.search) || /^#table-/i.test(location.hash)) {
     const u = new URL(location.href); u.searchParams.delete('table'); if (/^#table-/i.test(u.hash)) u.hash = '';
     try { history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
@@ -1710,11 +1710,11 @@ function goHome() {
   if (st && !table.local && st.phase === 'lobby') { const me = mySeat(st); if (me >= 0) patch({ seats: { [me]: null } }); }
   closeTable(); render();
 }
-// Start new game, in the menu: straight to a fresh start screen, which still has Back to the front page. If an
+// Start new game, in the menu, asks first (#mpNew, with Keep playing); then it goes straight to a fresh start screen, which still has Back to the front page. If an
 // invitation came in during the game the button says Join table instead, and leads to the front page to join it.
-$('leaveBtn').addEventListener('click', async () => {
+$('newYes').addEventListener('click', async () => {
   if (db && invite) { goHome(); return; }
-  const b = $('leaveBtn'); if (b.disabled) return;
+  const b = $('newYes'); if (b.disabled) return;
   b.disabled = true; try { await newGame(); } finally { b.disabled = false; }
 });
 $('startBtn').addEventListener('click', () => commit(d => (d.phase === 'lobby' ? G.startHand(d) : false)));
@@ -1895,7 +1895,7 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
   // actions close the menu; pages, switches and on/off rows keep it open
   menu.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback').focus({ preventScroll: true }); return; }
+    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback, #keepBtn').focus({ preventScroll: true }); return; }
     if (b.classList.contains('mback')) { back(); return; }
     if (b.closest('.vpick, form') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
     setTimeout(() => setOpen(false), 120);
