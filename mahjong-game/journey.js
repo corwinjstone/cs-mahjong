@@ -95,8 +95,8 @@ export function renderJourney(root, ctx) {
       h('div', { className: 'jrow' }, [h('span', { textContent: step.rung.test }), pill(step.status, kind)]));
   } else nextBody.push(h('div', { className: 'jrow' }, [h('b', { className: 'big', textContent: 'Top of the ladder' }), h('span', { className: 'sub2', textContent: 'A star every ' + PR.STAR_GAMES + ' games' })]));
   const acts = h('div', { className: 'jacts' });
-  if (live || t) acts.append(h('button', { className: 'jbtn primary', textContent: live ? 'Continue the ' + live.title : 'Take the ' + t.title, disabled: !ctx.between, onclick: ctx.onContinue }));
-  if (sk && !(live && live.id !== 'skill')) acts.append(h('button', { className: 'jbtn', textContent: live && live.id === 'skill' ? 'Continue the Skill check' : 'Skill check', title: SKILL_HINT, disabled: !ctx.between, onclick: () => ctx.onTest(sk) }));
+  if (live || t) acts.append(h('button', { className: 'b-main', textContent: live ? 'Continue the ' + live.title : 'Take the ' + t.title, disabled: !ctx.between, onclick: ctx.onContinue }));
+  if (sk && !(live && live.id !== 'skill')) acts.append(h('button', { className: 'b-sec', textContent: live && live.id === 'skill' ? 'Continue the Skill check' : 'Skill check', title: SKILL_HINT, disabled: !ctx.between, onclick: () => ctx.onTest(sk) }));
   if (acts.children.length) nextBody.push(acts);
   if (acts.children.length && !ctx.between) nextBody.push(h('div', { className: 'hint', textContent: 'Tests start between games.' }));
   if (live) {
@@ -158,7 +158,7 @@ export function renderJourney(root, ctx) {
     ctx.panel,
   ]);
   const right = h('div', { className: 'jright', tabIndex: 0 }, [kpis, grid, h('p', { className: 'jfoot', textContent: 'Progress is saved on this device for now. Free accounts that carry it to your other devices are coming.' })]);
-  const close = h('button', { id: 'journeyClose', ariaLabel: 'Close My journey', onclick: ctx.onClose }, ctx.x);
+  const close = h('button', { id: 'journeyClose', className: 'b-rnd', ariaLabel: 'Close My journey', onclick: ctx.onClose }, ctx.x);
   root.replaceChildren(...ctx.frame, close, h('div', { className: 'jin' }, [left, right]));
 }
 const SKILL_HINT = 'Win 3 of 5 games against Masters. Opens ranked play without raising your Level.';

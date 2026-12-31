@@ -465,12 +465,11 @@ function renderWho(st, view, me) {
 }
 
 function btn(label, cls, fn, disabled) {
-  // play calls (Mahjong, Kong, Pung, Chow, Pass) wear the logo's jade-and-gold plaque
-  // the Charleston's buttons wear Corwin's plaque design
-  const plaque = /^(Pass 3 |Second Charleston|Stop and play|The card)/.test(label);
-  const deco = !plaque && /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing|Take joker)/.test(label);
-  const quiet = /^(Pass|Keep playing)$/.test(label);   // the secondary choices, quieter
-  const b = h('button', { textContent: label, className: (cls || '') + (plaque ? ' plaque' : deco ? ' deco' + (quiet ? ' pass' : '') : ''), disabled: !!disabled });
+  // the kind follows what the button does (see "Buttons" in index.html): plays and calls wear the framed plaque, Mahjong glows,
+  // confirms are mint, everything quieter is outlined
+  const main = /^(Mahjong|Kong|Pung|Quint|Chow|Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
+  const kind = main ? 'b-main' + (/^Mahjong/.test(label) ? ' b-win' : '') : cls === 'go' ? 'b-conf' : 'b-sec';
+  const b = h('button', { textContent: label, className: kind, disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
@@ -596,9 +595,9 @@ function renderProgress(st, me) {
   // the offer: a ribbon at the natural pause after a game, never at a table with other people, never at a test table
   const offer = !st.test && !othersHere(st) && PR.offerableTest(p);
   if (offer && !PR.snoozed(p, offer.id)) {
-    kids.push(h('div', { className: 'offer full' }, h('span', {}, document.createTextNode(offer.title), h('i', { textContent: ' unlocked' })),
-      h('button', { className: 'go', onclick: () => startTest(offer) }, document.createTextNode('Take it'), h('i', { textContent: ' now' })),
-      h('button', { textContent: 'Later', onclick: e => { PR.snooze(offer.id); e.target.closest('.offer').remove(); refreshOffers(); } })));
+    kids.push(h('div', { className: 'offer full' }, h('span', { textContent: offer.title }),
+      h('button', { className: 'b-conf', onclick: () => startTest(offer) }, document.createTextNode('Take it')),
+      h('button', { className: 'b-sec', textContent: 'Later', onclick: e => { PR.snooze(offer.id); e.target.closest('.offer').remove(); refreshOffers(); } })));
   }
   el.replaceChildren(...kids);
   $('resProgPan').hidden = false;
@@ -756,6 +755,9 @@ function fitResult() {
   const box = $('result'), inn = box.querySelector('.in'), hand = $('resHand');
   if (box.hidden) return;
   const colR = box.querySelector('.colR');
+  // sideways phones: the deal button moves under the tiles; everywhere else it closes the score column
+  const next = $('nextBtn'), low = matchMedia('(max-height:560px)').matches, spot = low ? box.querySelector('.colL') : box.querySelector('.pgame');
+  if (next.parentNode !== spot) spot.insertBefore(next, low ? null : $('resNote'));
   // the score column: compact text only if the normal size doesn't fit its 35%
   const pans = [...colR.querySelectorAll('.pan')];
   for (const q of pans) q.style.zoom = '';
@@ -1957,7 +1959,7 @@ function avatarFor(s, mine) {
 }
 function avControls() {
   if (!AV.ctl) {
-    const cam = h('button', { className: 'avb cam', title: 'Camera' }), mic = h('button', { className: 'avb mic', title: 'Microphone' });
+    const cam = h('button', { className: 'avb cam b-rnd', title: 'Camera' }), mic = h('button', { className: 'avb mic b-rnd', title: 'Microphone' });
     cam.setAttribute('aria-label', 'Camera'); mic.setAttribute('aria-label', 'Microphone');
     cam.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10l5-3v10l-5-3M3 7h12v10H3z"/></svg>';
     mic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -2330,7 +2332,7 @@ function boldNames(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), todo = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const p = n.parentElement;
-    if (!p || p.closest('b.pn, button, input, .tabs, canvas, svg, #scoreList .stand, .nm, .who2')) continue;
+    if (!p || p.closest('b.pn, button, input, .tabs, canvas, svg, #scoreList .stand, #resProgPan, .nm, .who2')) continue;
     if (re.test(n.nodeValue)) todo.push(n);
   }
   for (const n of todo) {
