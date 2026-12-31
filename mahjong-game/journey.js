@@ -133,6 +133,11 @@ export function renderJourney(root, ctx) {
     ]))),
   ]);
 
+  // the ten levels in the owner's art: reached ones and the current one in full colour, the rest waiting
+  const gallery = h('div', { className: 'jlevels' }, PR.LADDER.map(r => h('div', { className: 'jlv' + (r.n === now.n ? ' now' : r.n > now.n ? ' ahead' : ''), title: r.games ? fmt(r.games) + ' games, then: ' + r.test : r.test }, [
+    h('img', { src: PR.levelArt(r.n), alt: '', loading: 'lazy' }), h('b', { textContent: r.title }),
+    h('small', { textContent: r.n < now.n ? 'Reached' : r.n === now.n ? 'You are here' : fmt(r.games) + ' games' })])));
+
   // unlocks as tags
   const unl = h('div', { className: 'jtags' }, PR.UNLOCKS.map(u => {
     const on = PR.unlocked(p, u.id);
@@ -145,6 +150,7 @@ export function renderJourney(root, ctx) {
   const grid = h('div', { className: 'jgrid' }, [
     card('w7', 'Next level', 'Games played gates each test; Mastery points track how you play.', h('div', { className: 'jnext' }, [h('div', {}, nextBody), step ? h('img', { src: PR.levelArt(step.rung.n), alt: step.rung.title }) : null])),
     card('w5', 'Wins by difficulty', 'Higher difficulty levels pay more Mastery points.', winsCard),
+    card('w12', 'The ten levels', 'Every level you can reach, from Coin to Jade Dragon.', gallery),
     card('w7', 'Recent games', 'Mastery points per game; wins in gold. Hover a bar for details.', h('div', { className: 'jlegend' }, [h('span', {}, [h('i', { style: 'background:#d8b76a' }), 'Win']), h('span', {}, [h('i', { style: 'background:' + C[3] }), 'Game'])]), recent),
     card('w5', 'Milestones', 'Goals that tick off in ordinary play.', mileCard),
     card('w12', 'The ladder', 'Ten levels in three realms. The game totals are running totals.', h('div', { className: 'jscroll' }, ladder)),
