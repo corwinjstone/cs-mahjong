@@ -103,7 +103,7 @@ function openTable(ref, initial) {
       t.state = keepNotes(d, t.state);
       store.set('code', d.code || '');
       render();
-    }, () => { clearTimeout(slow); if (table === t) toast('Lost the connection to this table. Leave and join again.'); });
+    }, () => { clearTimeout(slow); if (table === t) toast('Lost the connection to this table. Reload the game, then join again with the table code.'); });
   }
   render();
 }
@@ -247,7 +247,7 @@ function render() {
   $('viewTog').hidden = !VIEW_2D || !stage || !inGame;
   if (!!table !== $('intro').hidden) { $('home').hidden = !!table; $('intro').hidden = !!table; if (!table) playLogo(); }
   $('lobby').hidden = !(st && st.phase === 'lobby');
-  $('leaveBtn').hidden = !table;
+  $('leaveBtn').hidden = !table || !!(st && st.phase === 'lobby');   // on the start screen you're already setting up a new game
   $('wallChip').hidden = !inGame; if (inGame) { { const n = String(st.wall.length); const b = h('b', { textContent: n }); b.dataset.len = n.length; $('wallChip').replaceChildren(b); } $('wallChip').setAttribute('aria-label', st.wall.length + ' tiles left in the wall'); }
   if (!inGame) {
     if (stage && demo) { stage.setFlat(false); stage.show(sc.layoutState(demo, 0, null, false), []); }
@@ -612,7 +612,7 @@ function progressBody(p, got) {
   const body = [med, h('div', { className: 'pr' },
     h('div', { className: 'ph' }, h('span', { className: 'cap', textContent: step ? 'Level progression' : 'Top of the ladder' }), h('span', { className: 'cnt' }, ...count)),
     h('div', { className: 'bar', role: 'progressbar', ariaLabel: 'Level progression', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
-    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') })
+    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '' }, '+' + got.earned + ' ', h('span', { className: 'mw', textContent: 'Mastery ' }), 'points' + (got.newHand ? ' ★' : ''))
       : h('div', { className: 'mp none', ariaHidden: 'true', textContent: '+0 Mastery points' }))];
   // the ladder as ten jade diamonds, lit up to the level reached
   body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
@@ -1664,7 +1664,7 @@ $('practiceBtn').addEventListener('click', () => {
 var invite = '';
 function setInvite(code) {
   invite = code; $('code').value = code;
-  $('createBtn').textContent = 'Join table ' + code; $('newBtn').hidden = false;
+  $('createBtn').textContent = $('leaveBtn').textContent = $('newYes').textContent = 'Join table ' + code; $('newWhy').textContent = 'Joining another table ends the game you’re playing now.'; $('newBtn').hidden = false;
   $('netNote').textContent = 'You’re invited to table ' + code + '. Type your name, then join.';
 }
 // an invitation that arrives while the installed game is already open (install.js)
@@ -1672,11 +1672,11 @@ addEventListener('mj:invite', e => {
   if (table && !table.local && table.state && table.state.code === e.detail) return;
   setInvite(e.detail);
   if (!$('intro').hidden) return;
-  toast('You’re invited to table ' + e.detail + '. Leave this table to join it.');
+  toast('You’re invited to table ' + e.detail + ($('lobby').hidden ? '. To join it, open the menu and tap Join table.' : '. Tap Back to join it.'));
 });
 function clearInvite() {
   invite = ''; $('code').value = '';
-  $('createBtn').textContent = 'Let’s play'; $('newBtn').hidden = true;
+  $('createBtn').textContent = 'Let’s play'; $('leaveBtn').textContent = $('newYes').textContent = 'Start new game'; $('newWhy').textContent = 'Starting a new game ends the one you’re playing now.'; $('newBtn').hidden = true;
   if (/[?&]table=/.test(location.search) || /^#table-/i.test(location.hash)) {
     const u = new URL(location.href); u.searchParams.delete('table'); if (/^#table-/i.test(u.hash)) u.hash = '';
     try { history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) {}
@@ -1705,15 +1705,22 @@ $('joinBtn').addEventListener('click', () => {
   if (!/^[A-Z]{4}$/.test(code)) { toast('Enter the four-letter table code.'); return; }
   clearInvite(); openTable(db.doc('tables/' + code));
 });
-$('leaveBtn').addEventListener('click', () => {
+function goHome() {
   const st = table && table.state;
   if (st && !table.local && st.phase === 'lobby') { const me = mySeat(st); if (me >= 0) patch({ seats: { [me]: null } }); }
   closeTable(); render();
+}
+// Start new game, in the menu, asks first (#mpNew, with Keep playing); then it goes straight to a fresh start screen, which still has Back to the front page. If an
+// invitation came in during the game the button says Join table instead, and leads to the front page to join it.
+$('newYes').addEventListener('click', async () => {
+  if (db && invite) { goHome(); return; }
+  const b = $('newYes'); if (b.disabled) return;
+  b.disabled = true; try { await newGame(); } finally { b.disabled = false; }
 });
 $('startBtn').addEventListener('click', () => commit(d => (d.phase === 'lobby' ? G.startHand(d) : false)));
-// back from the lobby to the start screen (gives up your seat, same as Leave table)
-$('lobBack').addEventListener('click', () => $('leaveBtn').click());
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lobby').hidden && $('menu').hidden && $('invite').hidden && !document.querySelector('#tut:not([hidden]), #namePanel:not([hidden])')) $('leaveBtn').click(); });
+// back from the lobby to the front page (gives up your seat)
+$('lobBack').addEventListener('click', goHome);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lobby').hidden && $('menu').hidden && $('invite').hidden && !document.querySelector('#tut:not([hidden]), #namePanel:not([hidden])')) goHome(); });
 $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G.startHand(d) : false)));
 $('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; $('rules').scrollTop = 0; });
 // My journey: the ladder, where you stand, and what the next level asks for
@@ -1888,7 +1895,7 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
   // actions close the menu; pages, switches and on/off rows keep it open
   menu.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback').focus({ preventScroll: true }); return; }
+    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback, #keepBtn').focus({ preventScroll: true }); return; }
     if (b.classList.contains('mback')) { back(); return; }
     if (b.closest('.vpick, form') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
     setTimeout(() => setOpen(false), 120);
@@ -2291,13 +2298,11 @@ function openInvite(seat) {
   $('invCode').textContent = c; $('invNote').textContent = ''; $('invite').hidden = false;
   $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false');
 }
-$('inviteBtn').addEventListener('click', () => openInvite());
 $('invBot').addEventListener('click', () => { if (invSeat >= 0) patch({ seats: { [invSeat]: { uid: 'bot' + invSeat, name: botName(table.state), bot: true } } }); $('invite').hidden = true; });
 $('invClose').addEventListener('click', () => { $('invite').hidden = true; });
 $('invShare').addEventListener('click', openShare); $('lobShare').addEventListener('click', openShare);
 $('invCopy').addEventListener('click', () => shareInvite($('invNote')));
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('invite').hidden) $('invite').hidden = true; });
-setInterval(() => { $('inviteBtn').hidden = !curCode(); }, 800);
 
 
 // tap a player's avatar to open their name and score; it folds away again after a few seconds
