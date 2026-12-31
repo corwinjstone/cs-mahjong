@@ -846,7 +846,7 @@ function renderLobby(st) {
     if (p) r.append(who); else { r.classList.add('empty'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Seat ' + (i + 1) + ', open'); }
     const acts = h('span', { className: 'acts' });
     if (!p && canWrite && !seated) acts.append(btn('Sit here', 'go', () => sit(i)));
-    if (!p && seated) acts.append(btn('Invite a player', 'go', () => shareInvite(null)));
+    if (!p && seated) acts.append(btn('Invite a player', 'go', () => drawer.invite()));
     if (!p && host) acts.append(btn('Add House Player', '', () => patch({ seats: { [i]: { uid: 'bot' + i, name: botName(st), bot: true } } })));
     if (p && p.bot && host) acts.append(btn('Remove', '', () => patch({ seats: { [i]: null } })));
     if (meHere) acts.append(btn('Stand up', '', () => patch({ seats: { [i]: null } })));
@@ -1222,13 +1222,13 @@ for (const u of document.querySelectorAll('.tierNotes')) u.replaceChildren(...TI
 // The drawer inside the start screen's panel. On a sideways phone it covers the right panel only, so the level switch stays in view.
 const drawer = (() => {
   const lob = $('lobby'), d = $('tierInfo'), from = $('tierInfoBtn');
-  if (!d) return { paint() {}, reset() {} };
-  let timer = 0;
+  if (!d) return { paint() {}, invite() {} };
+  let timer = 0, opener = from;
   const side = () => matchMedia('(max-height:500px) and (orientation:landscape)').matches;
   const isOpen = () => lob.classList.contains('drawn');
   // what the drawer covers can't be reached until it closes
   const cover = on => { for (const e of lob.children) if (e !== d) e.inert = on && (!side() || e.id === 'seats' || e.classList.contains('row')); };
-  const page = rules => { d.classList.toggle('rules', rules); $('dpLevels').inert = rules; $('dpRules').inert = !rules; };
+  const page = rules => { d.classList.toggle('rules', rules); $('dpLevels').inert = $('dpInvite').inert = rules; $('dpRules').inert = !rules; };
   const paint = () => {
     const st = table && table.state, now = (st && st.botLvl) || tierPick(), can = !st || isHost(st);
     const had = $('tierList').contains(document.activeElement);
@@ -1237,16 +1237,19 @@ const drawer = (() => {
     if (had) $('tierList').children[now - 1]?.focus({ preventScroll: true });
   };
   const place = () => { d.style.top = lob.scrollTop + 'px'; d.style.height = lob.clientHeight + 'px'; };
-  const open = () => {
+  const open = what => {
+    const inv = what === 'invite';
     clearTimeout(timer); paint(); page(false);
+    $('dpLevels').hidden = inv; $('dpInvite').hidden = !inv; $('dInvNote').textContent = ''; d.setAttribute('aria-labelledby', inv ? 'dInvH' : 'tiH');
     d.hidden = false; place(); $('dpLevels').scrollTop = 0; void d.offsetWidth;
-    lob.classList.add('drawn'); from.setAttribute('aria-expanded', 'true'); cover(true); $('tierInfoClose').focus({ preventScroll: true });
+    opener = inv ? null : from;
+    lob.classList.add('drawn'); from.setAttribute('aria-expanded', String(!inv)); cover(true); $(inv ? 'dInvBack' : 'tierInfoClose').focus({ preventScroll: true });
   };
   const close = back => {
     if (!isOpen()) return;
     lob.classList.remove('drawn'); from.setAttribute('aria-expanded', 'false'); cover(false);
     clearTimeout(timer); timer = setTimeout(() => { d.hidden = true; }, 360);
-    if (back) from.focus({ preventScroll: true });
+    if (back) { const e = opener || $('seats').querySelector('.empty .b-conf') || $('startBtn'); e.focus({ preventScroll: true }); }
   };
   const rules = () => {
     // the version chosen for this table comes first
@@ -1255,7 +1258,8 @@ const drawer = (() => {
     const first = body.querySelector('[data-v="' + v + '"]'); if (first) body.prepend(first);
     $('dRulesBody').replaceChildren(body); $('dpRules').scrollTop = 0; page(true); $('dRulesBack').focus({ preventScroll: true });
   };
-  from.addEventListener('click', () => (isOpen() ? close(true) : open()));
+  from.addEventListener('click', () => (isOpen() && !$('dpLevels').hidden ? close(true) : open('levels')));
+  $('dInvBack').addEventListener('click', () => close(true));
   $('tierInfoClose').addEventListener('click', () => close(true));
   $('tierRules').addEventListener('click', rules);
   $('dRulesBack').addEventListener('click', () => { page(false); $('tierRules').focus({ preventScroll: true }); });
@@ -1270,7 +1274,7 @@ const drawer = (() => {
     else return;
     e.stopImmediatePropagation();
   }, true);
-  return { paint: () => { if (isOpen()) paint(); } };
+  return { paint: () => { if (isOpen()) paint(); }, invite: () => open('invite') };
 })();
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
@@ -1500,7 +1504,7 @@ function showTip() {
   $('coLine').textContent = 'Tip: ' + pool[trickI++ % pool.length]; tipShowing = true;
   clearTimeout(tipT); tipT = setTimeout(() => { tipShowing = false; $('coLine').textContent = coachNudge; }, 6000);
 }
-function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }
+function syncCoachBtn() { $('coachBtn').setAttribute('aria-pressed', String(coachOn())); }
 $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); });
 syncCoachBtn();
 
@@ -1864,11 +1868,32 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 // ---------- the menu: every control lives behind the button by the logo ----------
 {
   const menu = $('menu'), mb = $('menuBtn');
-  const setOpen = open => { menu.hidden = !open; mb.setAttribute('aria-expanded', String(open)); };
+  const pages = [...menu.querySelectorAll('.mpg')], main = $('mpMain');
+  // the rows say what is chosen now, so nobody has to open a page to find out
+  const values = () => {
+    const st = table && table.state, room = $('envSel').selectedOptions[0];
+    $('mSetupVal').textContent = [G.VARIANTS[(st && st.variant) || variant()], room && room.textContent].filter(Boolean).join(' · ');
+    try { $('mJourneyVal').textContent = 'Level ' + (PR.load().level || 1); } catch (e) { $('mJourneyVal').textContent = ''; }
+  };
+  let from = null;
+  const show = (pg, how) => {
+    for (const p of pages) { p.hidden = p !== pg; p.classList.remove('in', 'out'); }
+    if (how) { pg.classList.add(how); pg.addEventListener('animationend', () => pg.classList.remove(how), { once: true }); }
+    menu.scrollTop = 0; if (pg === main) values();
+  };
+  const back = () => { show(main, 'out'); if (from) from.focus({ preventScroll: true }); };
+  const setOpen = open => { if (open) show(main); menu.hidden = !open; mb.setAttribute('aria-expanded', String(open)); };
   mb.addEventListener('click', e => { e.stopPropagation(); setOpen(menu.hidden); });
-  menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => setOpen(false), 120); });
+  // actions close the menu; pages, switches and on/off rows keep it open
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback').focus({ preventScroll: true }); return; }
+    if (b.classList.contains('mback')) { back(); return; }
+    if (b.closest('.vpick') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
+    setTimeout(() => setOpen(false), 120);
+  });
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !mb.contains(e.target)) setOpen(false); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { setOpen(false); mb.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { if (main.hidden) back(); else { setOpen(false); mb.focus(); } } });
 }
 
 // ---------- Claude's Share and Comments, offered from the menu (and the invite panel) instead of the top bar ----------
@@ -1878,8 +1903,7 @@ function openShare() { if (shareCtl && shareState) shareCtl.set({ open: !shareSt
   try {
     const ui = window.claude && window.claude.use ? await window.claude.use('ui') : null;
     if (!ui) return;
-    shareCtl = await ui.share({ at: $('menuBtn'), change(x) { shareState = x; for (const id of ['shareBtn', 'invShare', 'lobShare']) $(id).hidden = !x; } });
-    $('shareBtn').addEventListener('click', openShare);
+    shareCtl = await ui.share({ at: $('menuBtn'), change(x) { shareState = x; for (const id of ['invShare', 'lobShare']) $(id).hidden = !x; } });
     const b = $('commentBtn'); let cs = null;
     const cc = await ui.comment({ at: $('menuBtn'), change(x) { cs = x; b.hidden = !x; } });
     b.addEventListener('click', () => { if (cs && cc) cc.set({ open: !cs.open }); });
@@ -1995,7 +2019,7 @@ function applyPlayView() {
 }
 
 // copy the invite code (clipboard writes are allowed from a click)
-$('copyCode').addEventListener('click', () => shareInvite($('lobbyNote')));
+$('copyCode').addEventListener('click', () => shareInvite($('dInvNote')));
 
 // keep the name and its pencil centred in the plaque: the field is sized to the name it holds
 {
@@ -2223,15 +2247,16 @@ const gameLink = () => NET === 'firebase' ? location.origin + location.pathname 
 const curCode = () => (table && !table.local && table.state && table.state.code) || '';
 async function copyLink(noteEl, quick = false) {
   const link = gameLink();
-  try { await navigator.clipboard.writeText(link); toast(quick ? 'Link copied. Text it to a friend.' : 'Invite link copied. Paste it into a text or email.'); if (noteEl) noteEl.textContent = ''; }
+  try { await navigator.clipboard.writeText(link); toast(quick ? 'Link copied. Text it to a friend.' : 'Invite link copied. Paste it into a text or email.'); if (noteEl) noteEl.textContent = noteEl === $('dInvNote') ? 'Link copied.' : ''; }
   catch (e) {
-    if (quick) { openInvite(); return; }    // copying isn't allowed here: show the link so it can be copied by hand
+    if (quick && noteEl !== $('dInvNote')) { openInvite(); return; }    // copying isn't allowed here: show the link so it can be copied by hand
     if (noteEl) noteEl.textContent = link; toast('Copy isn’t available here. The link is shown so you can copy it.');
   }
 }
 var invSeat = -1;
 function openInvite(seat) {
   const c = curCode(); if (!c) { toast('Create a table first, then invite players to it.'); return; }
+  if (typeof seat !== 'number' && !$('lobby').hidden) { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); drawer.invite(); return; }   // on the start screen it is the drawer
   invSeat = typeof seat === 'number' ? seat : -1;
   const st = table && table.state;
   $('invBot').hidden = !(invSeat >= 0 && st && isHost(st) && st.phase === 'lobby' && !st.seats[invSeat]);
