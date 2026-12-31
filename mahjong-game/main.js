@@ -44,6 +44,7 @@ if (!stage) toast('The 3D table could not start in this browser.');
 let myOrder = [];
 var callLog = [], logSeen = 0, logKeys = new Set();
 var NET = 'claude';
+var sendNote = null;   // sends feedback to the studio's dashboard; set once the website is connected to Firebase
 var STATS = null;   // play statistics for the dashboard, website only (stats.js)
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
 var AV = { room: null, roomName: '', joining: false, stream: null, cam: false, mic: false, seat: -1, st: null,
@@ -1631,7 +1632,7 @@ if (stage) {
 // keyboard: left and right arrows walk the hand, Enter discards the chosen tile
 window.addEventListener('keydown', e => {
   const st = table && table.state;
-  if (!st || st.phase === 'lobby' || st.phase === 'over' || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (!st || st.phase === 'lobby' || st.phase === 'over' || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
   const me = mySeat(st);
   if (me < 0) return;
   if (e.key === 'Escape' && stage && stage.focused) { stage.unfocus(); return; }
@@ -1832,7 +1833,7 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
     try {
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);
-      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase';
+      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; sendNote = d => fb.log('feedback', d);
       import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
     // an account the studio has blocked keeps practice games but not online tables
@@ -1889,11 +1890,38 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback').focus({ preventScroll: true }); return; }
     if (b.classList.contains('mback')) { back(); return; }
-    if (b.closest('.vpick') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
+    if (b.closest('.vpick, form') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
     setTimeout(() => setOpen(false), 120);
   });
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !mb.contains(e.target)) setOpen(false); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { if (main.hidden) back(); else { setOpen(false); mb.focus(); } } });
+}
+
+// ---------- feedback: name, email and a short comment, sent to the studio's dashboard (Firestore 'feedback', staff only) ----------
+if ($('feedForm')) {
+  const form = $('feedForm'), name = $('fbName'), email = $('fbEmail'), text = $('fbText'), err = $('fbErr'), send = $('fbSend'), done = $('fbDone');
+  const count = () => { $('fbCount').textContent = text.value.length + ' of 200 characters'; };
+  const fail = (el, words) => { err.textContent = words; for (const x of [name, email, text]) x.toggleAttribute('aria-invalid', false); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } };
+  text.addEventListener('input', count);
+  form.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); err.textContent = ''; });
+  form.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });   // typing never reaches the game's own keys
+  // opening the page again after a thank-you starts a fresh note, with the name and email kept
+  document.querySelector('[data-page=mpFeed]').addEventListener('click', () => { if (!done.hidden) { done.hidden = true; form.hidden = false; text.value = ''; count(); } fail(null, ''); });
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); if (send.disabled) return;
+    const d = { name: name.value.trim(), email: email.value.trim(), text: text.value.trim().slice(0, 200), status: 'new' };
+    if (!d.name) { fail(name, 'Please add your name.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { fail(email, d.email ? 'That email doesn’t look right. Check it and try again.' : 'Please add your email.'); return; }
+    if (!d.text) { fail(text, 'Please write a comment.'); return; }
+    if (!sendNote) { fail(null, NET === 'claude' && window.claude ? 'This preview can’t send feedback. It works in the game at playjadetable.com.' : 'Couldn’t send your feedback. Check your connection, reload the game and try again.'); return; }
+    if (!navigator.onLine) { fail(null, 'You’re offline. Your note is still here, so try again once you’re connected.'); return; }
+    send.disabled = true; send.textContent = 'Sending…'; fail(null, '');
+    try {
+      await Promise.race([sendNote(d), new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 15000))]);
+      form.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); $('menu').scrollTop = 0;
+    } catch (x) { fail(null, 'Couldn’t send your feedback just now. Your note is still here, so please try again in a moment.'); }
+    send.disabled = false; send.textContent = 'Send feedback';
+  });
 }
 
 // ---------- Claude's Share and Comments, offered from the menu (and the invite panel) instead of the top bar ----------
