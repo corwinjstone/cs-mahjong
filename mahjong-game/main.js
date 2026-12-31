@@ -525,12 +525,59 @@ function doDiscard(id) {
 // Counted when the score card opens, for the person sitting at the table (never the demo game behind the menus).
 function safeTitle() { try { return PR.myTitle(); } catch (e) { return ''; } }
 function myPlateLook() { try { const p = PR.load(); return { realm: PR.rung(p.level || 1).realm, gold: PR.unlocked(p, 'gold') }; } catch (e) { return {}; } }
+// The game's own drop-down. The <select> stays in the page, hidden, as the place that holds the value (its 'change' event still
+// drives everything); this draws the button and the list. An option written "Name · Level" and disabled shows as locked.
+function dropdown(sel) {
+  const icon = (d, c) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', c); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.append(p); return s; };
+  const name = sel.getAttribute('aria-label') || '', val = h('span', { className: 'ddv' });
+  const face = h('div', { className: 'ddb', id: sel.id + 'Dd', tabIndex: 0, role: 'combobox', ariaLabel: name, ariaExpanded: 'false', ariaHasPopup: 'listbox' }, val, icon('M6 9l6 6 6-6', 'chev'));
+  const list = h('div', { className: 'ddl', id: sel.id + 'List', role: 'listbox', ariaLabel: name, hidden: true });
+  const box = h('div', { className: 'dd' }, face, list);
+  face.setAttribute('aria-controls', list.id);
+  let at = 0;
+  const rows = () => [...list.children];
+  const mark = i => { const r = rows(); at = Math.max(0, Math.min(r.length - 1, i)); r.forEach((x, k) => x.classList.toggle('at', k === at)); if (r[at]) { face.setAttribute('aria-activedescendant', r[at].id); r[at].scrollIntoView({ block: 'nearest' }); } };
+  const sync = () => {
+    const o = sel.selectedOptions[0]; val.textContent = o ? o.textContent : '';
+    list.replaceChildren(...[...sel.options].map((q, i) => {
+      const [n, lv] = q.textContent.split(' · ');
+      const r = h('div', { className: 'ddo', id: sel.id + 'O' + i, role: 'option', ariaSelected: String(q.selected), ariaDisabled: String(q.disabled) }, h('span', { textContent: n }));
+      if (q.disabled) r.append(h('small', { textContent: lv || '' }), icon('M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', 'lock'));
+      else if (q.selected) r.append(icon('M5 12.5l4.5 4.5L19 7.5', 'tick'));
+      r.addEventListener('pointermove', () => { if (at !== i) mark(i); });
+      r.addEventListener('click', () => pick(i));
+      return r;
+    }));
+  };
+  const open = on => { if (on) { sync(); document.querySelectorAll('.ddl:not([hidden])').forEach(l => { if (l !== list) { l.hidden = true; l.previousSibling.setAttribute('aria-expanded', 'false'); } }); }
+    list.hidden = !on; face.setAttribute('aria-expanded', String(on)); if (on) { list.scrollIntoView({ block: 'nearest' }); mark(sel.selectedIndex); } else face.removeAttribute('aria-activedescendant'); };
+  const pick = i => {
+    const o = sel.options[i]; if (!o) return;
+    if (o.disabled) { const [n, lv] = o.textContent.split(' · '); toast(n + ' opens at the ' + lv + ' level.'); return; }
+    if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    sync(); open(false); face.focus({ preventScroll: true });
+  };
+  face.addEventListener('click', () => open(list.hidden));
+  face.addEventListener('keydown', e => {
+    const shut = list.hidden, k = e.key;
+    if (k === 'Enter' || k === ' ') { if (shut) open(true); else pick(at); }
+    else if (k === 'ArrowDown' || k === 'ArrowUp') { if (shut) open(true); else mark(at + (k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === 'Home' && !shut) mark(0); else if (k === 'End' && !shut) mark(99);
+    else if (k === 'Escape' && !shut) open(false);
+    else if (k === 'Tab') { open(false); return; } else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  document.addEventListener('pointerdown', e => { if (!list.hidden && !box.contains(e.target)) open(false); }, true);
+  sel.hidden = true; sel.after(box); sel.ddSync = sync; sync();
+}
 // tile backs unlocked by Level, picked in the menu (locked ones show the level that opens them)
 function fillBacks() {
   const sel = $('backSel'); if (!sel) return;
   const p = PR.load(), cur = PR.unlocked(p, store.get('back') || 'jade') ? (store.get('back') || 'jade') : 'jade';
   sel.replaceChildren(...PR.UNLOCKS.filter(u => u.kind === 'back').map(u => h('option', { value: u.id, disabled: !PR.unlocked(p, u.id), textContent: u.name.replace(' tile back', '') + (PR.unlocked(p, u.id) ? '' : ' · ' + PR.rung(u.at).title) })));
   sel.value = cur;
+  if (sel.ddSync) sel.ddSync();
   return cur;
 }
 function applyBack() { const cur = fillBacks(); try { if (stage && stage.setBack) stage.setBack(cur || 'jade'); } catch (e) { /* the 3D view may not be ready */ } }
@@ -556,14 +603,16 @@ function progressBody(p, got) {
   // level emblem: the owner's mini badge in the jade frame
   const lv = PR.rung(p.level || 1);
   const med = h('div', { className: 'med' }, h('div', { className: 'oct' }, h('img', { src: PR.levelArt(lv.n, true), alt: '' })), h('b', { textContent: title }), h('small', { textContent: 'Level ' + lv.n + ' · ' + lv.realm }));
-  const body = [med];
-  if (step) {
-    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    body.push(h('div', { className: 'cap', textContent: 'Level progression' }),
-      h('div', { className: 'bar', role: 'progressbar', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
-      step.gamesLeft ? h('div', { className: 'cnt' }, document.createTextNode(`${p.games} / ${step.gamesNeed} games`), h('i', { textContent: ` (${pct}%)` })) : h('div', { className: 'cnt', textContent: step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
-  } else body.push(h('div', { className: 'cap', textContent: 'Top of the ladder' }), h('div', { className: 'bar' }, h('i', { style: 'width:100%' })), h('div', { className: 'cnt', textContent: p.games + ' games played' }));
-  if (got) body.push(h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
+  // beside the emblem: label and count on one line, the bar under them, then the points this game earned.
+  // My journey has no game to report, so the pill is there but invisible: the panel keeps the same shape on both screens.
+  const pct = step ? Math.round(100 * Math.min(1, p.games / step.gamesNeed)) : 100;
+  const count = !step ? [p.games + ' games played'] : step.gamesLeft ? [`${p.games} / ${step.gamesNeed}`, h('span', { className: 'gw', textContent: ' games' }), h('i', { textContent: ` (${pct}%)` })]
+    : [step.testDone ? 'Ready for ' + step.rung.title : step.status];
+  const body = [med, h('div', { className: 'pr' },
+    h('div', { className: 'ph' }, h('span', { className: 'cap', textContent: step ? 'Level progression' : 'Top of the ladder' }), h('span', { className: 'cnt' }, ...count)),
+    h('div', { className: 'bar', role: 'progressbar', ariaLabel: 'Level progression', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
+    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') })
+      : h('div', { className: 'mp none', ariaHidden: 'true', textContent: '+0 Mastery points' }))];
   // the ladder as ten jade diamonds, lit up to the level reached
   body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
   if (step) body.push(h('div', { className: 'next full', textContent: 'Next: ' + step.rung.title + (step.gamesLeft ? ` · ${step.gamesLeft} game${step.gamesLeft === 1 ? '' : 's'} remaining` : ' · ' + step.rung.test) }));
@@ -793,8 +842,8 @@ function renderLobby(st) {
     const r = h('div', { className: 'cell' + (meHere ? ' me' : '') });
     const who = h('span', { className: 'who2' });
     if (p) who.append(h('span', { className: 'nml' }, h('span', { className: 'nm', textContent: nameOf(st, i) }), ...(meHere ? [h('i', { className: 'you', textContent: 'YOU' })] : [])));
-    else who.append(h('span', { className: 'nm open', textContent: 'Open seat' }));
-    r.append(h('span', { className: 'no', textContent: String(i + 1) }), who);
+    r.append(h('span', { className: 'no', textContent: String(i + 1) }));
+    if (p) r.append(who); else { r.classList.add('empty'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Seat ' + (i + 1) + ', open'); }
     const acts = h('span', { className: 'acts' });
     if (!p && canWrite && !seated) acts.append(btn('Sit here', 'go', () => sit(i)));
     if (!p && seated) acts.append(btn('Invite a player', 'go', () => shareInvite(null)));
@@ -802,7 +851,6 @@ function renderLobby(st) {
     if (p && p.bot && host) acts.append(btn('Remove', '', () => patch({ seats: { [i]: null } })));
     if (meHere) acts.append(btn('Stand up', '', () => patch({ seats: { [i]: null } })));
     if (acts.children.length) r.append(acts);
-    if (!p && acts.children.length > 1) r.classList.add('two');
     rows.push(r);
   }
   $('seats').replaceChildren(...rows);
@@ -1512,6 +1560,7 @@ if (stage) {
   $('envSel').addEventListener('change', e => { stage.setEnv(e.target.value); store.set('env', e.target.value); });
   applyBack();
   if ($('backSel')) $('backSel').addEventListener('change', e => { store.set('back', e.target.value); applyBack(); });
+  for (const id of ['envSel', 'backSel']) if ($(id)) dropdown($(id));
 }
 // keyboard: left and right arrows walk the hand, Enter discards the chosen tile
 window.addEventListener('keydown', e => {
@@ -1607,7 +1656,7 @@ function renderJourney() {
   // the frame and the progress panel are the score card's own
   const frame = [...document.querySelectorAll('#result > .fret, #result > .jw')].map(e => e.cloneNode(true));
   const panel = $('resProgPan').cloneNode(true); for (const a of ['id', 'role', 'tabindex', 'aria-label']) panel.removeAttribute(a);
-  panel.classList.remove('link'); panel.hidden = false; panel.querySelector('.go2')?.remove();
+  panel.classList.remove('link'); panel.hidden = false;
   const prog = panel.querySelector('.prog'); prog.removeAttribute('id'); prog.replaceChildren(...progressBody(PR.load(), null));
   const x = $('resClose').querySelector('svg').cloneNode(true);
   JR.renderJourney($('journey'), { frame, panel, x, between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });

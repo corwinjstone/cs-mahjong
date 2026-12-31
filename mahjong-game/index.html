@@ -1336,6 +1336,63 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 @media (max-height:500px) and (orientation:landscape){#home #createBtn{grid-column:2;width:min(300px,34vw);justify-self:start} #lobby #lobBack{grid-column:1;grid-row:1;justify-self:start;margin:0}}
 /* sideways phones: the deal button sits under the winning tiles, which leaves the score column room for full-size buttons */
 @media (max-height:560px){#result .colL #nextBtn{margin:4px auto 0;align-self:center;justify-self:center;min-width:240px} :is(#result,#journey) .prog{grid-template-columns:auto minmax(40px,1fr) auto;column-gap:5px} :is(#result,#journey) .prog .mp{font-size:8px;padding:3px 6px}}
+/* ---- Refinements (Dec 31, from the owner's mock-ups) ---- */
+/* hand review: "Win card" is an oval, level with the switch beside it */
+:is(#b#b#b,#review) #revCard{border-radius:999px;min-height:calc(var(--bsh) + 8px)}
+/* "Your progress": the same panel on the score card and on My journey */
+:is(#result,#journey) .pprog{container-type:inline-size;background:radial-gradient(120% 70% at 50% 0%,#17543e,#06281d 70%)}
+#journey .jleft .pprog{margin-top:10px}
+:is(#result,#journey) .prog .med{grid-row:1}
+.prog .pr{display:flex;flex-direction:column;justify-content:center;min-width:0;padding-top:16px;gap:9px}
+.prog .ph{display:flex;align-items:baseline;justify-content:space-between;gap:2px 8px;flex-wrap:wrap;min-width:0}
+.prog .ph>*{white-space:nowrap}
+.prog .mp.none{visibility:hidden}
+@media (min-height:561px){
+  :is(#result,#journey) .prog .cnt{font-size:11px;line-height:1.2;color:#fff}
+  :is(#result,#journey) .prog .bar{height:12px}
+  :is(#result,#journey) .prog .mp{align-self:center;font-size:11px;padding:4px 11px;gap:4px;margin-top:5px;letter-spacing:.05em}
+  :is(#result,#journey) .prog .next{text-align:center;font-size:11px}
+}
+@container (max-width:334px){.prog .cnt i{display:none}}
+@container (max-width:270px){.prog .cnt .gw{display:none} :is(#result,#journey) .prog .mp{letter-spacing:0;padding-inline:8px}}
+@media (min-height:561px){#journey .jin{grid-template-columns:minmax(0,33fr) minmax(0,67fr)}}   /* the panel comes out as wide as it is on the score card */
+@media (max-height:560px){
+  .prog .pr{display:contents} .prog .ph{grid-column:2;overflow:hidden} :is(#result,#journey) .prog .mp.none,.prog .cnt .gw{display:none}
+  .prog:has(.offer) .ph{display:none} :is(#result,#journey) .prog .med{grid-row:1 / span 2}
+}
+/* the points plaque: both gold lines are cut to the same six-sided shape, so they meet at the points */
+#result .colR .pts{border:0!important;box-shadow:none!important;background:radial-gradient(120% 140% at 50% 0%,#2a8a62,#0f4c36 60%,#0a3527)!important;isolation:isolate}
+#result .colR .pts::before{display:block!important;content:""!important;position:absolute!important;inset:0!important;width:auto!important;height:auto!important;transform:none!important;z-index:-1;background:linear-gradient(180deg,#f3d891,#c9a55a)!important;
+  clip-path:polygon(evenodd,calc(var(--k) + 0.00px) 0px,calc(100% - var(--k) - 0.00px) 0px,calc(100% - 0.00px) 50%,calc(100% - var(--k) - 0.00px) calc(100% - 0px),calc(var(--k) + 0.00px) calc(100% - 0px),0.00px 50%,calc(var(--k) + 0.00px) 0px,calc(var(--k) + 1.14px) 2px,calc(100% - var(--k) - 1.14px) 2px,calc(100% - 2.32px) 50%,calc(100% - var(--k) - 1.14px) calc(100% - 2px),calc(var(--k) + 1.14px) calc(100% - 2px),2.32px 50%,calc(var(--k) + 1.14px) 2px,calc(var(--k) + 2.85px) 5px,calc(100% - var(--k) - 2.85px) 5px,calc(100% - 5.80px) 50%,calc(100% - var(--k) - 2.85px) calc(100% - 5px),calc(var(--k) + 2.85px) calc(100% - 5px),5.80px 50%,calc(var(--k) + 2.85px) 5px,calc(var(--k) + 3.70px) 6.5px,calc(100% - var(--k) - 3.70px) 6.5px,calc(100% - 7.54px) 50%,calc(100% - var(--k) - 3.70px) calc(100% - 6.5px),calc(var(--k) + 3.70px) calc(100% - 6.5px),7.54px 50%,calc(var(--k) + 3.70px) 6.5px,calc(var(--k) + 2.85px) 5px,calc(var(--k) + 1.14px) 2px,calc(var(--k) + 0.00px) 0px)!important}
+@media (max-height:820px){#result .pgame .pts{padding-top:7px!important;padding-bottom:9px!important}}
+@media (max-height:560px){#result .pgame .pts{padding-top:6px!important;padding-bottom:8px!important}}
+/* the patterns box stands clear of the corner frets */
+#result .pgame .sbox{margin:0 clamp(18px,2.6vw,40px)!important}
+@media (max-height:560px){#result .pgame .sbox{margin:0 14px!important} #result .pgame #resItems tr td:last-child{width:30%}}
+@container (max-width:300px){#result .pgame .sbox{margin:0 16px!important;padding-inline:6px!important} #result .pgame #resItems tr td:last-child{white-space:nowrap} #result .pgame #resScores .medal{display:none}}
+/* call card: as wide as its tiles need */
+#pip{width:fit-content;min-width:min(300px,calc(100vw - 28px));max-width:calc(100vw - 28px)}
+#pip .in{padding:16px 42px 40px} #pip .mts{margin-top:12px} #pip .mts,#pip .mts .grp{flex-wrap:nowrap} #pip .from{text-align:center}
+@media (max-width:520px){#pip .in{padding:14px 22px 26px} #pip .mts{--tw:min(58px,calc((100vw - 100px) / 5))}}
+@media (max-height:500px) and (orientation:landscape){
+  #pip{width:fit-content!important;min-width:220px;max-width:min(44vw,400px)} #pip .in{padding:62px 22px 40px 26px!important}
+  #pip .mts{--tw:clamp(36px,6.4vw,62px)!important}
+}
+/* open seats: the buttons fill the row, and no row can grow past the panel */
+#seats{grid-template-columns:minmax(0,1fr)} #seats .cell{min-width:0}
+#seats .cell.empty .acts{flex:1;min-width:0} #seats .cell.empty .acts button{flex:1;min-width:0;padding-inline:10px}
+/* drop-downs */
+.dd{position:relative}
+.ddb{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:8px 16px 8px 12px;border-radius:10px;background:rgba(6,30,26,.6);border:1px solid rgba(216,183,106,.6);font:500 14px/1.2 var(--body);color:#f3efe2;cursor:pointer;user-select:none;-webkit-user-select:none}
+.ddb:hover{background:rgba(24,62,50,.85)} .ddb:focus-visible{outline:2px solid #f7dd92;outline-offset:2px}
+.dd svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dd .chev{width:18px;height:18px;color:#f3d891;transition:transform .18s} .ddb[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.ddl{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);padding:5px;border-radius:12px;background:#0b3226;border:1px solid #c9a55a;box-shadow:0 16px 34px rgba(0,0,0,.6)}
+.ddl[hidden]{display:none}
+.ddo{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 11px;border-radius:8px;font:500 14px/1.2 var(--body);color:#f3efe2;cursor:pointer}
+.ddo span{flex:1;min-width:0} .ddo.at{background:rgba(143,208,182,.16)} .ddo[aria-selected="true"]{color:#f3d891}
+.ddo[aria-disabled="true"]{color:#a9bfb4;cursor:default} .ddo small{font:400 12px/1.2 var(--body);color:#a9bfb4} .ddo .lock{width:14px;height:14px} .ddo .tick{width:18px;height:18px}
+@media (prefers-reduced-motion:reduce){.dd .chev{transition:none}}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>
