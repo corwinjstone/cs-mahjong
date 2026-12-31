@@ -387,13 +387,19 @@ function finish(st, s, self, from) {
 }
 
 // ---------------------------------------------------------------- bots
+// Strength per table or seat, as in Classic: 1 Apprentice, 2 Club Player, 3 Master, 4 Grandmaster.
+//   Apprentice   slips now and then (throws a tile its hand wanted), rarely swaps for jokers or calls.
+//   Club Player  the original House Player: aims at the card hands nearest its tiles.
+//   Master       weighs more possible hands before letting a tile go, and takes jokers more often.
+//   Grandmaster  plays like a Master and won't feed a player with three exposures the tiles they're showing.
+const lvlOf = (st, s) => Math.max(1, Math.min(4, (st.seats && st.seats[s] && st.seats[s].lvl) || st.botLvl || 2));
 // a bot aims at the card hands its tiles are nearest to, and keeps what those hands use
-function keepScore(ids, melds) {
-  const fits = bestFits(ids, melds, 4);
+function keepScore(ids, melds, wide = 4) {
+  const fits = bestFits(ids, melds, wide);
   // the card's bot weight: a bot leans toward the hands Corwin marked as good to chase early
   return fits.length ? fits.reduce((a, f, i) => a + (f.d / (HANDS[f.cc.hi].w || 1)) * (i ? 0.25 : 1), 0) : 99;
 }
-function worstTiles(ids, melds, n, banned = isJoker) {
+function worstTiles(ids, melds, n, banned = isJoker, wide = 4, extra = null) {
   const out = [], pool = [...ids];
   for (let r = 0; r < n; r++) {
     let best = null, bv = Infinity;
@@ -401,7 +407,7 @@ function worstTiles(ids, melds, n, banned = isJoker) {
     for (const id of pool) {
       if (banned(id) || tried.has(ak(id))) continue;
       tried.add(ak(id));
-      const rest = pool.filter(x => x !== id), v = keepScore(rest, melds) + (id % 5) * 0.001;
+      const rest = pool.filter(x => x !== id), v = keepScore(rest, melds, wide) + (id % 5) * 0.001 + (extra ? extra(id) : 0);
       if (v < bv) { bv = v; best = id; }
     }
     if (best == null) break;
@@ -409,22 +415,41 @@ function worstTiles(ids, melds, n, banned = isJoker) {
   }
   return out;
 }
+// Grandmaster: a tile is risky to throw when a player with three or more exposures is showing that kind
+function feedRisk(st, s) {
+  const hot = new Set();
+  for (const o of st.active) if (o !== s && (st.melds[o] || []).length >= 3) for (const m of st.melds[o]) for (const id of m.tiles) if (!isJoker(id)) hot.add(ak(id));
+  return hot.size ? id => (hot.has(ak(id)) ? 1.5 : 0) : null;
+}
 export function botCharleston(st, s) {
   if (st.ch.stage === 'vote') return { type: 'vote', yes: true };
-  return { type: 'pass', ids: worstTiles(st.hands[s], st.melds[s], 3) };
+  const lvl = lvlOf(st, s);
+  if (lvl === 1 && Math.random() < 0.15) {
+    const pool = st.hands[s].filter(id => !isJoker(id)).sort(() => Math.random() - 0.5);
+    return { type: 'pass', ids: pool.slice(0, 3) };
+  }
+  return { type: 'pass', ids: worstTiles(st.hands[s], st.melds[s], 3, isJoker, lvl >= 3 ? 6 : 4) };
 }
 export function botTurn(st, s) {
-  const o = selfOptions(st, s);
+  const lvl = lvlOf(st, s), o = selfOptions(st, s), hand = st.hands[s], melds = st.melds[s], wide = lvl >= 3 ? 6 : 4;
   if (o && o.win) return { type: 'win' };
-  if (o && o.swaps.length) {
+  if (o && o.swaps.length && (lvl > 1 || Math.random() < 0.3)) {
     const sw = o.swaps[0];
-    // take a joker when giving that tile doesn't hurt the hand being built
-    if (keepScore(st.hands[s].filter(x => x !== sw.id), st.melds[s]) <= keepScore(st.hands[s], st.melds[s]) + 0.5) return { type: 'swap', owner: sw.owner, mi: sw.mi };
+    // take a joker when giving that tile doesn't hurt the hand being built (Masters and up accept a little more)
+    const slack = lvl >= 3 ? 1 : 0.5;
+    if (keepScore(hand.filter(x => x !== sw.id), melds, wide) <= keepScore(hand, melds, wide) + slack) return { type: 'swap', owner: sw.owner, mi: sw.mi };
   }
-  return { type: 'discard', id: worstTiles(st.hands[s], st.melds[s], 1)[0] ?? st.hands[s][0] };
+  if (lvl === 1 && Math.random() < 0.12) {
+    const pool = hand.filter(id => !isJoker(id));
+    if (pool.length) return { type: 'discard', id: pool[Math.floor(Math.random() * pool.length)] };
+  }
+  const risk = lvl >= 4 ? feedRisk(st, s) : null;
+  return { type: 'discard', id: worstTiles(hand, melds, 1, isJoker, wide, risk)[0] ?? hand[0] };
 }
 export function botClaim(st, s, o) {
   if (o.win) return { type: 'win' };
+  const lvl = lvlOf(st, s);
+  if (lvl === 1 && Math.random() < 0.4) return { type: 'pass' };
   const t = st.last.tile, k = ak(t), hand = st.hands[s], melds = st.melds[s];
   const before = bestFits(hand, melds, 1)[0];
   if (!before || HANDS[before.cc.hi].C) return { type: 'pass' };

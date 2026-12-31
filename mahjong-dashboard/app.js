@@ -15,6 +15,7 @@ const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 const esc = t => String(t ?? '');
 
 import * as CU from './customers.js';
+import * as FB from './feedback.js';
 let fb = null, rangeDays = 7, demo = false, liveTimer = null, events = [], live = [];
 let role = 'admin', me = '', owner = '', view = 'stats';
 
@@ -83,6 +84,21 @@ match /live/{sid} {
   allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid;
   allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
   allow read: if isStaff();
+}
+// feedback from players: anyone playing can send a note, only staff can read it, and only its status can change
+match /feedback/{id} {
+  allow create: if request.auth != null
+                && request.resource.data.keys().hasOnly(['name', 'email', 'text', 'status', 'at'])
+                && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+                && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+                && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+                && request.resource.data.status == 'new'
+                && request.resource.data.at == request.time;
+  allow read: if isStaff();
+  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt'])
+                && request.resource.data.status in ['new', 'reviewed'];
+  allow delete: if isAdmin();
 }
 // customers: plan, card brand + last four and payments are written only by the billing server
 match /customers/{uid} {
@@ -167,10 +183,13 @@ async function enterApp() {
   $('staffTab').hidden = role !== 'admin';
   draw();
   await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: owner || (demo ? (me || 'you@studio') : ''), events: () => events }).catch(e => { $('customersView').textContent = 'Couldn’t load customers: ' + e.message; });
+  await startFeedback();
   setView(view);
   clearInterval(liveTimer);
   liveTimer = setInterval(async () => { try { await loadLive(); drawLive(); } catch (e) { /* next time */ } }, 30000);
 }
+
+const startFeedback = () => FB.initFeedback({ fb, demo, role, me: me || 'you@studio', rules: () => rulesFor(owner || me) }).catch(e => { $('feedbackView').textContent = 'Couldn’t load feedback: ' + e.message; });
 
 // ---------------------------------------------------------------- buckets
 function buckets() {
@@ -349,9 +368,9 @@ function draw() {
   // gameplay
   const hpd = bs.map(() => 0); for (const e of hands) { const i = bucketOf(bs, e.at); if (i >= 0) hpd[i]++; }
   card($('cHands'), { title: `Hands per ${per}`, hint: 'Finished hands, wins and draws', table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Hands'], rows: labels.map((l, i) => [l, hpd[i]]) } }, hands.length ? columnChart(labels, hpd, C[1], ' hands') : null);
-  const win = [{ label: 'Player won', value: hands.filter(e => e.d.winner === 'human').length }, { label: 'Bot won', value: hands.filter(e => e.d.winner === 'bot').length }, { label: 'Draw', value: hands.filter(e => e.d.draw).length }];
+  const win = [{ label: 'Player won', value: hands.filter(e => e.d.winner === 'human').length }, { label: 'House Player won', value: hands.filter(e => e.d.winner === 'bot').length }, { label: 'Draw', value: hands.filter(e => e.d.draw).length }];
   card($('cWinner'), { title: 'Who wins', hint: 'Share of finished hands', table: { cols: ['', 'Hands'], rows: win.map(r => [r.label, r.value]) } }, hands.length ? barList(win, C[1], share(win)) : null);
-  const tbl = countBy(games, e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ bots' : ''}`.trim() : `Solo vs ${e.d.bots} bot${e.d.bots === 1 ? '' : 's'}`);
+  const tbl = countBy(games, e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ House Players' : ''}`.trim() : `Solo vs ${e.d.bots} House Player${e.d.bots === 1 ? '' : 's'}`);
   card($('cTable'), { title: 'Tables', hint: 'Who sat down to each game', table: { cols: ['', 'Games'], rows: tbl.map(r => [r.label, r.value]) } }, games.length ? barList(top(tbl), C[1], share(tbl)) : null);
   const sum = k2 => hands.reduce((a, e) => a + (e.d[k2] || 0), 0);
   const calls = [{ label: 'Chow (run)', value: sum('chow') }, { label: 'Pung (3 of a kind)', value: sum('pung') }, { label: 'Kong (4 of a kind)', value: sum('kong') }];
@@ -388,7 +407,7 @@ function draw() {
   const recent = [...events].sort((a, b) => b.at - a.at).slice(0, 60);
   const summary = e => { const d = e.d || {}; switch (e.t) {
     case 'session': return `${d.kind} · ${d.os} ${d.browser}${d.app ? ' · app' : ''} · ${d.newUser ? 'new' : 'visit ' + d.visits} · ${(d.loadMs / 1000).toFixed(1)} s load`;
-    case 'game': return d.online ? `${d.humans} friends${d.bots ? ' + ' + d.bots + ' bots' : ''}` : `solo vs ${d.bots} bots`;
+    case 'game': return d.online ? `${d.humans} friends${d.bots ? ' + ' + d.bots + ' House Players' : ''}` : `solo vs ${d.bots} House Players`;
     case 'hand': return d.draw ? `draw · ${d.secs}s` : `${d.winner} won · ${d.fan} fan · ${d.pts} pts${d.self ? ' · self-drawn' : ''} · ${d.secs}s`;
     case 'perf': return `${d.fps} fps (low ${d.low}) · ${d.os} ${d.browser}`;
     case 'error': return `${d.msg} @ ${d.where}`;
@@ -406,7 +425,7 @@ function drawLive() {
   el.append(h('div', { className: 'hint', textContent: 'Each row is one table, reported by its host' }));
   if (!tables.length) { el.append(h('div', { className: 'empty', textContent: 'Nobody is playing right now.' })); return; }
   const phase = { lobby: 'Seating', play: 'Playing', claim: 'Calling', over: 'Hand over' };
-  el.append(dataTable(['Table', 'Status', 'Players', 'Bots', 'Hand', 'Tiles left', 'Seen'],
+  el.append(dataTable(['Table', 'Status', 'Players', 'House Players', 'Hand', 'Tiles left', 'Seen'],
     tables.sort((a, b) => b.at - a.at).map((x, i) => ['Table ' + (i + 1), phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago'])));
 }
 
@@ -459,7 +478,7 @@ function setView(v) {
   if (v === 'staff' && role !== 'admin') v = 'stats';
   view = v;
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v));
-  $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff';
+  $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff'; $('feedbackView').hidden = v !== 'feedback';
   $('range').hidden = v !== 'stats';
   if (v !== 'customers') CU.closeCustomer();
   scrollTo(0, 0);
@@ -469,6 +488,7 @@ for (const b of $('asRole').querySelectorAll('button')) b.onclick = async () => 
   for (const x of $('asRole').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
   role = b.dataset.r; $('staffTab').hidden = role !== 'admin';
   await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: me || 'you@studio', events: () => events });
+  await startFeedback();
   setView(view);
 };
 addEventListener('keydown', e => { if (e.key === 'Escape') CU.closeCustomer(); });
@@ -479,7 +499,7 @@ $('demoBtn').onclick = async () => { demo = true; await load(); enterApp(); };
 $('signIn').onclick = signIn;
 $('retry').onclick = async () => { $('gateNote').textContent = 'Checking…'; try { const u = fb.a.currentUser; if (u) await whoAmI(u); await load(); enterApp(); } catch (e) { $('gateNote').textContent = 'Still not allowed. Check that the rules were published.'; } };
 $('copyRules').onclick = () => navigator.clipboard.writeText($('rules').textContent).then(() => { $('copyRules').textContent = 'Copied'; });
-$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); if (!demo) await CU.initCustomers({ fb, demo, role, me, owner, events: () => events }); } finally { $('refresh').disabled = false; } };
+$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); if (!demo) { await CU.initCustomers({ fb, demo, role, me, owner, events: () => events }); await startFeedback(); } } finally { $('refresh').disabled = false; } };
 $('signOut').onclick = async () => { clearInterval(liveTimer); if (demo) { demo = false; } else if (fb) await fb.auth.signOut(fb.a); location.reload(); };
 for (const b of $('range').querySelectorAll('button')) b.onclick = async () => {
   for (const x of $('range').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));

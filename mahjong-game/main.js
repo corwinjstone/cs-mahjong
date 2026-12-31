@@ -4,6 +4,7 @@ import * as G from './game.js';
 import * as AMH from './american.js';
 import { faceCanvas } from './tiles.js';
 import * as PR from './progress.js';
+import * as JR from './journey.js';
 
 const $ = id => document.getElementById(id);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -43,6 +44,7 @@ if (!stage) toast('The 3D table could not start in this browser.');
 let myOrder = [];
 var callLog = [], logSeen = 0, logKeys = new Set();
 var NET = 'claude';
+var sendNote = null;   // sends feedback to the studio's dashboard; set once the website is connected to Firebase
 var STATS = null;   // play statistics for the dashboard, website only (stats.js)
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
 var AV = { room: null, roomName: '', joining: false, stream: null, cam: false, mic: false, seat: -1, st: null,
@@ -226,7 +228,7 @@ setInterval(fastSync, 1000);
 const nick = () => $('nick').value.trim().slice(0, 16) || 'Player';
 const mySeat = st => (table.local ? 0 : [0, 1, 2, 3].find(i => st.seats[i] && st.seats[i].uid === uid) ?? -1);
 const isHost = st => table.local || st.host === uid;
-const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ? 'Bot' : 'Player') : 'Empty'; };
+const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ? 'House Player' : 'Player') : 'Empty'; };
 
 // ---------- rendering ----------
 let actSig = '', resSig = '', lobbySig = '';
@@ -439,7 +441,7 @@ function renderWho(st, view, me) {
     el.className = 'who plq' + (st.phase === 'play' && st.turn === s ? ' turn' : '') + (whoOpen.has(s) ? '' : ' mini');
     el.title = whoOpen.has(s) ? '' : nameOf(st, s) + ' · tap for details';
     plates.push({ v, seat: s, name: nameOf(st, s), wind: G.WINDS[G.windOf(st, s)], score: st.scores[s] || 0,
-      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? safeTitle() : '' });
+      turn: st.phase === 'play' && st.turn === s, av: avatarFor(s, false), title: s === me && st.code !== 'DEMO' ? safeTitle() : '', ...(s === me && st.code !== 'DEMO' ? myPlateLook() : {}) });
     el.replaceChildren(
       avatarFor(s, s === me),
       h('span', { className: 'ini', 'aria-hidden': 'true', textContent: (nameOf(st, s).trim()[0] || '?').toUpperCase() }),
@@ -464,12 +466,11 @@ function renderWho(st, view, me) {
 }
 
 function btn(label, cls, fn, disabled) {
-  // play calls (Mahjong, Kong, Pung, Chow, Pass) wear the logo's jade-and-gold plaque
-  // the Charleston's buttons wear Corwin's plaque design
-  const plaque = /^(Pass 3 |Second Charleston|Stop and play|The card)/.test(label);
-  const deco = !plaque && /^(Mahjong|Kong|Pung|Quint|Chow|Pass|Keep playing|Take joker)/.test(label);
-  const quiet = /^(Pass|Keep playing)$/.test(label);   // the secondary choices, quieter
-  const b = h('button', { textContent: label, className: (cls || '') + (plaque ? ' plaque' : deco ? ' deco' + (quiet ? ' pass' : '') : ''), disabled: !!disabled });
+  // the kind follows what the button does (see "Buttons" in index.html): plays and calls wear the framed plaque, Mahjong glows,
+  // confirms are mint, everything quieter is outlined
+  const main = /^(Mahjong|Kong|Pung|Quint|Chow|Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
+  const kind = main ? 'b-main' + (/^Mahjong/.test(label) ? ' b-win' : '') : cls === 'go' ? 'b-conf' : 'b-sec';
+  const b = h('button', { textContent: label, className: kind, disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
@@ -524,6 +525,63 @@ function doDiscard(id) {
 // ---------- progress (Phase 1): every finished hand counts once toward Games played, Mastery points and Level ----------
 // Counted when the score card opens, for the person sitting at the table (never the demo game behind the menus).
 function safeTitle() { try { return PR.myTitle(); } catch (e) { return ''; } }
+function myPlateLook() { try { const p = PR.load(); return { realm: PR.rung(p.level || 1).realm, gold: PR.unlocked(p, 'gold') }; } catch (e) { return {}; } }
+// The game's own drop-down. The <select> stays in the page, hidden, as the place that holds the value (its 'change' event still
+// drives everything); this draws the button and the list. An option written "Name · Level" and disabled shows as locked.
+function dropdown(sel) {
+  const icon = (d, c) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', c); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.append(p); return s; };
+  const name = sel.getAttribute('aria-label') || '', val = h('span', { className: 'ddv' });
+  const face = h('div', { className: 'ddb', id: sel.id + 'Dd', tabIndex: 0, role: 'combobox', ariaLabel: name, ariaExpanded: 'false', ariaHasPopup: 'listbox' }, val, icon('M6 9l6 6 6-6', 'chev'));
+  const list = h('div', { className: 'ddl', id: sel.id + 'List', role: 'listbox', ariaLabel: name, hidden: true });
+  const box = h('div', { className: 'dd' }, face, list);
+  face.setAttribute('aria-controls', list.id);
+  let at = 0;
+  const rows = () => [...list.children];
+  const mark = i => { const r = rows(); at = Math.max(0, Math.min(r.length - 1, i)); r.forEach((x, k) => x.classList.toggle('at', k === at)); if (r[at]) { face.setAttribute('aria-activedescendant', r[at].id); r[at].scrollIntoView({ block: 'nearest' }); } };
+  const sync = () => {
+    const o = sel.selectedOptions[0]; val.textContent = o ? o.textContent : '';
+    list.replaceChildren(...[...sel.options].map((q, i) => {
+      const [n, lv] = q.textContent.split(' · ');
+      const r = h('div', { className: 'ddo', id: sel.id + 'O' + i, role: 'option', ariaSelected: String(q.selected), ariaDisabled: String(q.disabled) }, h('span', { textContent: n }));
+      if (q.disabled) r.append(h('small', { textContent: lv || '' }), icon('M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z', 'lock'));
+      else if (q.selected) r.append(icon('M5 12.5l4.5 4.5L19 7.5', 'tick'));
+      r.addEventListener('pointermove', () => { if (at !== i) mark(i); });
+      r.addEventListener('click', () => pick(i));
+      return r;
+    }));
+  };
+  const open = on => { if (on) { sync(); document.querySelectorAll('.ddl:not([hidden])').forEach(l => { if (l !== list) { l.hidden = true; l.previousSibling.setAttribute('aria-expanded', 'false'); } }); }
+    list.hidden = !on; face.setAttribute('aria-expanded', String(on)); if (on) { list.scrollIntoView({ block: 'nearest' }); mark(sel.selectedIndex); } else face.removeAttribute('aria-activedescendant'); };
+  const pick = i => {
+    const o = sel.options[i]; if (!o) return;
+    if (o.disabled) { const [n, lv] = o.textContent.split(' · '); toast(n + ' opens at the ' + lv + ' level.'); return; }
+    if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    sync(); open(false); face.focus({ preventScroll: true });
+  };
+  face.addEventListener('click', () => open(list.hidden));
+  face.addEventListener('keydown', e => {
+    const shut = list.hidden, k = e.key;
+    if (k === 'Enter' || k === ' ') { if (shut) open(true); else pick(at); }
+    else if (k === 'ArrowDown' || k === 'ArrowUp') { if (shut) open(true); else mark(at + (k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === 'Home' && !shut) mark(0); else if (k === 'End' && !shut) mark(99);
+    else if (k === 'Escape' && !shut) open(false);
+    else if (k === 'Tab') { open(false); return; } else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  document.addEventListener('pointerdown', e => { if (!list.hidden && !box.contains(e.target)) open(false); }, true);
+  sel.hidden = true; sel.after(box); sel.ddSync = sync; sync();
+}
+// tile backs unlocked by Level, picked in the menu (locked ones show the level that opens them)
+function fillBacks() {
+  const sel = $('backSel'); if (!sel) return;
+  const p = PR.load(), cur = PR.unlocked(p, store.get('back') || 'jade') ? (store.get('back') || 'jade') : 'jade';
+  sel.replaceChildren(...PR.UNLOCKS.filter(u => u.kind === 'back').map(u => h('option', { value: u.id, disabled: !PR.unlocked(p, u.id), textContent: u.name.replace(' tile back', '') + (PR.unlocked(p, u.id) ? '' : ' · ' + PR.rung(u.at).title) })));
+  sel.value = cur;
+  if (sel.ddSync) sel.ddSync();
+  return cur;
+}
+function applyBack() { const cur = fillBacks(); try { if (stage && stage.setBack) stage.setBack(cur || 'jade'); } catch (e) { /* the 3D view may not be ready */ } }
 function progressInfo(st, me) {
   const r = st.result || {}, won = !r.draw && st.winner === me;
   const melds = (st.melds && st.melds[me]) || [];
@@ -533,27 +591,107 @@ function progressInfo(st, me) {
     if (r.am) hand = 'am:' + r.hand;
     else { const top = (r.items || []).slice().sort((a, b) => (b.fan || 0) - (a.fan || 0))[0]; hand = 'cl:' + (top ? top.label : 'Mahjong'); }
   }
-  return { won, vsBots, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand };
+  // first or second this game: a win, a draw, or no more than one player finished ahead (ties share a place)
+  const pay = r.pay || {}, mine = pay[me] || 0;
+  const top2 = won || !!r.draw || Object.keys(pay).filter(k => Number(k) !== me && (pay[k] || 0) > mine).length <= 1;
+  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null, variant: st.variant };
+}
+// a table with other people at it: tests are never pushed there (only the badge dot)
+const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
+// what the "Your progress" panel says, on the score card and on My journey
+function progressBody(p, got) {
+  const step = PR.nextStep(p), title = PR.titleOf(p);
+  // level emblem: the owner's mini badge in the jade frame
+  const lv = PR.rung(p.level || 1);
+  const med = h('div', { className: 'med' }, h('div', { className: 'oct' }, h('img', { src: PR.levelArt(lv.n, true), alt: '' })), h('b', { textContent: title }), h('small', { textContent: 'Level ' + lv.n + ' · ' + lv.realm }));
+  // beside the emblem: label and count on one line, the bar under them, then the points this game earned.
+  // My journey has no game to report, so the pill is there but invisible: the panel keeps the same shape on both screens.
+  const pct = step ? Math.round(100 * Math.min(1, p.games / step.gamesNeed)) : 100;
+  const count = !step ? [p.games + ' games played'] : step.gamesLeft ? [`${p.games} / ${step.gamesNeed}`, h('span', { className: 'gw', textContent: ' games' }), h('i', { textContent: ` (${pct}%)` })]
+    : [step.testDone ? 'Ready for ' + step.rung.title : step.status];
+  const body = [med, h('div', { className: 'pr' },
+    h('div', { className: 'ph' }, h('span', { className: 'cap', textContent: step ? 'Level progression' : 'Top of the ladder' }), h('span', { className: 'cnt' }, ...count)),
+    h('div', { className: 'bar', role: 'progressbar', ariaLabel: 'Level progression', ariaValueNow: pct }, h('i', { style: 'width:' + pct + '%' })),
+    got ? h('div', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') })
+      : h('div', { className: 'mp none', ariaHidden: 'true', textContent: '+0 Mastery points' }))];
+  // the ladder as ten jade diamonds, lit up to the level reached
+  body.push(h('div', { className: 'track full', title: 'Level ' + lv.n + ' of 10' }, ...PR.LADDER.map(r => h('i', { className: r.n < lv.n ? 'on' : r.n === lv.n ? 'on now' : '' }))));
+  if (step) body.push(h('div', { className: 'next full', textContent: 'Next: ' + step.rung.title + (step.gamesLeft ? ` · ${step.gamesLeft} game${step.gamesLeft === 1 ? '' : 's'} remaining` : ' · ' + step.rung.test) }));
+  return body;
 }
 function renderProgress(st, me) {
   const el = $('resProg');
   if (!el) return;
-  if (me < 0 || st.code === 'DEMO') { el.hidden = true; return; }
+  if (me < 0 || st.code === 'DEMO') { $('resProgPan').hidden = true; return; }
   const key = st.code + '|' + (st.born || '') + '|' + st.handNo + '|' + (st.code === 'SOLO' && !st.born ? st.n : '');
   const got = PR.record(key, progressInfo(st, me));
   const p = got ? got.p : PR.load(), step = PR.nextStep(p), title = PR.titleOf(p);
   const kids = [];
-  if (got && got.levelUp) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: 'New level: ' + got.levelUp.title + '!' }), h('span', { textContent: ' · +' + got.earned + ' Mastery points' })));
-  const row = h('div', { className: 'lv' }, h('b', { textContent: title }));
-  if (got && !got.levelUp) row.prepend(h('span', { className: 'mp', title: got.newHand ? 'Includes a bonus for a hand you had not won before' : '', textContent: '+' + got.earned + ' Mastery points' + (got.newHand ? ' ★' : '') }));
-  if (step) {
-    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    row.append(h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
-      h('span', { className: 'cnt', textContent: step.gamesLeft ? `${p.games} of ${step.gamesNeed} games to ${step.rung.title}` : step.testDone ? `Ready for ${step.rung.title}` : `${step.rung.title} test: ${step.status}` }));
-  } else row.append(h('span', { className: 'cnt', textContent: 'Top of the ladder' }));
-  kids.push(row);
+  // a test table: how the series stands, and how it ended
+  const sr = got && got.series;
+  if (sr) {
+    const word = sr.count === 'top2' ? 'top-two finishes' : 'wins';
+    if (sr.passed) kids.push(h('div', { className: 'lvup' }, h('b', { textContent: sr.id === 'skill' ? 'Skill check passed: Ranked Eligible!' : sr.title + ' passed!' })));
+    else if (sr.over) kids.push(h('div', { className: 'tst over', textContent: `${sr.title} over: ${sr.got} of ${sr.need} ${word}. Try again after ${PR.RETRY_GAMES} more games.` }));
+    else kids.push(h('div', { className: 'tst', textContent: `${sr.title}: ${sr.got} of ${sr.need} ${word} · ${sr.left} game${sr.left === 1 ? '' : 's'} left` }));
+    if (sr.over && st.test) { delete st.test; if (table && table.state === st) delete table.state.test; }   // the next deal is an ordinary game
+  }
+  if (got && got.levelUp) kids.push(h('div', { className: 'lvup', textContent: 'New level: ' + got.levelUp.title + '!' }));
+  if (got && got.unlocks.length) applyBack();
+  if (got && got.unlocks.length) kids.push(h('div', { className: 'unl', textContent: 'Unlocked: ' + got.unlocks.map(u => u.name).join(', ') }));
+  const body = progressBody(p, got);
+  for (const k of kids) k.classList.add('full');
+  kids.unshift(...body);
+  // the offer: a ribbon at the natural pause after a game, never at a table with other people, never at a test table
+  const offer = !st.test && !othersHere(st) && PR.offerableTest(p);
+  if (offer && !PR.snoozed(p, offer.id)) {
+    kids.push(h('div', { className: 'offer full' }, h('span', { textContent: offer.title }),
+      h('button', { className: 'b-conf', onclick: () => startTest(offer) }, document.createTextNode('Take it')),
+      h('button', { className: 'b-sec', textContent: 'Later', onclick: e => { PR.snooze(offer.id); e.target.closest('.offer').remove(); refreshOffers(); } })));
+  }
   el.replaceChildren(...kids);
-  el.hidden = false;
+  $('resProgPan').hidden = false;
+  refreshOffers();
+}
+
+// ---------- House Player tiers and test tables ----------
+const tierPick = () => Math.max(1, Math.min(4, Number(store.get('tier')) || 1));
+function setTierPick(n) {
+  store.set('tier', String(n));
+  for (const b of document.querySelectorAll('.tpick button')) b.setAttribute('aria-checked', String(Number(b.dataset.t) === n));
+}
+// a test table: three House Players at the test's tier; its games count toward that series
+function startTest(t) {
+  if (table && table.state && !table.local && table.state.phase !== 'over' && table.state.phase !== 'lobby') { toast('Finish this game first: tests start between games.'); return; }
+  const series = PR.startSeries(t);
+  closeTable();
+  for (const id of ['journey', 'result', 'menu']) { const e = $(id); if (e) e.hidden = true; }
+  const st = G.newTable('SOLO', uid, variant());
+  st.born = Date.now();
+  st.botLvl = t.tier; st.test = { id: t.id, title: t.title };
+  st.seats[0] = { uid, name: nick(), bot: false };
+  for (const i of [1, 2, 3]) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
+  G.startHand(st);
+  openTable(null, st);
+  render();
+  const played = series.res.length, won = series.res.filter(Boolean).length;
+  toast(`${t.title} against ${PR.tierPlural(t.tier)} · game ${played + 1} of ${PR.SERIES_LEN}` + (played ? ` · ${won} so far` : ''));
+}
+// the home screen card and the badge dot on the menu: shown while a test waits to be taken
+function refreshOffers() {
+  const p = PR.load(), t = PR.offerableTest(p), live = p.series;
+  const card = $('testCard');
+  if (card) {
+    card.hidden = !(t || live);
+    card.textContent = live ? `Continue your ${live.title} (${live.res.length} of ${PR.SERIES_LEN} played)` : t ? `Ready for your ${t.title}` : '';
+  }
+  const dot = !!(t || live);
+  for (const id of ['menuBtn', 'journeyBtn']) { const b = $(id); if (b) b.classList.toggle('dot', dot); }
+}
+function takeWaitingTest() {
+  const p = PR.load(), live = p.series;
+  if (live) startTest({ id: live.id, n: live.n, title: live.title, tier: live.tier, need: live.need, count: live.count });
+  else { const t = PR.offerableTest(p); if (t) startTest(t); }
 }
 
 function renderResult(st, me) {
@@ -568,7 +706,7 @@ function renderResult(st, me) {
   if (sig === resSig) return;
   resSig = sig;
   const r = st.result, row = (a, b, cls) => h('tr', { className: cls || '' }, h('td', { textContent: a }), h('td', { textContent: b }));
-  try { renderProgress(st, me); } catch (e) { const el = $('resProg'); if (el) el.hidden = true; }   // progress never stops the score card
+  try { renderProgress(st, me); } catch (e) { const el = $('resProgPan'); if (el) el.hidden = true; }   // progress never stops the score card
   $('resPts').hidden = !!r.draw;
   if (r.draw) {
     $('resKick').textContent = 'Wall exhausted';
@@ -667,9 +805,22 @@ function fitResult() {
   const box = $('result'), inn = box.querySelector('.in'), hand = $('resHand');
   if (box.hidden) return;
   const colR = box.querySelector('.colR');
+  // sideways phones: the deal button moves under the tiles; everywhere else it closes the score column
+  const next = $('nextBtn'), low = matchMedia('(max-height:560px)').matches, spot = low ? box.querySelector('.colL') : box.querySelector('.pgame');
+  if (next.parentNode !== spot) spot.insertBefore(next, low ? null : $('resNote'));
   // the score column: compact text only if the normal size doesn't fit its 35%
+  const pans = [...colR.querySelectorAll('.pan')];
+  for (const q of pans) q.style.zoom = '';
   inn.classList.remove('tight');
   if (colR.scrollHeight > colR.clientHeight + 1) inn.classList.add('tight');
+  // side by side with the tiles, the two panels must fit the card's height: scale them down together if they don't
+  // (stacked under the tiles on a tall screen the column simply scrolls)
+  if (getComputedStyle(inn).gridTemplateColumns.split(' ').length > 1) {
+    for (let pass = 0, z = 1; pass < 6 && colR.scrollHeight > colR.clientHeight + 1; pass++) {
+      z = Math.max(0.6, z * (colR.clientHeight / colR.scrollHeight) - 0.01);
+      for (const q of pans) q.style.zoom = z;
+    }
+  }
   // the winning tiles: the largest size that fits the bottom two thirds of the left side
   const set = tw => hand.style.setProperty('--tw', tw + 'px', 'important');
   const over = () => hand.scrollHeight > hand.clientHeight + 1 || hand.scrollWidth > hand.clientWidth + 1;
@@ -681,7 +832,7 @@ function fitResult() {
 addEventListener('resize', () => requestAnimationFrame(fitResult));
 
 function renderLobby(st) {
-  const sig = JSON.stringify([st.seats, st.host, uid, canWrite]);
+  const sig = JSON.stringify([st.seats, st.host, uid, canWrite, st.botLvl]);
   if (sig === lobbySig) return;
   lobbySig = sig;
   $('lobbyCode').textContent = st.code;
@@ -692,22 +843,24 @@ function renderLobby(st) {
     const r = h('div', { className: 'cell' + (meHere ? ' me' : '') });
     const who = h('span', { className: 'who2' });
     if (p) who.append(h('span', { className: 'nml' }, h('span', { className: 'nm', textContent: nameOf(st, i) }), ...(meHere ? [h('i', { className: 'you', textContent: 'YOU' })] : [])));
-    else who.append(h('span', { className: 'nm open', textContent: 'Open seat' }));
-    r.append(h('span', { className: 'no', textContent: String(i + 1) }), who);
+    r.append(h('span', { className: 'no', textContent: String(i + 1) }));
+    if (p) r.append(who); else { r.classList.add('empty'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Seat ' + (i + 1) + ', open'); }
     const acts = h('span', { className: 'acts' });
     if (!p && canWrite && !seated) acts.append(btn('Sit here', 'go', () => sit(i)));
-    if (!p && seated) acts.append(btn('Invite a player', 'go', () => shareInvite(null)));
-    if (!p && host) acts.append(btn('Add bot', '', () => patch({ seats: { [i]: { uid: 'bot' + i, name: botName(st), bot: true } } })));
+    if (!p && seated) acts.append(btn('Invite a player', 'go', () => drawer.invite()));
+    if (!p && host) acts.append(btn('Add House Player', '', () => patch({ seats: { [i]: { uid: 'bot' + i, name: botName(st), bot: true } } })));
     if (p && p.bot && host) acts.append(btn('Remove', '', () => patch({ seats: { [i]: null } })));
     if (meHere) acts.append(btn('Stand up', '', () => patch({ seats: { [i]: null } })));
     if (acts.children.length) r.append(acts);
-    if (!p && acts.children.length > 1) r.classList.add('two');
     rows.push(r);
   }
   $('seats').replaceChildren(...rows);
   const filled = [0, 1, 2, 3].filter(i => st.seats[i]).length;
   $('startBtn').hidden = !host; $('startBtn').disabled = filled < 2;
   $('lobbyNote').textContent = host ? '' : 'Waiting for the host to deal.'; $('lobbyNote').hidden = host;
+  const tier = st.botLvl || 2;
+  for (const b of document.querySelectorAll('#lobTier button')) { b.setAttribute('aria-checked', String(Number(b.dataset.t) === tier)); b.disabled = !host; }
+  drawer.paint();
 }
 
 async function sit(i) {
@@ -824,7 +977,7 @@ const BOT_NAMES = ['Mochi', 'Pip', 'Ziggy', 'Biscuit', 'Juniper', 'Noodle', 'Pep
 function botName(st, taken = []) {
   const used = new Set([...taken, ...[0, 1, 2, 3].map(i => st.seats[i] && st.seats[i].name)].filter(Boolean).map(n => String(n).replace(/\*$/, '')));
   const free = BOT_NAMES.filter(n => !used.has(n));
-  return (free.length ? free[Math.floor(Math.random() * free.length)] : 'Bot ' + (used.size + 1)) + '*';
+  return (free.length ? free[Math.floor(Math.random() * free.length)] : 'House Player ' + (used.size + 1)) + '*';
 }
 // the camera flies over to whoever just completed a set (or won), you included, and looks down on it,
 // with the picture slid aside so the set isn't hidden under the call card
@@ -1024,7 +1177,7 @@ function crackle(n, big) {
 const variant = () => (store.get('variant') === 'american' ? 'american' : 'classic');
 function setVariantPick(v) {
   store.set('variant', v);
-  for (const b of document.querySelectorAll('.vpick button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
+  for (const b of document.querySelectorAll('.vpick:not(.tpick) button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
 }
 for (const b of document.querySelectorAll('#homeVer button')) b.addEventListener('click', () => setVariantPick(b.dataset.v));
 setVariantPick(variant());
@@ -1051,6 +1204,79 @@ function chooseVersion(v) {
   else { patch({ nextVariant: v }); toast(G.VARIANTS[v] + ' Mahjong starts with the next deal.'); }
 }
 for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) b.addEventListener('click', () => chooseVersion(b.dataset.v));
+// House Player tier: picked on the start screen for the next table; the host can change it in the lobby
+function chooseTier(n) {
+  setTierPick(n);
+  const st = table && table.state;
+  if (st && st.phase === 'lobby' && isHost(st) && !st.test) patch({ botLvl: n });
+}
+for (const b of document.querySelectorAll('.tpick button')) b.addEventListener('click', () => chooseTier(Number(b.dataset.t)));
+setTierPick(tierPick());
+// what each level is like to play against: the card behind the "i" on the start screen, and the same words in Rules
+const TIER_NOTES = [
+  ['Apprentice', 'Makes mistakes and lets some calls go by. Best for learning.'],
+  ['Club Player', 'Plays a steady, simple game and rarely misses a call.'],
+  ['Master', 'Weighs every discard to finish its hand sooner.'],
+  ['Grandmaster', 'Plays like a Master, and avoids discards that could help you win.'],
+];
+for (const u of document.querySelectorAll('.tierNotes')) u.replaceChildren(...TIER_NOTES.map(([n, t]) => h('li', {}, h('b', { textContent: n + ': ' }), t)));
+// The drawer inside the start screen's panel. On a sideways phone it covers the right panel only, so the level switch stays in view.
+const drawer = (() => {
+  const lob = $('lobby'), d = $('tierInfo'), from = $('tierInfoBtn');
+  if (!d) return { paint() {}, invite() {} };
+  let timer = 0, opener = from;
+  const side = () => matchMedia('(max-height:500px) and (orientation:landscape)').matches;
+  const isOpen = () => lob.classList.contains('drawn');
+  // what the drawer covers can't be reached until it closes
+  const cover = on => { for (const e of lob.children) if (e !== d) e.inert = on && (!side() || e.id === 'seats' || e.classList.contains('row')); };
+  const page = rules => { d.classList.toggle('rules', rules); $('dpLevels').inert = $('dpInvite').inert = rules; $('dpRules').inert = !rules; };
+  const paint = () => {
+    const st = table && table.state, now = (st && st.botLvl) || tierPick(), can = !st || isHost(st);
+    const had = $('tierList').contains(document.activeElement);
+    $('tierList').replaceChildren(...TIER_NOTES.map(([n, t], i) => h('button', { type: 'button', className: 'cell', role: 'radio', ariaChecked: String(i + 1 === now), disabled: !can, onclick: () => { chooseTier(i + 1); } },
+      h('span', { className: 'no', textContent: String(i + 1) }), h('span', { className: 'tx' }, h('span', { className: 'nm', textContent: n }), t), ...(i + 1 === now ? [h('i', { className: 'you', textContent: 'SELECTED' })] : []))));
+    if (had) $('tierList').children[now - 1]?.focus({ preventScroll: true });
+  };
+  const place = () => { d.style.top = lob.scrollTop + 'px'; d.style.height = lob.clientHeight + 'px'; };
+  const open = what => {
+    const inv = what === 'invite';
+    clearTimeout(timer); paint(); page(false);
+    $('dpLevels').hidden = inv; $('dpInvite').hidden = !inv; $('dInvNote').textContent = ''; d.setAttribute('aria-labelledby', inv ? 'dInvH' : 'tiH');
+    d.hidden = false; place(); $('dpLevels').scrollTop = 0; void d.offsetWidth;
+    opener = inv ? null : from;
+    lob.classList.add('drawn'); from.setAttribute('aria-expanded', String(!inv)); cover(true); $(inv ? 'dInvBack' : 'tierInfoClose').focus({ preventScroll: true });
+  };
+  const close = back => {
+    if (!isOpen()) return;
+    lob.classList.remove('drawn'); from.setAttribute('aria-expanded', 'false'); cover(false);
+    clearTimeout(timer); timer = setTimeout(() => { d.hidden = true; }, 360);
+    if (back) { const e = opener || $('seats').querySelector('.empty .b-conf') || $('startBtn'); e.focus({ preventScroll: true }); }
+  };
+  const rules = () => {
+    // the version chosen for this table comes first
+    const st = table && table.state, v = (st && st.variant) || variant(), body = $('rulesBody').cloneNode(true); body.removeAttribute('id');
+    for (const e of body.querySelectorAll('details')) e.open = false;
+    const first = body.querySelector('[data-v="' + v + '"]'); if (first) body.prepend(first);
+    $('dRulesBody').replaceChildren(body); $('dpRules').scrollTop = 0; page(true); $('dRulesBack').focus({ preventScroll: true });
+  };
+  from.addEventListener('click', () => (isOpen() && !$('dpLevels').hidden ? close(true) : open('levels')));
+  $('dInvBack').addEventListener('click', () => close(true));
+  $('tierInfoClose').addEventListener('click', () => close(true));
+  $('tierRules').addEventListener('click', rules);
+  $('dRulesBack').addEventListener('click', () => { page(false); $('tierRules').focus({ preventScroll: true }); });
+  addEventListener('resize', () => { if (isOpen()) { place(); cover(true); } });
+  // leaving the start screen puts the drawer away
+  new MutationObserver(() => { if (lob.hidden && isOpen()) { close(false); d.hidden = true; } }).observe(lob, { attributes: true, attributeFilter: ['hidden'] });
+  // Escape steps back one level: rules, then the drawer; only then does it leave the start screen
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('rules').hidden) $('rules').hidden = true;
+    else if (!lob.hidden && isOpen()) { if (d.classList.contains('rules')) $('dRulesBack').click(); else close(true); }
+    else return;
+    e.stopImmediatePropagation();
+  }, true);
+  return { paint: () => { if (isOpen()) paint(); }, invite: () => open('invite') };
+})();
 
 // the Charleston: choose three tiles, pass them; then vote on a second Charleston
 const DIR_WORD = { right: 'right', across: 'across', left: 'left' };
@@ -1279,7 +1505,7 @@ function showTip() {
   $('coLine').textContent = 'Tip: ' + pool[trickI++ % pool.length]; tipShowing = true;
   clearTimeout(tipT); tipT = setTimeout(() => { tipShowing = false; $('coLine').textContent = coachNudge; }, 6000);
 }
-function syncCoachBtn() { $('coachBtn').textContent = 'Hand coach: ' + (coachOn() ? 'on' : 'off'); }
+function syncCoachBtn() { $('coachBtn').setAttribute('aria-pressed', String(coachOn())); }
 $('coachBtn').addEventListener('click', () => { store.set('coach', coachOn() ? '0' : '1'); coachSig = ''; syncCoachBtn(); render(); });
 syncCoachBtn();
 
@@ -1293,17 +1519,20 @@ function drive() {
   const t = table, st = t && t.state;
   if (!st || st.phase === 'lobby' || st.phase === 'over') return;
   const el = performance.now() - nAt, me = mySeat(st), host = isHost(st);
+  // one thing at a time: the next House Player move waits for the tiles from the last one to land, so flights
+  // never pile up (lighter on the device). Never more than 3 s, and not at all when the page can't draw.
+  const calm = el > 3000 || document.hidden || !stage || !stage.busy || stage.busy() !== true;
   if (st.phase === 'play') {
     const p = st.seats[st.turn];
     // if the host has gone quiet for 9 s, any seated player moves the bot instead
-    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && performance.now() > tourUntil) || (me >= 0 && el > TAKEOVER))) {
+    if (p && p.bot && !document.body.classList.contains('upright') && !document.body.classList.contains('touring') && ((host && el > 900 && calm && performance.now() > tourUntil) || (me >= 0 && el > TAKEOVER))) {
       const n = st.n;
       commit(d => (d.n !== n || d.phase !== 'play' ? false : G.act(d, d.turn, G.botTurn(d, d.turn))));
     }
   } else if (st.phase === 'charleston') {
     const ch = st.ch, notes = st.active.some(s => !st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] && chPick(st, s) : !(s in ch.votes) && chVoted(st, s)));
     if (notes && (host || (me >= 0 && el > 1200))) { const n = st.n; commit(d => (d.n !== n ? false : chApply(d))); return; }
-    if (!(host && el > 700) && !(me >= 0 && el > TAKEOVER)) return;
+    if (!(host && el > 700 && calm) && !(me >= 0 && el > TAKEOVER)) return;
     const bot = st.active.find(s => st.seats[s].bot && (ch.stage === 'pass' ? !ch.picks[s] : !(s in ch.votes)));
     if (bot == null) return;
     const n = st.n;
@@ -1320,14 +1549,14 @@ function drive() {
     const winCalled = humans.some(s => answered(s) && st.claims[s].type === 'win');
     const allIn = humans.every(answered) || (winCalled && humans.every(s => answered(s) || !(G.claimOptions(st, +s) || {}).win));
     const wait = humans.length ? G.CLAIM_MS : 900;
-    if ((host && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
+    if ((host && calm && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
       const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
     }
     const left = Math.max(0, Math.ceil((G.CLAIM_MS - el) / 1000)) + ' s';
     for (const id of ['count', 'count2']) { const c = $(id); if (c) c.textContent = left; }
   }
 }
-setInterval(drive, 300);
+setInterval(drive, 150);   // checked often so the wait for tiles to land adds almost nothing to the pace
 
 // ---------- controls ----------
 if (stage) stage.freeRect = () => {
@@ -1396,11 +1625,14 @@ if (stage) {
   $('envSel').value = env;
   stage.setEnv($('envSel').value);
   $('envSel').addEventListener('change', e => { stage.setEnv(e.target.value); store.set('env', e.target.value); });
+  applyBack();
+  if ($('backSel')) $('backSel').addEventListener('change', e => { store.set('back', e.target.value); applyBack(); });
+  for (const id of ['envSel', 'backSel']) if ($(id)) dropdown($(id));
 }
 // keyboard: left and right arrows walk the hand, Enter discards the chosen tile
 window.addEventListener('keydown', e => {
   const st = table && table.state;
-  if (!st || st.phase === 'lobby' || st.phase === 'over' || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (!st || st.phase === 'lobby' || st.phase === 'over' || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return;
   const me = mySeat(st);
   if (me < 0) return;
   if (e.key === 'Escape' && stage && stage.focused) { stage.unfocus(); return; }
@@ -1420,6 +1652,7 @@ $('code').value = store.get('code') || '';
 $('practiceBtn').addEventListener('click', () => {
   const st = G.newTable('SOLO', uid, variant()), bots = Number($('botsN').value) || 3;
   st.born = Date.now();   // tells one solo table's hands apart from the next one's, for progress
+  st.botLvl = tierPick();
   st.seats[0] = { uid, name: nick(), bot: false };
   const spots = bots === 1 ? [2] : bots === 2 ? [1, 3] : [1, 2, 3];
   for (const i of spots) st.seats[i] = { uid: 'bot' + i, name: botName(st), bot: true };
@@ -1456,6 +1689,7 @@ async function newGame() {
   const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
   const st = G.newTable(code, uid, variant());
   st.born = Date.now();
+  st.botLvl = tierPick();
   st.seats[0] = { uid, name: nick(), bot: false };
   try { const ref = db.doc('tables/' + code); await ref.set(st); openTable(ref, st); }
   catch (e) { toast('Could not create a table. You need permission to contribute to this page.'); }
@@ -1481,37 +1715,30 @@ $('startBtn').addEventListener('click', () => commit(d => (d.phase === 'lobby' ?
 $('lobBack').addEventListener('click', () => $('leaveBtn').click());
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('lobby').hidden && $('menu').hidden && $('invite').hidden && !document.querySelector('#tut:not([hidden]), #namePanel:not([hidden])')) $('leaveBtn').click(); });
 $('nextBtn').addEventListener('click', () => commit(d => (d.phase === 'over' ? G.startHand(d) : false)));
-$('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; });
+$('rulesBtn').addEventListener('click', () => { $('rules').hidden = !$('rules').hidden; $('rules').scrollTop = 0; });
 // My journey: the ladder, where you stand, and what the next level asks for
 function renderJourney() {
-  const p = PR.load(), now = PR.rung(p.level || 1), step = PR.nextStep(p);
-  $('jTitle').textContent = now.title;
-  $('jRealm').textContent = 'Level ' + now.n + ' of 10 · ' + now.realm + ' realm';
-  const stat = (v, l) => h('div', {}, h('b', { textContent: String(v) }), h('span', { textContent: l }));
-  $('jStats').replaceChildren(stat(p.games, 'Games played'), stat(p.mp, 'Mastery points'), stat(p.wins, 'Wins'));
-  if (step) {
-    const pct = Math.round(100 * Math.min(1, p.games / step.gamesNeed));
-    $('jNext').replaceChildren(
-      h('div', { className: 't' }, h('b', { textContent: 'Next: ' + step.rung.title }), h('span', { textContent: step.gamesLeft ? step.gamesLeft + ' games to go' : 'Games done' })),
-      h('span', { className: 'bar' }, h('i', { style: 'width:' + pct + '%' })),
-      h('div', { className: 't' }, h('span', { textContent: 'Test: ' + step.rung.test }), h('span', { textContent: step.status })));
-  } else $('jNext').replaceChildren(h('div', { className: 't' }, h('b', { textContent: 'You have reached the top of the ladder.' })));
-  let realm = '';
-  $('jLadder').replaceChildren(...PR.LADDER.map(r => {
-    const cls = (r.n < now.n ? 'done' : r.n === now.n ? 'now' : '') + (r.realm !== realm && r.n > 1 ? ' realm' : '');
-    realm = r.realm;
-    const st = r.n <= now.n ? (r.n === now.n ? 'You are here' : '✓') : r.games + ' games';
-    return h('li', { className: cls }, h('span', { className: 'n', textContent: r.n }),
-      h('span', { className: 'nm' }, h('b', { textContent: r.title }), h('span', { textContent: r.n === 1 ? r.realm + ' realm' : r.test })),
-      h('span', { className: 'st', textContent: st }));
-  }));
-  const mile = [['Wins against bots', p.botWins], ['Concealed wins', p.concealedWins], ['Wins from a called tile', p.callWins], ['Different hands won', p.hands.length]];
-  $('jMile').replaceChildren(...mile.map(([l, v]) => h('span', { textContent: l + ': ' + v })));
+  // the same patterns as the Studio dashboard: KPI tiles, cards on a grid (journey.js), on a card framed like the score card
+  const between = !table || !table.state || ['over', 'lobby'].includes(table.state.phase);
+  // the frame and the progress panel are the score card's own
+  const frame = [...document.querySelectorAll('#result > .fret, #result > .jw')].map(e => e.cloneNode(true));
+  const panel = $('resProgPan').cloneNode(true); for (const a of ['id', 'role', 'tabindex', 'aria-label']) panel.removeAttribute(a);
+  panel.classList.remove('link'); panel.hidden = false;
+  const prog = panel.querySelector('.prog'); prog.removeAttribute('id'); prog.replaceChildren(...progressBody(PR.load(), null));
+  const x = $('resClose').querySelector('svg').cloneNode(true);
+  JR.renderJourney($('journey'), { frame, panel, x, between, onTest: t => startTest(t), onContinue: takeWaitingTest, onClose: () => { $('journey').hidden = true; } });
 }
 // (guarded: a page whose markup is a version behind must never lose the rest of the game over a missing button)
 if ($('journeyBtn') && $('journey')) {
   $('journeyBtn').addEventListener('click', () => { try { renderJourney(); } catch (e) { /* keep the menu working */ } $('journey').hidden = !$('journey').hidden; });
-  $('journeyClose').addEventListener('click', () => { $('journey').hidden = true; });
+  // the score card's progress panel opens My journey on top; closing it comes back to the score card
+  const pan = $('resProgPan'), openJ = () => { try { renderJourney(); } catch (e) { return; } $('journey').hidden = false; $('journeyClose')?.focus({ preventScroll: true }); };
+  if (pan) {
+    pan.addEventListener('click', e => { if (!e.target.closest('button')) openJ(); });   // (the test offer's own buttons still work)
+    pan.addEventListener('keydown', e => { if (e.target === pan && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openJ(); } });
+  }
+  if ($('testCard')) $('testCard').addEventListener('click', takeWaitingTest);
+  refreshOffers();
   addEventListener('keydown', e => { if (e.key === 'Escape' && !$('journey').hidden) $('journey').hidden = true; });
 }
 {
@@ -1597,16 +1824,16 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 
 (async () => {
   const c = window.claude;
-  const offline = () => { $('netNote').textContent = 'Let’s play starts a game against bots.'; };
+  const offline = () => { $('netNote').textContent = 'Let’s play starts a game against House Players.'; };
   if (!c || !c.use) {
     import('./install.js').then(x => x.setupInstall()).catch(() => {});
     // the public website: Firebase, if this copy of the site has been given its setup keys
     const cfg = await import('./firebase-config.js').then(x => x.default).catch(() => null);
-    if (!cfg || !cfg.apiKey) { $('netNote').textContent = 'Let’s play starts a game against bots.'; return; }
+    if (!cfg || !cfg.apiKey) { $('netNote').textContent = 'Let’s play starts a game against House Players.'; return; }
     try {
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);
-      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase';
+      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; sendNote = d => fb.log('feedback', d);
       import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
     // an account the studio has blocked keeps practice games but not online tables
@@ -1642,11 +1869,59 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 // ---------- the menu: every control lives behind the button by the logo ----------
 {
   const menu = $('menu'), mb = $('menuBtn');
-  const setOpen = open => { menu.hidden = !open; mb.setAttribute('aria-expanded', String(open)); };
+  const pages = [...menu.querySelectorAll('.mpg')], main = $('mpMain');
+  // the rows say what is chosen now, so nobody has to open a page to find out
+  const values = () => {
+    const st = table && table.state, room = $('envSel').selectedOptions[0];
+    $('mSetupVal').textContent = [G.VARIANTS[(st && st.variant) || variant()], room && room.textContent].filter(Boolean).join(' · ');
+    try { $('mJourneyVal').textContent = 'Level ' + (PR.load().level || 1); } catch (e) { $('mJourneyVal').textContent = ''; }
+  };
+  let from = null;
+  const show = (pg, how) => {
+    for (const p of pages) { p.hidden = p !== pg; p.classList.remove('in', 'out'); }
+    if (how) { pg.classList.add(how); pg.addEventListener('animationend', () => pg.classList.remove(how), { once: true }); }
+    menu.scrollTop = 0; if (pg === main) values();
+  };
+  const back = () => { show(main, 'out'); if (from) from.focus({ preventScroll: true }); };
+  const setOpen = open => { if (open) show(main); menu.hidden = !open; mb.setAttribute('aria-expanded', String(open)); };
   mb.addEventListener('click', e => { e.stopPropagation(); setOpen(menu.hidden); });
-  menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(() => setOpen(false), 120); });
+  // actions close the menu; pages, switches and on/off rows keep it open
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.page) { from = b; const pg = $(b.dataset.page); show(pg, 'in'); pg.querySelector('.mback').focus({ preventScroll: true }); return; }
+    if (b.classList.contains('mback')) { back(); return; }
+    if (b.closest('.vpick, form') || (b.hasAttribute('aria-pressed') && !b.closest('.mq'))) return;
+    setTimeout(() => setOpen(false), 120);
+  });
   document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !mb.contains(e.target)) setOpen(false); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { setOpen(false); mb.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { if (main.hidden) back(); else { setOpen(false); mb.focus(); } } });
+}
+
+// ---------- feedback: name, email and a short comment, sent to the studio's dashboard (Firestore 'feedback', staff only) ----------
+if ($('feedForm')) {
+  const form = $('feedForm'), name = $('fbName'), email = $('fbEmail'), text = $('fbText'), err = $('fbErr'), send = $('fbSend'), done = $('fbDone');
+  const count = () => { $('fbCount').textContent = text.value.length + ' of 200 characters'; };
+  const fail = (el, words) => { err.textContent = words; for (const x of [name, email, text]) x.toggleAttribute('aria-invalid', false); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } };
+  text.addEventListener('input', count);
+  form.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); err.textContent = ''; });
+  form.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });   // typing never reaches the game's own keys
+  // opening the page again after a thank-you starts a fresh note, with the name and email kept
+  document.querySelector('[data-page=mpFeed]').addEventListener('click', () => { if (!done.hidden) { done.hidden = true; form.hidden = false; text.value = ''; count(); } fail(null, ''); });
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); if (send.disabled) return;
+    const d = { name: name.value.trim(), email: email.value.trim(), text: text.value.trim().slice(0, 200), status: 'new' };
+    if (!d.name) { fail(name, 'Please add your name.'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) { fail(email, d.email ? 'That email doesn’t look right. Check it and try again.' : 'Please add your email.'); return; }
+    if (!d.text) { fail(text, 'Please write a comment.'); return; }
+    if (!sendNote) { fail(null, NET === 'claude' && window.claude ? 'This preview can’t send feedback. It works in the game at playjadetable.com.' : 'Couldn’t send your feedback. Check your connection, reload the game and try again.'); return; }
+    if (!navigator.onLine) { fail(null, 'You’re offline. Your note is still here, so try again once you’re connected.'); return; }
+    send.disabled = true; send.textContent = 'Sending…'; fail(null, '');
+    try {
+      await Promise.race([sendNote(d), new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 15000))]);
+      form.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); $('menu').scrollTop = 0;
+    } catch (x) { fail(null, 'Couldn’t send your feedback just now. Your note is still here, so please try again in a moment.'); }
+    send.disabled = false; send.textContent = 'Send feedback';
+  });
 }
 
 // ---------- Claude's Share and Comments, offered from the menu (and the invite panel) instead of the top bar ----------
@@ -1656,8 +1931,7 @@ function openShare() { if (shareCtl && shareState) shareCtl.set({ open: !shareSt
   try {
     const ui = window.claude && window.claude.use ? await window.claude.use('ui') : null;
     if (!ui) return;
-    shareCtl = await ui.share({ at: $('menuBtn'), change(x) { shareState = x; for (const id of ['shareBtn', 'invShare', 'lobShare']) $(id).hidden = !x; } });
-    $('shareBtn').addEventListener('click', openShare);
+    shareCtl = await ui.share({ at: $('menuBtn'), change(x) { shareState = x; for (const id of ['invShare', 'lobShare']) $(id).hidden = !x; } });
     const b = $('commentBtn'); let cs = null;
     const cc = await ui.comment({ at: $('menuBtn'), change(x) { cs = x; b.hidden = !x; } });
     b.addEventListener('click', () => { if (cs && cc) cc.set({ open: !cs.open }); });
@@ -1773,7 +2047,7 @@ function applyPlayView() {
 }
 
 // copy the invite code (clipboard writes are allowed from a click)
-$('copyCode').addEventListener('click', () => shareInvite($('lobbyNote')));
+$('copyCode').addEventListener('click', () => shareInvite($('dInvNote')));
 
 // keep the name and its pencil centred in the plaque: the field is sized to the name it holds
 {
@@ -1848,7 +2122,7 @@ function avatarFor(s, mine) {
 }
 function avControls() {
   if (!AV.ctl) {
-    const cam = h('button', { className: 'avb cam', title: 'Camera' }), mic = h('button', { className: 'avb mic', title: 'Microphone' });
+    const cam = h('button', { className: 'avb cam b-rnd', title: 'Camera' }), mic = h('button', { className: 'avb mic b-rnd', title: 'Microphone' });
     cam.setAttribute('aria-label', 'Camera'); mic.setAttribute('aria-label', 'Microphone');
     cam.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 10l5-3v10l-5-3M3 7h12v10H3z"/></svg>';
     mic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -2001,15 +2275,16 @@ const gameLink = () => NET === 'firebase' ? location.origin + location.pathname 
 const curCode = () => (table && !table.local && table.state && table.state.code) || '';
 async function copyLink(noteEl, quick = false) {
   const link = gameLink();
-  try { await navigator.clipboard.writeText(link); toast(quick ? 'Link copied. Text it to a friend.' : 'Invite link copied. Paste it into a text or email.'); if (noteEl) noteEl.textContent = ''; }
+  try { await navigator.clipboard.writeText(link); toast(quick ? 'Link copied. Text it to a friend.' : 'Invite link copied. Paste it into a text or email.'); if (noteEl) noteEl.textContent = noteEl === $('dInvNote') ? 'Link copied.' : ''; }
   catch (e) {
-    if (quick) { openInvite(); return; }    // copying isn't allowed here: show the link so it can be copied by hand
+    if (quick && noteEl !== $('dInvNote')) { openInvite(); return; }    // copying isn't allowed here: show the link so it can be copied by hand
     if (noteEl) noteEl.textContent = link; toast('Copy isn’t available here. The link is shown so you can copy it.');
   }
 }
 var invSeat = -1;
 function openInvite(seat) {
   const c = curCode(); if (!c) { toast('Create a table first, then invite players to it.'); return; }
+  if (typeof seat !== 'number' && !$('lobby').hidden) { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); drawer.invite(); return; }   // on the start screen it is the drawer
   invSeat = typeof seat === 'number' ? seat : -1;
   const st = table && table.state;
   $('invBot').hidden = !(invSeat >= 0 && st && isHost(st) && st.phase === 'lobby' && !st.seats[invSeat]);
@@ -2221,7 +2496,7 @@ function boldNames(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), todo = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const p = n.parentElement;
-    if (!p || p.closest('b.pn, button, input, .tabs, canvas, svg, #scoreList .stand, .nm, .who2')) continue;
+    if (!p || p.closest('b.pn, button, input, .tabs, canvas, svg, #scoreList .stand, #resProgPan, .nm, .who2')) continue;
     if (re.test(n.nodeValue)) todo.push(n);
   }
   for (const n of todo) {

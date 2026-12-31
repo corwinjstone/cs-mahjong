@@ -54,4 +54,7 @@ Until then the game's statistics are refused quietly and nothing changes for pla
 
 Card numbers are never stored: Stripe keeps the card. Customer records hold only what's listed above plus Stripe's customer reference. Plans, cards and payments are written only by the billing server (to come with Stripe), so staff can't change them by hand. Until then, free months, cancellations and refunds stay switched off on real data; refunds, cancellations and free months work in **Preview with sample data**.
 
+### Feedback
+Players send a name, email and a comment of up to 200 characters from **Feedback** in the game's menu. The notes appear under **Feedback** in the dashboard, where staff mark them reviewed and admins can delete them. They are kept apart from the anonymous play statistics. Firebase needs the updated rules once: the Feedback page shows them with a Copy button until they're published.
+
 The Firestore rules for all of this are shown at `/admin/` after signing in. A blocked account keeps practice games but can't open or join online tables.
