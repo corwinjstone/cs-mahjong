@@ -33,7 +33,9 @@ Once the first publish has run, open **Settings → Pages**: under Branch choose
 `bash build.sh && python3 -m http.server 8000 --directory dist`, then open http://localhost:8000.
 
 ## Jade Table Studio (the dashboard)
-Open `/admin/` and sign in with Google. The game sends anonymous play statistics (`mahjong-game/stats.js`): visits, devices, games, hands, load time, frame rate, errors and install-banner use. No names or table codes.
+Open `/admin/` and sign in with Google. The game sends anonymous play statistics (`mahjong-game/stats.js`): visits, devices, games, hands, load time, frame rate, errors and install-banner use. No names or table codes. Names show only under **Live now**: a small note per open game carries them, and it's deleted when the player leaves (an admin opening the dashboard also clears notes older than an hour).
+
+Scorecards, chart bars, table rows and live tables can be pressed (`mahjong-dashboard/drill.js`): they open the records behind them, a record opens its whole visit, and an error opens what it probably means, its line of code on GitHub and **Send to Claude**. **Mark as fixed** is remembered in that browser only.
 
 One-time setup in Firebase (`cs-mahjong`):
 1. **Authentication → Sign-in method**: turn on **Google**.

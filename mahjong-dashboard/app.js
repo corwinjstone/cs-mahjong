@@ -17,6 +17,7 @@ const esc = t => String(t ?? '');
 import * as CU from './customers.js';
 import * as FB from './feedback.js';
 import * as IN from './inbox.js';
+import * as DR from './drill.js';
 let fb = null, rangeDays = 7, demo = false, liveTimer = null, events = [], live = [];
 let role = 'admin', me = '', owner = '', view = 'stats';
 
@@ -213,10 +214,17 @@ async function loadLive() {
   live = snap.docs.map(d => { const x = d.data(); return { ...x, at: x.at ? x.at.toMillis() : Date.now() }; });
 }
 
+// live notes hold names, so one left behind by a phone that lost its connection is deleted after an hour
+async function tidyLive() {
+  if (demo || role !== 'admin') return;
+  try { const { fs, store } = fb, old = await fs.getDocs(fs.query(fs.collection(store, 'live'), fs.where('at', '<', fs.Timestamp.fromMillis(Date.now() - 36e5)), fs.limit(200))); await Promise.all(old.docs.map(d => fs.deleteDoc(d.ref))); } catch (e) { /* next time */ }
+}
+
 async function enterApp() {
   $('gate').hidden = true; $('app').hidden = false; $('demoBanner').hidden = !demo;
   $('staffTab').hidden = role !== 'admin';
-  draw();
+  DR.initDrill({ events: () => events, live: () => live, changed: draw });
+  draw(); tidyLive();
   await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: owner || (demo ? (me || 'you@studio') : ''), events: () => events }).catch(e => { $('customersView').textContent = 'Couldn’t load customers: ' + e.message; });
   await startFeedback(); await startInbox();
   setView(view);
@@ -260,24 +268,30 @@ function card(el, { title, hint, legend, table }, chart) {
     const btn = h('button', { textContent: 'Table', type: 'button' }), tools = h('div', { className: 'tools' }, btn);
     el.append(tools);
     let on = false;
-    btn.onclick = () => { on = !on; btn.textContent = on ? 'Chart' : 'Table'; body.replaceChildren(on ? dataTable(table.cols, table.rows) : chart); };
+    btn.onclick = () => { on = !on; btn.textContent = on ? 'Chart' : 'Table'; body.replaceChildren(on ? dataTable(table.cols, table.rows, table.go) : chart); };
   }
 }
-function dataTable(cols, rows) {
-  const t = h('table', { className: 'data' });
+// go(i): what pressing row i opens
+function dataTable(cols, rows, go) {
+  const t = h('table', { className: 'data' + (go ? ' clickable' : '') });
   // numbers line up on the right; words stay on the left
   const num = v => typeof v === 'number' || /^[−\-]?[\d.,]+( ?(s|fps|%|s ago))?$|^–$/.test(String(v));
   const right = cols.map((c, i) => i > 0 && rows.length && rows.every(r => num(r[i])));
   t.append(h('thead', {}, h('tr', {}, cols.map((c, i) => h('th', { className: right[i] ? 'n' : '', textContent: c })))));
-  t.append(h('tbody', {}, rows.map(r => h('tr', {}, r.map((v, i) => h('td', { className: right[i] ? 'n' : '', textContent: esc(v) }))))));
+  t.append(h('tbody', {}, rows.map((r, n) => { const tr = h('tr', {}, r.map((v, i) => h('td', { className: right[i] ? 'n' : '', textContent: esc(v) }))); if (go) press(tr, () => go(n), r.slice(0, 2).join(', ')); return tr; })));
   return h('div', { className: 'scroll' }, t);
+}
+// makes anything pressable, by mouse, finger or keyboard
+function press(el, fn, label) {
+  el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); if (label) el.setAttribute('aria-label', label + ', see what’s behind it');
+  el.addEventListener('click', () => { hideTip(); fn(); }); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
 }
 // drawn at about the size it's shown, so the lettering stays readable on a phone
 const chartW = () => Math.max(320, Math.min(760, innerWidth - 70));
 function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 
 // time series as lines (several series) with a crosshair tooltip
-function lineChart(labels, series, unit = '') {
+function lineChart(labels, series, unit = '', go) {
   const W = chartW(), H = W < 500 ? 200 : 240, L = 36, R = 12, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
   const max = niceMax(Math.max(1, ...series.flatMap(x => x.values)));
   const X = i => L + (labels.length < 2 ? iw / 2 : (i * iw) / (labels.length - 1)), Y = v => T + ih - (v / max) * ih;
@@ -303,12 +317,13 @@ function lineChart(labels, series, unit = '') {
     dots.forEach((c, k) => { c.setAttribute('cx', X(i)); c.setAttribute('cy', Y(series[k].values[i])); c.setAttribute('visibility', 'visible'); });
     showTip(e, `<b>${labels[i]}</b>` + series.map(se => `<div><i style="background:${se.color}"></i>${se.name}: <b style="display:inline">${fmt(se.values[i])}${unit}</b></div>`).join(''));
   });
+  if (go) { hit.classList.add('go'); hit.addEventListener('click', e => { const r = svg.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W; hideTip(); go(Math.max(0, Math.min(labels.length - 1, Math.round(((x - L) / iw) * (labels.length - 1))))); }); }
   hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); dots.forEach(c => c.setAttribute('visibility', 'hidden')); hideTip(); });
   return svg;
 }
 
 // vertical bars over time, one series
-function columnChart(labels, values, color, unit = '') {
+function columnChart(labels, values, color, unit = '', go) {
   const W = chartW(), H = W < 500 ? 200 : 240, L = 36, R = 12, T = 10, B = 26, iw = W - L - R, ih = H - T - B;
   const max = niceMax(Math.max(1, ...values)), n = labels.length, slot = iw / n, bw = Math.max(3, Math.min(34, slot - 2));
   const Y = v => T + ih - (v / max) * ih;
@@ -324,13 +339,14 @@ function columnChart(labels, values, color, unit = '') {
     if (i % every === 0 || i === n - 1) svg.append(s('text', { x: x + bw / 2, y: H - 6, 'text-anchor': 'middle' }, labels[i]));
     const hit = s('rect', { x: L + i * slot, y: T, width: slot, height: ih, class: 'hit' });
     hit.addEventListener('pointermove', e => showTip(e, `<b>${labels[i]}</b>${fmt(v)}${unit}`)); hit.addEventListener('pointerleave', hideTip);
+    if (go && v > 0) { hit.classList.add('go'); press(hit, () => go(i), `${labels[i]}, ${fmt(v)}${unit}`); }
     svg.append(hit);
   });
   return svg;
 }
 
 // horizontal bars for categories, with the value written at the end of each bar
-function barList(rows, color = C[1], show = r => fmt(r.value), maxV) {
+function barList(rows, color = C[1], show = r => fmt(r.value), maxV, go) {
   if (!rows.length) return null;
   const W = Math.min(400, Math.max(300, innerWidth - 70)), rowH = 30, L = W < 360 ? 112 : 132, R = 70, H = rows.length * rowH + 4, iw = W - L - R;
   const max = maxV || Math.max(1, ...rows.map(r => r.value));
@@ -343,6 +359,7 @@ function barList(rows, color = C[1], show = r => fmt(r.value), maxV) {
     svg.append(s('text', { x: L + w + 6, y: y + 13, class: 'val' }, show(r)));
     const hit = s('rect', { x: 0, y: y - 4, width: W, height: rowH, class: 'hit' });
     hit.addEventListener('pointermove', e => showTip(e, `<b>${r.label}</b>${show(r)}${r.note ? '<br>' + r.note : ''}`)); hit.addEventListener('pointerleave', hideTip);
+    if (go && r.value > 0) { hit.classList.add('go'); press(hit, () => go(r), `${r.label}, ${show(r)}`); }
     svg.append(hit);
   });
   return svg;
@@ -362,85 +379,96 @@ function draw() {
 
   const loadMed = median(sessions.map(e => e.d && e.d.loadMs).filter(Boolean)), fpsMed = median(perf.map(e => e.d && e.d.fps).filter(Boolean));
   const appShare = pct(sessions.filter(e => e.d && e.d.app).length, sessions.length);
-  const k = (l, v, d, cls) => h('div', { className: 'kpi' }, [h('div', { className: 'l', textContent: l }), h('div', { className: 'v', textContent: v }), h('div', { className: 'd ' + (cls || ''), textContent: d || '' })]);
+  const openErr = errors.filter(DR.isOpen);
+  // a scorecard goes to its part of the page and opens what it's made of
+  const k = (l, v, d, cls, at, go) => h('button', { type: 'button', className: 'kpi', onclick: () => { const c = $(at); c.scrollIntoView({ block: 'center' }); c.classList.add('hot'); setTimeout(() => c.classList.remove('hot'), 2500); go(); } }, [h('div', { className: 'l', textContent: l }), h('div', { className: 'v', textContent: v }), h('div', { className: 'd ' + (cls || ''), textContent: d || '' })]);
   $('kpis').replaceChildren(
-    k('Players', fmt(players.size), `${fmt(newPlayers.size)} new`),
-    k('Visits', fmt(sessions.length), players.size ? (sessions.length / players.size).toFixed(1) + ' per player' : ''),
-    k('Games', fmt(games.length), `${pct(games.filter(g => g.d.online).length, games.length)} with friends`),
-    k('Hands played', fmt(hands.length), games.length ? (hands.length / games.length).toFixed(1) + ' per game' : ''),
-    k('Playing as app', appShare, 'installed to Home Screen'),
-    k('Load time', loadMed ? (loadMed / 1000).toFixed(1) + ' s' : '–', 'median', loadMed > 4000 ? 'down' : loadMed ? 'up' : ''),
-    k('Frame rate', fpsMed ? Math.round(fpsMed) + ' fps' : '–', 'median during play', fpsMed && fpsMed < 30 ? 'down' : fpsMed ? 'up' : ''),
-    k('Errors', fmt(errors.length), errors.length ? `${new Set(errors.map(e => e.d.msg)).size} different` : 'none', errors.length ? 'down' : 'up'),
+    k('Players', fmt(players.size), `${fmt(newPlayers.size)} new`, '', 'cDaily', () => DR.openRecords('Players', 'Every visit in this period', sessions)),
+    k('Visits', fmt(sessions.length), players.size ? (sessions.length / players.size).toFixed(1) + ' per player' : '', '', 'cDaily', () => DR.openRecords('Visits', '', sessions)),
+    k('Games', fmt(games.length), `${pct(games.filter(g => g.d.online).length, games.length)} with friends`, '', 'cTable', () => DR.openRecords('Games', '', games)),
+    k('Hands played', fmt(hands.length), games.length ? (hands.length / games.length).toFixed(1) + ' per game' : '', '', 'cHands', () => DR.openRecords('Hands played', '', hands)),
+    k('Playing as app', appShare, 'installed to Home Screen', '', 'cApp', () => DR.openRecords('Playing as an app', 'Visits from the Home Screen', sessions.filter(e => e.d.app))),
+    k('Load time', loadMed ? (loadMed / 1000).toFixed(1) + ' s' : '–', 'median', loadMed > 4000 ? 'down' : loadMed ? 'up' : '', 'cLoad', () => slowLoads(sessions, 'Load time')),
+    k('Frame rate', fpsMed ? Math.round(fpsMed) + ' fps' : '–', 'median during play', fpsMed && fpsMed < 30 ? 'down' : fpsMed ? 'up' : '', 'cFps', () => slowFps(perf, 'Frame rate')),
+    k('Errors', fmt(openErr.length), openErr.length ? `${new Set(openErr.map(e => e.d.msg)).size} different` : errors.length ? 'all marked as fixed' : 'none', openErr.length ? 'down' : 'up', 'cErrors', () => DR.openErrors()),
   );
   drawLive();
 
+  const inBucket = (list, i, title) => DR.openRecords(`${title}, ${labels[i]}`, '', list.filter(e => bucketOf(bs, e.at) === i));
+  const open = (title, list) => DR.openRecords(title, '', list);
+  // a card of bars whose rows open the records they count: pick(row) says which
+  const bars = (id, title, hint, head, rows, shown, list, pick, showAs, extra) => { const go = r => open(`${title}: ${r.label}`, list.filter(e => pick(e, r, shown))); card($(id), { title, hint, table: { cols: head, rows: rows.map(r => [r.label, r.value]), go: i => go(rows[i]) } }, rows.length ? barList(shown, C[1], showAs || share(rows), extra, go) : null); };
+  // the bar called Other holds everything that has no bar of its own
+  const same = f => (e, r, shown) => r.label === 'Other' && !shown.some(x => x !== r && x.label === String(f(e))) ? f(e) != null && f(e) !== '' : String(f(e)) === r.label;
   // players per day / hour
   const dau = bs.map(() => new Set()), nu = bs.map(() => new Set());
   for (const e of sessions) { const i = bucketOf(bs, e.at); if (i < 0) continue; dau[i].add(e.uid); if (e.d.newUser) nu[i].add(e.uid); }
   const labels = bs.map(b => b.label), per = rangeDays <= 1 ? 'hour' : 'day';
   card($('cDaily'), { title: `Players per ${per}`, hint: 'Different devices that opened the game', legend: [{ name: 'All players', color: C[1] }, { name: 'New players', color: C[2] }],
-    table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Players', 'New'], rows: labels.map((l, i) => [l, dau[i].size, nu[i].size]) } },
-    sessions.length ? lineChart(labels, [{ name: 'All players', color: C[1], values: dau.map(x => x.size) }, { name: 'New players', color: C[2], values: nu.map(x => x.size) }]) : null);
+    table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Players', 'New'], rows: labels.map((l, i) => [l, dau[i].size, nu[i].size]), go: i => inBucket(sessions, i, 'Players') } },
+    sessions.length ? lineChart(labels, [{ name: 'All players', color: C[1], values: dau.map(x => x.size) }, { name: 'New players', color: C[2], values: nu.map(x => x.size) }], '', i => inBucket(sessions, i, 'Players')) : null);
 
   const ret = [...players].filter(u => !newPlayers.has(u)).length;
+  const openNr = r => open(`${r.label} players`, sessions.filter(e => newPlayers.has(e.uid) === (r.label === 'New')));
   const nr = [{ label: 'Returning', value: ret }, { label: 'New', value: newPlayers.size }];
-  card($('cNewRet'), { title: 'New and returning', hint: 'Players in this period', table: { cols: ['', 'Players'], rows: nr.map(r => [r.label, r.value]) } }, players.size ? barList(nr, C[1], share(nr)) : null);
+  card($('cNewRet'), { title: 'New and returning', hint: 'Players in this period', table: { cols: ['', 'Players'], rows: nr.map(r => [r.label, r.value]), go: i => openNr(nr[i]) } }, players.size ? barList(nr, C[1], share(nr), undefined, openNr) : null);
 
-  const perPlayer = f => { const m = new Map(); for (const e of sessions) if (!m.has(e.uid)) m.set(e.uid, e); return countBy([...m.values()], f); };
-  const simple = (id, title, hint, rows) => card($(id), { title, hint, table: { cols: ['', 'Players'], rows: rows.map(r => [r.label, r.value]) } }, rows.length ? barList(rows, C[1], share(rows)) : null);
+  const firstOf = new Map(); for (const e of sessions) if (!firstOf.has(e.uid)) firstOf.set(e.uid, e);
+  const simple = (id, title, hint, f) => { const rows = countBy([...firstOf.values()], f), is = same(f); bars(id, title, hint, ['', 'Players'], rows, top(rows), sessions, (e, r, shown) => is(firstOf.get(e.uid), r, shown)); };
   const kindName = { phone: 'Phone', tablet: 'Tablet', computer: 'Computer' };
-  simple('cKind', 'Devices', 'Players by device type', perPlayer(e => kindName[e.d.kind] || e.d.kind));
-  simple('cOs', 'Systems', 'Players by operating system', top(perPlayer(e => e.d.os)));
-  simple('cBrowser', 'Browsers', 'Players by browser', top(perPlayer(e => e.d.browser)));
-  const appRows = countBy(sessions, e => e.d.app ? 'Installed app' : 'Browser tab');
-  card($('cApp'), { title: 'App or browser', hint: 'How visits were opened', table: { cols: ['', 'Visits'], rows: appRows.map(r => [r.label, r.value]) } }, appRows.length ? barList(appRows, C[1], share(appRows)) : null);
+  simple('cKind', 'Devices', 'Players by device type', e => kindName[e.d.kind] || e.d.kind);
+  simple('cOs', 'Systems', 'Players by operating system', e => e.d.os);
+  simple('cBrowser', 'Browsers', 'Players by browser', e => e.d.browser);
+  const appOf = e => e.d.app ? 'Installed app' : 'Browser tab', appRows = countBy(sessions, appOf);
+  bars('cApp', 'App or browser', 'How visits were opened', ['', 'Visits'], appRows, appRows, sessions, same(appOf));
   const roomName = { cafe: 'Café', kitchen: 'Kitchen', backyard: 'Backyard' };
-  const rooms = countBy(sessions, e => roomName[e.d.room] || e.d.room);
-  card($('cRoom'), { title: 'Rooms', hint: 'Room chosen when the visit began', table: { cols: ['', 'Visits'], rows: rooms.map(r => [r.label, r.value]) } }, rooms.length ? barList(rooms, C[1], share(rooms)) : null);
+  const roomOf = e => roomName[e.d.room] || e.d.room, rooms = countBy(sessions, roomOf);
+  bars('cRoom', 'Rooms', 'Room chosen when the visit began', ['', 'Visits'], rooms, rooms, sessions, same(roomOf));
   const insName = { banner: 'Saw install banner', accepted: 'Tapped Install', declined: 'Said not now', installed: 'Installed' };
   const ins = ['banner', 'accepted', 'declined', 'installed'].map(w => ({ label: insName[w], value: installs.filter(e => e.d.what === w).length }));
-  card($('cInstall'), { title: 'Home Screen installs', hint: 'From the game’s install banner', table: { cols: ['', 'Times'], rows: ins.map(r => [r.label, r.value]) } }, installs.length ? barList(ins, C[1]) : null);
+  bars('cInstall', 'Home Screen installs', 'From the game’s install banner', ['', 'Times'], installs.length ? ins : [], ins, installs, (e, r) => insName[e.d.what] === r.label, r => fmt(r.value));
 
   // gameplay
   const hpd = bs.map(() => 0); for (const e of hands) { const i = bucketOf(bs, e.at); if (i >= 0) hpd[i]++; }
-  card($('cHands'), { title: `Hands per ${per}`, hint: 'Finished hands, wins and draws', table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Hands'], rows: labels.map((l, i) => [l, hpd[i]]) } }, hands.length ? columnChart(labels, hpd, C[1], ' hands') : null);
+  card($('cHands'), { title: `Hands per ${per}`, hint: 'Finished hands, wins and draws', table: { cols: [per === 'hour' ? 'Hour' : 'Day', 'Hands'], rows: labels.map((l, i) => [l, hpd[i]]), go: i => inBucket(hands, i, 'Hands') } }, hands.length ? columnChart(labels, hpd, C[1], ' hands', i => inBucket(hands, i, 'Hands')) : null);
   const win = [{ label: 'Player won', value: hands.filter(e => e.d.winner === 'human').length }, { label: 'House Player won', value: hands.filter(e => e.d.winner === 'bot').length }, { label: 'Draw', value: hands.filter(e => e.d.draw).length }];
-  card($('cWinner'), { title: 'Who wins', hint: 'Share of finished hands', table: { cols: ['', 'Hands'], rows: win.map(r => [r.label, r.value]) } }, hands.length ? barList(win, C[1], share(win)) : null);
-  const tbl = countBy(games, e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ House Players' : ''}`.trim() : `Solo vs ${e.d.bots} House Player${e.d.bots === 1 ? '' : 's'}`);
-  card($('cTable'), { title: 'Tables', hint: 'Who sat down to each game', table: { cols: ['', 'Games'], rows: tbl.map(r => [r.label, r.value]) } }, games.length ? barList(top(tbl), C[1], share(tbl)) : null);
+  bars('cWinner', 'Who wins', 'Share of finished hands', ['', 'Hands'], hands.length ? win : [], win, hands, (e, r) => r.label === 'Draw' ? !!e.d.draw : e.d.winner === (r.label === 'Player won' ? 'human' : 'bot'));
+  const tblOf = e => e.d.online ? `Friends (${e.d.humans}) ${e.d.bots ? '+ House Players' : ''}`.trim() : `Solo vs ${e.d.bots} House Player${e.d.bots === 1 ? '' : 's'}`, tbl = countBy(games, tblOf);
+  bars('cTable', 'Tables', 'Who sat down to each game', ['', 'Games'], tbl, top(tbl), games, same(tblOf));
   const sum = k2 => hands.reduce((a, e) => a + (e.d[k2] || 0), 0);
   const calls = [{ label: 'Chow (run)', value: sum('chow') }, { label: 'Pung (3 of a kind)', value: sum('pung') }, { label: 'Kong (4 of a kind)', value: sum('kong') }];
-  card($('cCalls'), { title: 'Sets called', hint: hands.length ? `${(calls.reduce((a, b) => a + b.value, 0) / hands.length).toFixed(1)} per hand` : '', table: { cols: ['', 'Calls'], rows: calls.map(r => [r.label, r.value]) } }, hands.length ? barList(calls, C[1]) : null);
+  bars('cCalls', 'Sets called', hands.length ? `${(calls.reduce((a, b) => a + b.value, 0) / hands.length).toFixed(1)} per hand` : '', ['', 'Calls'], hands.length ? calls : [], calls, hands, (e, r) => e.d[r.label.split(' ')[0].toLowerCase()] > 0, r => fmt(r.value));
   const wins = hands.filter(e => !e.d.draw);
-  const fanRows = countBy(wins, e => (e.d.fan >= 6 ? '6+' : e.d.fan) + ' fan').sort((a, b) => parseInt(a.label) - parseInt(b.label));
-  card($('cFan'), { title: 'Winning hand value', hint: wins.length ? `Self-drawn ${pct(wins.filter(e => e.d.self).length, wins.length)} · average ${avg(wins.map(e => e.d.pts)).toFixed(0)} points` : '', table: { cols: ['', 'Wins'], rows: fanRows.map(r => [r.label, r.value]) } }, wins.length ? barList(fanRows, C[1], share(fanRows)) : null);
+  const fanOf = e => (e.d.fan >= 6 ? '6+' : e.d.fan) + ' fan', fanRows = countBy(wins, fanOf).sort((a, b) => parseInt(a.label) - parseInt(b.label));
+  bars('cFan', 'Winning hand value', wins.length ? `Self-drawn ${pct(wins.filter(e => e.d.self).length, wins.length)} · average ${avg(wins.map(e => e.d.pts)).toFixed(0)} points` : '', ['', 'Wins'], fanRows, fanRows, wins, same(fanOf));
   const items = countBy(wins.flatMap(e => (e.d.items || []).map(x => ({ x }))), o => o.x);
-  card($('cItems'), { title: 'Scoring patterns', hint: 'How winning hands scored', table: { cols: ['Pattern', 'Wins'], rows: items.map(r => [r.label, r.value]) } }, items.length ? barList(top(items, 8), C[1], share(items)) : null);
-  const lenRows = [['Under 2 min', 0, 120], ['2–4 min', 120, 240], ['4–6 min', 240, 360], ['6–10 min', 360, 600], ['Over 10 min', 600, 1e9]].map(([label, a, b]) => ({ label, value: hands.filter(e => e.d.secs >= a && e.d.secs < b).length }));
-  card($('cLen'), { title: 'Hand length', hint: hands.length ? `Median ${Math.round(median(hands.map(e => e.d.secs)) / 6) / 10} minutes` : '', table: { cols: ['', 'Hands'], rows: lenRows.map(r => [r.label, r.value]) } }, hands.length ? barList(lenRows, C[1], share(lenRows)) : null);
+  bars('cItems', 'Scoring patterns', 'How winning hands scored', ['Pattern', 'Wins'], items, top(items, 8), wins, (e, r, shown) => (e.d.items || []).some(x => r.label === 'Other' ? !shown.some(y => y !== r && y.label === x) : x === r.label));
+  const lenRows = [['Under 2 min', 0, 120], ['2–4 min', 120, 240], ['4–6 min', 240, 360], ['6–10 min', 360, 600], ['Over 10 min', 600, 1e9]].map(([label, a, b]) => ({ label, a, b, value: hands.filter(e => e.d.secs >= a && e.d.secs < b).length }));
+  bars('cLen', 'Hand length', hands.length ? `Median ${Math.round(median(hands.map(e => e.d.secs)) / 6) / 10} minutes` : '', ['', 'Hands'], hands.length ? lenRows : [], lenRows, hands, (e, r) => e.d.secs >= r.a && e.d.secs < r.b);
 
   // performance
   const kinds = ['phone', 'tablet', 'computer'];
   const loadRows = kinds.map(kd => { const v = sessions.filter(e => e.d.kind === kd).map(e => e.d.loadMs).filter(Boolean); return { label: kindName[kd], value: median(v) || 0, n: v.length }; }).filter(r => r.n);
+  const openLoad = r => slowLoads(sessions.filter(e => kindName[e.d.kind] === r.label), `Load time: ${r.label}`);
   const loadColor = ms => ms > 5000 ? 'var(--bad)' : ms > 3000 ? 'var(--warn)' : 'var(--good)';
-  card($('cLoad'), { title: 'Load time by device', hint: 'Median seconds · green under 3 s, amber under 5 s, red over 5 s', table: { cols: ['Device', 'Median (s)', 'Visits'], rows: loadRows.map(r => [r.label, (r.value / 1000).toFixed(1), r.n]) } },
-    loadRows.length ? barList(loadRows.map(r => ({ ...r, color: loadColor(r.value), note: `${r.n} visits` })), C[1], r => (r.value / 1000).toFixed(1) + ' s') : null);
+  card($('cLoad'), { title: 'Load time by device', hint: 'Median seconds · green under 3 s, amber under 5 s, red over 5 s', table: { cols: ['Device', 'Median (s)', 'Visits'], rows: loadRows.map(r => [r.label, (r.value / 1000).toFixed(1), r.n]), go: i => openLoad(loadRows[i]) } },
+    loadRows.length ? barList(loadRows.map(r => ({ ...r, color: loadColor(r.value), note: `${r.n} visits` })), C[1], r => (r.value / 1000).toFixed(1) + ' s', undefined, openLoad) : null);
   const osK = [...new Set(perf.map(e => e.d.os))];
   const fpsRows = osK.map(o => { const v = perf.filter(e => e.d.os === o).map(e => e.d.fps); return { label: o, value: median(v) || 0, n: v.length, slow: v.filter(x => x < 30).length }; }).filter(r => r.n).sort((a, b) => a.value - b.value);
+  const openFps = r => slowFps(perf.filter(e => e.d.os === r.label), `Frame rate: ${r.label}`);
   const fpsColor = f => f < 30 ? 'var(--bad)' : f < 50 ? 'var(--warn)' : 'var(--good)';
-  card($('cFps'), { title: 'Frame rate by system', hint: 'Median during play · green 50+, amber 30–50, red under 30', table: { cols: ['System', 'Median fps', 'Samples', 'Under 30'], rows: fpsRows.map(r => [r.label, Math.round(r.value), r.n, r.slow]) } },
-    fpsRows.length ? barList(fpsRows.map(r => ({ ...r, color: fpsColor(r.value), note: `${r.n} samples · ${r.slow} under 30 fps` })), C[1], r => Math.round(r.value) + ' fps', 60) : null);
+  card($('cFps'), { title: 'Frame rate by system', hint: 'Median during play · green 50+, amber 30–50, red under 30', table: { cols: ['System', 'Median fps', 'Samples', 'Under 30'], rows: fpsRows.map(r => [r.label, Math.round(r.value), r.n, r.slow]), go: i => openFps(fpsRows[i]) } },
+    fpsRows.length ? barList(fpsRows.map(r => ({ ...r, color: fpsColor(r.value), note: `${r.n} samples · ${r.slow} under 30 fps` })), C[1], r => Math.round(r.value) + ' fps', 60, openFps) : null);
   const errMap = new Map();
   for (const e of errors) { const k2 = e.d.msg; const m = errMap.get(k2) || { msg: k2, where: e.d.where, n: 0, users: new Set(), last: 0, sys: new Set(), v: e.v }; m.n++; m.users.add(e.uid); m.last = Math.max(m.last, e.at); errMap.set(k2, m); }
   for (const e of errors) { const ses = sessions.find(x => x.sid === e.sid); if (ses) errMap.get(e.d.msg).sys.add(`${ses.d.os} ${ses.d.browser}`); }
   const errRows = [...errMap.values()].sort((a, b) => b.n - a.n);
-  const ec = $('cErrors'); ec.replaceChildren(h('h3', { textContent: 'Errors' }), h('div', { className: 'hint', textContent: 'Grouped by message, most frequent first' }));
+  const ec = $('cErrors'); ec.replaceChildren(h('h3', { textContent: 'Errors' }), h('div', { className: 'hint', textContent: 'Grouped by message, most frequent first. Press one to see what it means and how to fix it.' }));
   if (!errRows.length) ec.append(h('div', { className: 'empty', textContent: 'No errors in this period.' }));
-  else ec.append(dataTable(['Message', 'Times', 'Players', 'Where', 'Systems', 'Last seen'], errRows.map(r => [r.msg, r.n, r.users.size, r.where || '', [...r.sys].join(', '), new Date(r.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })])));
+  else ec.append(dataTable(['Message', 'Status', 'Times', 'Players', 'Where', 'Systems', 'Last seen'], errRows.map(r => [r.msg, errors.some(e => e.d.msg === r.msg && DR.isOpen(e)) ? 'Open' : 'Fixed', r.n, r.users.size, r.where || '', [...r.sys].join(', '), new Date(r.last).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })]), i => DR.openError(errRows[i].msg)));
 
   // recent events
-  const rc = $('cRecent'); rc.replaceChildren(h('h3', { textContent: 'Event log' }), h('div', { className: 'hint', textContent: 'Player ids are shortened Firebase ids, not names' }));
+  const rc = $('cRecent'); rc.replaceChildren(h('h3', { textContent: 'Event log' }), h('div', { className: 'hint', textContent: 'Player ids are shortened Firebase ids, not names. Press a row to see that whole visit.' }));
   const recent = [...events].sort((a, b) => b.at - a.at).slice(0, 60);
   const summary = e => { const d = e.d || {}; switch (e.t) {
     case 'session': return `${d.kind} · ${d.os} ${d.browser}${d.app ? ' · app' : ''} · ${d.newUser ? 'new' : 'visit ' + d.visits} · ${(d.loadMs / 1000).toFixed(1)} s load`;
@@ -452,18 +480,20 @@ function draw() {
     default: return JSON.stringify(d).slice(0, 90);
   } };
   if (!recent.length) rc.append(h('div', { className: 'empty', textContent: 'No events in this period yet.' }));
-  else rc.append(dataTable(['Time', 'Event', 'Player', 'Details', 'Version'], recent.map(e => [new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }), e.t, (e.uid || '').slice(0, 6), summary(e), e.v || ''])));
+  else rc.append(dataTable(['Time', 'Event', 'Player', 'Details', 'Version'], recent.map(e => [new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }), e.t, (e.uid || '').slice(0, 6), summary(e), e.v || '']), i => DR.openVisit(recent[i])));
 }
+const slowLoads = (list, title) => DR.openSlow(title, 'Good is under 3 seconds', list, e => e.d.loadMs || null, v => v <= 3000, 'load');
+const slowFps = (list, title) => DR.openSlow(title, 'Good is 30 frames a second or more', list, e => e.d.fps, v => v >= 30, 'fps');
 
 function drawLive() {
   const el = $('liveCard'), fresh = live.filter(x => Date.now() - x.at < 180e3);
   const tables = fresh.filter(x => x.host), people = new Set(fresh.map(x => x.uid));
   el.replaceChildren(h('h3', {}, [h('span', { className: 'dot' }), `${people.size} ${people.size === 1 ? 'person' : 'people'} in the game · ${tables.length} ${tables.length === 1 ? 'table' : 'tables'} playing`]));
-  el.append(h('div', { className: 'hint', textContent: 'Each row is one table, reported by its host' }));
+  el.append(h('div', { className: 'hint', textContent: 'Each row is one table, reported by its host. Press one to see who’s there.' }));
   if (!tables.length) { el.append(h('div', { className: 'empty', textContent: 'Nobody is playing right now.' })); return; }
   const phase = { lobby: 'Seating', play: 'Playing', claim: 'Calling', over: 'Hand over' };
-  el.append(dataTable(['Table', 'Status', 'Players', 'House Players', 'Hand', 'Tiles left', 'Seen'],
-    tables.sort((a, b) => b.at - a.at).map((x, i) => ['Table ' + (i + 1), phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago'])));
+  el.append(dataTable(['Players', 'Status', 'People', 'House Players', 'Hand', 'Tiles left', 'Seen'],
+    tables.sort((a, b) => b.at - a.at).map((x, i) => [DR.liveNames(x).join(', ') || 'Table ' + (i + 1) + ' (names not sent yet)', phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago']), i => DR.openLive(tables[i])));
 }
 
 // ---------------------------------------------------------------- sample data
@@ -504,9 +534,10 @@ function demoEvents(days) {
 function demoLive() {
   const now = Date.now();
   return [
-    { uid: 'a1', host: true, phase: 'play', humans: 3, bots: 1, hand: 4, wall: 61, at: now - 20e3 }, { uid: 'a2', host: false, phase: 'play', at: now - 25e3 }, { uid: 'a3', host: false, phase: 'play', at: now - 18e3 },
-    { uid: 'b1', host: true, phase: 'play', humans: 1, bots: 3, hand: 2, wall: 88, at: now - 40e3 },
-    { uid: 'c1', host: true, phase: 'lobby', humans: 1, bots: 0, hand: 0, wall: 0, at: now - 70e3 },
+    { uid: 'a1', sid: 'l1', tid: 't1', name: 'Sample Ann', names: ['Sample Ann', 'Sample Ben', 'Sample Cy'], variant: 'rummy', host: true, phase: 'play', humans: 3, bots: 1, hand: 4, wall: 61, at: now - 20e3 },
+    { uid: 'a2', sid: 'l2', tid: 't1', name: 'Sample Ben', host: false, phase: 'play', humans: 3, bots: 1, at: now - 25e3 }, { uid: 'a3', sid: 'l3', tid: 't1', name: 'Sample Cy', host: false, phase: 'play', humans: 3, bots: 1, at: now - 18e3 },
+    { uid: 'b1', sid: 'l4', tid: 't2', name: 'Sample Di', names: ['Sample Di'], variant: 'american', host: true, phase: 'play', humans: 1, bots: 3, hand: 2, wall: 88, at: now - 40e3 },
+    { uid: 'c1', sid: 'l5', tid: 't3', host: true, phase: 'lobby', humans: 1, bots: 0, hand: 0, wall: 0, at: now - 70e3 },
   ];
 }
 
@@ -518,6 +549,7 @@ function setView(v) {
   $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff'; $('feedbackView').hidden = v !== 'feedback'; $('inboxView').hidden = v !== 'inbox';
   $('range').hidden = v !== 'stats';
   if (v !== 'customers') CU.closeCustomer();
+  DR.closeDrill();
   scrollTo(0, 0);
 }
 for (const b of $('views').querySelectorAll('button')) b.onclick = () => setView(b.dataset.v);
