@@ -39,13 +39,15 @@ button{min-height:50px;padding:10px 30px;border:0;border-radius:4px;background:#
   <button id="cSend">Send message</button>
   <p class="hint">We use these details only to answer you. See <a href="help.html">Help and privacy</a>.</p>
 </form>
-<div id="done" role="status" tabindex="-1" hidden><h2>Thank you</h2><p>Your message is on its way to our team. We’ll reply by email.</p><p><a href="./">Back to the home page</a></p></div>
+<div id="done" role="status" tabindex="-1" hidden><h2>Thank you</h2><p>We got your message. Our team will reply by email from <b>mahjong.at.jadetable@gmail.com</b>.</p><p id="mailed" hidden>We’re also emailing a confirmation to <b id="mailTo"></b>. If you don’t see it in a few minutes, check your spam folder.</p><p><a href="./">Back to the home page</a></p></div>
 <footer><a href="./">Home</a><a href="mahjong/">Play now</a><a href="help.html">Help and privacy</a><a href="terms.html">Terms and copyright</a><p>© 2026–2027 Ondeck Ventures, LLC. All rights reserved.</p></footer>
 <script type="module">
 // Sends the message to the Studio's inbox (Firestore 'messages', staff only) through the game's own connection.
 const $ = id => document.getElementById(id), form = $('contact'), send = $('cSend'), err = $('err'), all = ['cName', 'cEmail', 'cPhone', 'cSubject', 'cText'].map($), [name, email, phone, subject, text] = all;
 const count = () => { $('cCount').textContent = text.value.length.toLocaleString('en-US') + ' of 2,000 characters'; };
 const fail = (el, words) => { err.textContent = words; for (const x of all) x.removeAttribute('aria-invalid'); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } };
+// The script in the Jade Table Gmail account that emails the confirmation (mahjong-mail/mail.gs). Empty: no email is sent or promised.
+const MAIL = '';
 let link = null;   // the connection, made once
 const connect = () => link || (link = Promise.all([import('./mahjong/net-firebase.js'), import('./mahjong/firebase-config.js')]).then(([n, c]) => n.startFirebase(c.default)).catch(e => { link = null; throw e; }));
 text.addEventListener('input', count); count();
@@ -64,6 +66,8 @@ form.addEventListener('submit', async e => {
   send.disabled = true; send.textContent = 'Sending…'; fail(null, '');
   try {
     await Promise.race([connect().then(f => f.log('messages', d)), new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 20000))]);
+    // the message is safely in the inbox by now, so a mail problem never gets in the way
+    if (MAIL) { fetch(MAIL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: d.name, email: d.email, phone: d.phone, subject: d.subject, text: d.text }) }).catch(() => {}); $('mailTo').textContent = d.email; $('mailed').hidden = false; }
     form.hidden = true; $('done').hidden = false; $('done').focus();
   } catch (x) { fail(null, 'Couldn’t send your message just now. It’s still here, so please try again in a moment.'); }
   send.disabled = false; send.textContent = 'Send message';

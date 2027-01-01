@@ -20,6 +20,8 @@ const ICON = {
 };
 const svg = k => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`; return t.content.firstChild; };
 const FOLDERS = [['inbox', 'Inbox'], ['unread', 'Unread'], ['starred', 'Starred'], ['archive', 'Archived'], ['trash', 'Trash']];
+const MAILBOX = 'mahjong.at.jadetable@gmail.com';   // customers are answered from this account
+const SIGN = `Mahjong at the Jade Table\n${MAILBOX}\nhttps://www.playjadetable.com`;
 const KIND = { note: 'Note', reply: 'Reply started', forward: 'Forward started' };
 
 let C = null, list = [], view = 'inbox', query = '', cur = null, form = '', blocked = false, stop = null, first = true, failed = '';
@@ -164,18 +166,18 @@ function composer(x) {
     if (to && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) return need(to); if (!to && !text) return need(t);
     const quote = x.text.length > 1200 ? x.text.slice(0, 1200) + '…' : x.text;
     const subject = (to ? 'Fwd: ' : /^re:/i.test(x.subject) ? '' : 'Re: ') + x.subject;
-    const body = to ? `${text ? text + '\n\n' : ''}---------- Forwarded message ----------\nFrom: ${x.name} <${x.email}>${x.phone ? '\nPhone: ' + x.phone : ''}\nDate: ${full(x.at)}\nSubject: ${x.subject}\n\n${quote}` : `${text}\n\nOn ${full(x.at)}, ${x.name} wrote:\n${quote.replace(/^/gm, '> ')}`;
+    const body = to ? `${text ? text + '\n\n' : ''}---------- Forwarded message ----------\nFrom: ${x.name} <${x.email}>${x.phone ? '\nPhone: ' + x.phone : ''}\nDate: ${full(x.at)}\nSubject: ${x.subject}\n\n${quote}` : `${text}\n\n${SIGN}\n\nOn ${full(x.at)}, ${x.name} wrote:\n${quote.replace(/^/gm, '> ')}`;
     const tab = gmail && !C.demo ? window.open('about:blank', '_blank') : null;   // opened now, or the browser blocks it after saving
     act(e.currentTarget, async () => {
       let ok = false; try { await addLog(x, { kind, text, to: addr }); ok = true; } finally { if (!ok && tab) tab.close(); }
       finish(); if (C.demo) { toast('With real messages, this opens your email, ready to send.'); return; }
       const q = `${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      if (gmail) { const go = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(addr)}&su=${q}`; if (tab) { tab.opener = null; tab.location.replace(go); } else location.href = go; }
+      if (gmail) { const go = `https://mail.google.com/mail/?authuser=${encodeURIComponent(MAILBOX)}&view=cm&fs=1&to=${encodeURIComponent(addr)}&su=${q}`; if (tab) { tab.opener = null; tab.location.replace(go); } else location.href = go; }
       else location.href = `mailto:${encodeURIComponent(addr).replace('%40', '@')}?subject=${q}`;
     });
   };
-  return h('div', { className: 'fform' }, [h('h4', { textContent: to ? 'Forward this message' : 'Reply to ' + x.name }), to, team, t,
-    h('div', { className: 'hint', textContent: 'This keeps a copy here, then opens your email with everything filled in. Press send there.' }),
+  return h('div', { className: 'fform' }, [h('h4', { textContent: to ? 'Forward this message' : 'Reply to ' + x.name }), h('div', { className: 'mfromline' }, [h('span', { textContent: 'From' }), h('b', { textContent: MAILBOX })]), to, team, t,
+    h('div', { className: 'hint', textContent: 'This keeps a copy here, then opens Gmail as ' + MAILBOX + ' with everything filled in' + (to ? '' : ', including your signature') + '. Press send there. Another mail app uses whichever address it’s set up with.' }),
     h('div', { className: 'actions' }, [btn('Open in Gmail', send(true), 'primary'), btn('Other mail app', send(false)), cancel])]);
 }
 
