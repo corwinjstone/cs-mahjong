@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // progress.js — the player's Level, Games played and Mastery points, saved on this device.
 // (Free accounts that carry progress between devices come in Phase 3.)
 //

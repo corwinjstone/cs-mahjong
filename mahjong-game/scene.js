@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // scene.js — the 3D table: ivory-and-jade tiles, three rooms, first-person camera with head parallax.
 // Uses the global THREE (r128) loaded in index.html. 1 scene unit = 10 cm.
 import { planFlights, landed } from './flights.js';

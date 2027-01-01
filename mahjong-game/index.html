@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- © 2026–2027 Ondeck Ventures, LLC. All rights reserved. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -251,6 +252,15 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <button class="nx" data-page="mpHelp"><span>Rules and help</span></button>
     <button class="nx" data-page="mpSet"><span>Settings</span></button>
     <button class="nx" data-page="mpFeed"><span>Feedback</span></button>
+    <button class="fine" data-page="mpTerms">© 2026–2027 Ondeck Ventures, LLC<u>Terms and copyright</u></button>
+  </div>
+  <div class="mpg" id="mpTerms" hidden>
+    <button type="button" class="b-sec mback">Back</button>
+    <span class="hd mt">Terms and copyright</span>
+    <p class="mnote">© 2026–2027 Ondeck Ventures, LLC. All rights reserved.</p>
+    <p class="mnote">The game, its tiles, artwork, level characters, rooms, screen designs, code, written rules and the Jade Table Practice Card are protected by copyright. Please don’t copy, sell, republish or make other products from them without our written permission.</p>
+    <p class="mnote">You may play for your own personal, non-commercial enjoyment. Points have no cash value. The game is provided “as is”, without guarantees.</p>
+    <a class="mnote" href="https://www.playjadetable.com/terms.html" target="_blank" rel="noopener">Read the full terms</a>
   </div>
   <div class="mpg" id="mpNew" hidden>
     <span class="hd mt" id="newQ">Are you sure?</span>
@@ -632,6 +642,7 @@ body.celebrating #winVeil{opacity:1}
     <button class="codelnk" id="haveCode" aria-expanded="false" aria-controls="codeRow">Have a table code?</button>
     <div class="coderow" id="codeRow" hidden><input id="code" maxlength="4" placeholder="CODE" aria-label="Table code" autocapitalize="characters"><button class="b-conf" id="joinBtn" disabled>Join</button></div>
     <p class="net" id="netNote"></p>
+    <p class="fine">© 2026–2027 Ondeck Ventures, LLC · <a href="https://www.playjadetable.com/terms.html" target="_blank" rel="noopener">Terms</a></p>
     <div hidden><button id="practiceBtn" tabindex="-1">Practice</button><select id="botsN" tabindex="-1"><option value="3">3 House Players</option></select></div>
   </section>
 </div>
@@ -1506,6 +1517,9 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 /* ---- the menu (Dec 31): this hand first, then the game, then you. Table setup, help and settings are pages that slide in
    from the right, like the start screen's drawer; Start new game sits in the top right corner ---- */
 #menu{overflow-x:hidden}
+#menu .fine{display:block;min-height:44px;padding:8px 6px 4px;border:0;background:none;box-shadow:none;text-align:center;font:400 12px/1.5 var(--body);letter-spacing:0;color:#cfd8cc} #menu .fine u{display:block;color:#e9c77f;text-underline-offset:3px} #mpTerms a{color:#e9c77f;text-underline-offset:3px;padding:10px 0}
+#home .fine{margin:0;text-align:center;font:400 12px/1.4 var(--body);color:#e9e2cf;opacity:.8;text-shadow:0 1px 3px #000} #home .fine a{color:inherit;text-underline-offset:3px;padding:8px 4px}
+@media (max-height:500px) and (orientation:landscape){#home .fine{position:fixed;left:calc(12px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px}}
 .mpg{display:flex;flex-direction:column;gap:6px} .mpg[hidden]{display:none} .mpg>*{flex:none}
 .mpg.in{animation:mpIn .3s cubic-bezier(.3,.7,.2,1)} .mpg.out{animation:mpOut .3s cubic-bezier(.3,.7,.2,1)}
 @keyframes mpIn{from{transform:translateX(104%)}} @keyframes mpOut{from{transform:translateX(-30%);opacity:0}}

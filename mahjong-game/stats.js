@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // stats.js — anonymous play statistics for Corwin's dashboard (website version only, never inside Claude).
 // Players stay anonymous: each device has Firebase's random id; no names, table codes or tile data are sent.
 // Events go to the Firestore collection "events"; open games keep a small "live/<session>" note for the

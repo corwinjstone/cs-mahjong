@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // net-rtc.js — live camera and voice for the public website version of the game.
 // Claude gives the game a live channel ("room"); on the website we build the same thing from WebRTC:
 // every pair of seated players opens a direct connection, introduced to each other through a small

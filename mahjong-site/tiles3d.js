@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // tiles3d.js: real 3D tiles for "Meet the tiles", in plain WebGL. Each is a rounded ivory-and-jade block whose face
 // uses the game's own art plus its relief map, so the light catches the raised gold and enamel as it turns.
 // makeStage(canvas, { onStep }) -> { show(kinds, index, quick), start(), stop() }, or null if the browser has no WebGL.

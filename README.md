@@ -60,3 +60,7 @@ Players send a name, email and a comment of up to 200 characters from **Feedback
 **Send to Claude** opens Claude Code (claude.ai/code) with this repository and the request filled in; whoever presses it needs a Claude account with GitHub connected. Nothing runs until they press send there, and Claude opens a pull request rather than publishing. The player's name and email are left out. **Forward** saves the forward and opens an email to send from your own mail app.
 
 The Firestore rules for all of this are shown at `/admin/` after signing in. A blocked account keeps practice games but can't open or join online tables.
+
+## Copyright
+
+© 2026–2027 Ondeck Ventures, LLC. All rights reserved. See `LICENSE`. The same line is in the game (home screen and menu) and on the website (every footer and `terms.html`), so update the years in all of them together.

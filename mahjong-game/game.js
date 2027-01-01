@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // game.js — classic Mahjong rules engine. Pure functions over one plain-JSON table state,
 // so the same code runs a practice game in memory and an online game stored in the artifact database.
 // Variants live in sibling modules with the same exports: a table whose variant is 'american' is played by

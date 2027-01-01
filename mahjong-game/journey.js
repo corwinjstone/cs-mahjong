@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // journey.js — the My journey page, built with the same patterns as the Studio dashboard:
 // a row of KPI tiles, then cards on a 12-column grid (title, hint, chart or table),
 // bar lists with values at the end, pills for status, and a tooltip on every bar.

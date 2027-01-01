@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // american.js — American Mahjong for the Jade Table. Same table state and the same exports as the classic
 // rules in game.js, which hands every table whose variant is 'american' to the functions here.
 //
