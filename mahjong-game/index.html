@@ -262,7 +262,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <button type="button" class="b-sec mback">Back</button>
     <span class="hd mt">Table setup</span>
     <div class="hd">Version</div>
-    <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div>
+    <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
     <p class="mnote" id="menuVerNote"></p>
     <div class="hd">Room</div>
     <label for="envSel" hidden>Room</label>
@@ -625,7 +625,7 @@ body.celebrating #winVeil{opacity:1}
       <label for="nick" class="nmlab">Enter your name</label>
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Tap to type" autocomplete="nickname"></div>
     </div>
-    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div>
+    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
     <button class="b-main" id="createBtn">Let’s play</button>
     <button class="codelnk testcard" id="testCard" hidden></button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
@@ -679,7 +679,7 @@ body.celebrating #winVeil{opacity:1}
 <section class="sheet" id="lobby" hidden aria-label="Table lobby">
   <button id="lobBack" class="lobback b-sec" aria-label="Leave this table and go back to the start screen">Back</button>
   <img class="llogo" src="brand/logo_cut.png" width="1068" height="644" alt="Mahjong at the Jade Table">
-  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div><span class="vnote" id="lobVerNote"></span></div>
+  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
   <div class="verrow tierrow"><span class="ilr"><span class="il" id="tierLbl">Difficulty Level</span><button type="button" class="b-info" id="tierInfoBtn" aria-label="About difficulty levels" aria-expanded="false" aria-controls="tierInfo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6v.01"/></svg></button></span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="Difficulty level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
   <div id="seats"></div>
   <div class="row"><button class="b-main" id="startBtn">Deal the tiles</button></div>
