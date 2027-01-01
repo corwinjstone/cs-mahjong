@@ -1236,6 +1236,8 @@ b.pn{font-weight:700;color:#fff3cf}
 #resSee{align-self:center;min-height:44px;padding:4px 14px;border:0;background:none;color:#f3d891;font:500 16px var(--body);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #review{position:fixed;z-index:7;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;padding:26px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:linear-gradient(rgba(6,28,32,0),rgba(6,28,32,.92) 34%)}
 #review[hidden],#review [hidden]{display:none!important} body.upright #review{visibility:hidden}
+/* a call you can make has a time limit and everyone is waiting on it: it shows over an open menu, and over the turn-your-phone screen */
+#lastCard.mine{z-index:61} body.upright #lastCard.mine{visibility:visible} body.upright:has(#lastCard.mine:not([hidden])) #rotate .rbox{visibility:hidden} #count2{white-space:nowrap}
 #revSeats,#review .go{display:flex;gap:8px;align-items:center} #revSeats{overflow-x:auto;scrollbar-width:none;max-width:100%}
 #review #revDeal{max-width:none;padding:6px 22px;background:linear-gradient(#2b8a62,#12553c);border-color:#e2c27a;color:#fff0c4;font-weight:700}
 #resClose:focus-visible,#resSee:focus-visible{outline:3px solid #f3d891;outline-offset:2px}

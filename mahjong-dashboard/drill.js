@@ -55,6 +55,9 @@ function line(e) {
     case 'perf': return [`${d.fps} frames a second`, `Lowest ${d.low}${d.mem ? ` · ${d.mem} MB of memory` : ''} · ${d.os} ${d.browser}`, d.fps < 30];
     case 'error': return ['Error: ' + d.msg, `${placeOf(d.where)}${d.phase ? ' · while ' + (PHASE[d.phase] || d.phase) : ''}`, true];
     case 'install': return [{ banner: 'Saw the install banner', accepted: 'Tapped Install', declined: 'Said not now', installed: 'Installed the game' }[d.what] || d.what, ''];
+    case 'lag': return d.what === 'feed' ? ['Connection to the table stalled', d.why === 'quiet' ? 'The game noticed and reconnected' : 'Reconnected after the phone or its network came back', d.why === 'quiet']
+      : d.what === 'lost' ? ['A move could not be sent', `Given up after ${secs(d.ms || 0)}${d.why ? ' · ' + d.why : ''}`, true]
+      : d.what === 'answer' ? ['An answer to a call was slow to send', `Sent again${d.why ? ' · ' + d.why : ''}`, true] : ['A move was slow to send', `Took ${secs(d.ms || 0)}, ${s(d.tries || 1, 'attempt')}${d.why ? ' · ' + d.why : ''}`, true];
     default: return [e.t, JSON.stringify(d).slice(0, 120)];
   }
 }

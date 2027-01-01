@@ -275,7 +275,7 @@ export function selfWin(st, s) {
 }
 // which call wins when several players want the tile: Mahjong, Quint, Kong, Pong, N-E-W-S, then runs (four before three).
 // Equal calls go to whoever is next in turn.
-const RANK = { win: 7, quint: 6, kong: 5, pung: 4, news: 3, run4: 2, chow: 1 };
+export const RANK = { win: 7, quint: 6, kong: 5, pung: 4, news: 3, run4: 2, chow: 1 };
 export function resolveClaims(st, decide) {
   if (st.phase !== 'claim') return false;
   const d = st.last.seat, tile = st.last.tile;

@@ -475,6 +475,19 @@ export const discard = (st, s, id) => (mod(st) ? mod(st).discard(st, s, id) : di
 export const selfKong = (st, s, k) => (mod(st) ? mod(st).selfKong(st, s, k) : selfKongC(st, s, k));
 export const selfWin = (st, s) => (mod(st) ? mod(st).selfWin(st, s) : selfWinC(st, s));
 export const resolveClaims = (st, decide) => (mod(st) ? mod(st).resolveClaims(st, decide) : resolveClaimsC(st, decide));
+// Are all the answers that could matter in? Once someone has called, a player who could only make a lower call (or an
+// equal one from further round the table) can't get the tile any more, so nobody waits for them.
+export function callsIn(st) {
+  const rank = rr(st) ? RR.RANK : { win: 3, quint: 2, kong: 2, pung: 2, chow: 1 }, said = s => st.claims && st.claims[s] && st.claims[s].n === st.n ? st.claims[s].type : null;
+  const order = []; for (let s = nextSeat(st, st.last.seat); s !== st.last.seat; s = nextSeat(st, s)) order.push(s);
+  let top = 0, at = 99; order.forEach((s, i) => { const r = rank[said(s)] || 0; if (r > top) { top = r; at = i; } });
+  return order.every((s, i) => {
+    if (!(st.elig && st.elig[s]) || !st.seats[s] || st.seats[s].bot || said(s)) return true;
+    const o = claimOptions(st, s); if (!o) return true;
+    const best = Math.max(0, o.win ? rank.win : 0, o.quint ? rank.quint : 0, o.kong ? rank.kong : 0, o.pung ? rank.pung : 0, o.chows && o.chows.length ? rank.chow : 0, ...(o.sets || []).map(x => rank[x.type] || 0));
+    return best < top || (best === top && i > at);
+  });
+}
 export const botTurn = (st, s) => (mod(st) ? mod(st).botTurn(st, s) : botTurnC(st, s));
 export const botClaim = (st, s, o) => (mod(st) ? mod(st).botClaim(st, s, o) : botClaimC(st, s, o));
 export const act = (st, s, a) => (mod(st) ? mod(st).act(st, s, a) : actC(st, s, a));
