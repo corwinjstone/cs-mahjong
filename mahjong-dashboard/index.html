@@ -116,9 +116,19 @@ table.data td.n,table.data th.n{text-align:right}
 .pill.live{border-color:rgba(63,191,106,.5);color:var(--good)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:6px;box-shadow:0 0 0 3px rgba(63,191,106,.2)}
 
-#gate{min-height:100vh;display:grid;place-items:center;padding:24px}
-#gate .box{max-width:560px;width:100%;background:var(--surface-1);border:1px solid var(--line-2);border-radius:20px;padding:28px}
-#gate h1{font:28px var(--display);margin:6px 0 6px}
+/* sign-in: the website's own table, logo and gold button */
+#gate{position:relative;min-height:100vh;min-height:100svh;display:grid;align-items:center;padding:28px max(24px,calc((100% - 1180px)/2));background:#062a20 url(../img/table.webp) 62% 40%/cover;isolation:isolate}
+#gate::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(4,30,23,.97),rgba(4,30,23,.9) 36%,rgba(4,30,23,.3) 66%,rgba(4,30,23,.1))}
+#gate .box{width:min(460px,100%);padding:38px 40px 34px;text-align:center;background:linear-gradient(rgba(10,53,39,.94),rgba(5,34,26,.96));border:1.5px solid #ecc878;border-radius:6px;box-shadow:inset 0 0 0 5px rgba(4,30,23,.9),inset 0 0 0 6px rgba(236,200,120,.4),0 26px 60px rgba(0,0,0,.55)}
+#gate .box:has(#setup:not([hidden])){width:min(640px,100%);text-align:left}
+#gate .logo{display:block;width:min(270px,80%);height:auto;margin:0 auto 20px;filter:drop-shadow(0 12px 20px rgba(0,0,0,.5))}
+#gate h1{font:400 34px/1.1 var(--display);margin:0 0 8px;color:#f8f1df}
+#gate #gateMsg{max-width:34ch;margin:0 auto 24px;font-size:16px;color:#cfe0d5} #gate .row{justify-content:center;margin-top:0} #gate #setup .row{justify-content:flex-start;margin-top:14px}
+#gate .signin{width:100%;min-height:58px;padding:12px 28px;border:0;border-radius:4px;background:linear-gradient(#f7dc98,#d9ab52);color:#06281f;font:700 18px var(--body);box-shadow:inset 0 0 0 1.5px #fff0c2,inset 0 0 0 4px #d9ab52,inset 0 0 0 5px rgba(90,58,10,.45),0 10px 24px rgba(0,0,0,.4)} #gate .signin:hover{filter:brightness(1.07)}
+#gate #gateNote{margin:14px 0 0!important;font-size:14px;color:#f0d9a0} #gate #gateNote:empty{display:none}
+#gate .gfoot{margin:22px 0 0;padding-top:16px;border-top:1px solid rgba(236,200,120,.3);font-size:13px;color:#a9b8ae} #gate .gfoot a{color:#ecc878;text-underline-offset:3px;padding:8px 2px}
+@media(max-height:520px){#gate .box{padding:18px 32px 16px} #gate .logo{width:130px;margin-bottom:8px} #gate h1{font-size:26px} #gate #gateMsg{margin-bottom:14px} #gate .gfoot{margin-top:14px;padding-top:10px}}
+@media(max-width:760px){#gate{justify-items:center;padding:24px 20px;background-position:60% 0} #gate::before{background:linear-gradient(rgba(4,30,23,.35),rgba(4,30,23,.88) 60%)} #gate .box{padding:30px 24px 26px}}
 #gate p{color:var(--text-secondary)}
 #gate pre{white-space:pre-wrap;word-break:break-word;background:#06150f;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;color:var(--text-primary);max-height:320px;overflow:auto}
 #gate ol{color:var(--text-secondary);padding-left:20px} #gate li{margin:6px 0}
@@ -196,9 +206,9 @@ ul.perm{margin:8px 0 0;padding-left:18px;color:var(--text-secondary)} ul.perm li
 
 <div id="gate">
   <div class="box">
-    <img src="icon192.png" alt="" width="52" height="52" style="border-radius:12px">
-    <h1>Jade Table Studio</h1>
-    <p id="gateMsg">Play statistics and customers for Mahjong at the Jade Table. For the studio team only.</p>
+    <img class="logo" src="../img/logo.webp" width="900" height="543" alt="Mahjong at the Jade Table">
+    <h1>Studio sign-in</h1>
+    <p id="gateMsg">For the Jade Table team. Use the Google account you were added with.</p>
     <div id="setup" hidden>
       <p>You're signed in as <b id="who"></b>, but Firebase isn't letting this account read the statistics yet. One-time setup:</p>
       <ol>
@@ -212,10 +222,10 @@ ul.perm{margin:8px 0 0;padding-left:18px;color:var(--text-secondary)} ul.perm li
       <div class="row"><button class="btn" id="copyRules">Copy rules</button><button class="btn primary" id="retry">Try again</button></div>
     </div>
     <div class="row" id="gateBtns">
-      <button class="btn primary" id="signIn">Sign in with Google</button>
-      <button class="btn" id="demoBtn">Preview with sample data</button>
+      <button class="signin" id="signIn">Sign in with Google</button>
     </div>
-    <p class="meta" id="gateNote" style="margin-top:14px"></p>
+    <p class="meta" id="gateNote" role="status"></p>
+    <p class="gfoot"><a href="../">Back to playjadetable.com</a><br>© 2026–2027 Ondeck Ventures, LLC</p>
   </div>
 </div>
 

@@ -1,6 +1,6 @@
 // Jade Table Studio — the dashboard for the game's designer and developer.
 // Signs in with Google, reads the anonymous play statistics the game writes to Firestore (stats.js in the game),
-// and draws them. "Preview with sample data" shows the same dashboard with made-up numbers.
+// and draws them. On a developer's own computer, ?demo shows the same dashboard with made-up numbers.
 
 const $ = id => document.getElementById(id);
 const V = '10.12.2', BASE = `https://www.gstatic.com/firebasejs/${V}/`;
@@ -532,7 +532,6 @@ addEventListener('keydown', e => { if (e.key === 'Escape') CU.closeCustomer(); }
 document.addEventListener('click', e => { const d = $('drawer'); if (e.target.isConnected && !d.hidden && !d.contains(e.target) && !e.target.closest('table.clickable')) CU.closeCustomer(); });
 
 // ---------------------------------------------------------------- controls
-$('demoBtn').onclick = async () => { demo = true; await load(); enterApp(); };
 $('signIn').onclick = signIn;
 $('retry').onclick = async () => { $('gateNote').textContent = 'Checking…'; try { const u = fb.a.currentUser; if (u) await whoAmI(u); await load(); enterApp(); } catch (e) { $('gateNote').textContent = 'Still not allowed. Check that the rules were published.'; } };
 $('copyRules').onclick = () => navigator.clipboard.writeText($('rules').textContent).then(() => { $('copyRules').textContent = 'Copied'; });
@@ -542,16 +541,18 @@ for (const b of $('range').querySelectorAll('button')) b.onclick = async () => {
   for (const x of $('range').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
   rangeDays = +b.dataset.d; try { await load(); draw(); } catch (e) { /* keep the last view */ }
 };
-if (new URLSearchParams(location.search).has('demo')) $('demoBtn').click();
+// made-up data for testing changes, only when the Studio runs on a developer's own computer
+const DEMO = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('demo');
+if (DEMO) (async () => { demo = true; await load(); enterApp(); })();
 
 // already signed in? (also brings you back from Google in the installed app)
 (async () => {
-  if (new URLSearchParams(location.search).has('demo')) return;
+  if (DEMO) return;
   try {
     const { auth, a } = await startFirebase();
     await auth.getRedirectResult(a).catch(() => null);
     auth.onAuthStateChanged(a, u => { if (u && !u.isAnonymous && !demo) afterSignIn(u); });
-  } catch (e) { $('gateNote').textContent = 'Couldn’t reach Firebase just now. Sample data still works.'; }
+  } catch (e) { $('gateNote').textContent = 'Couldn’t reach Firebase just now. Check your connection and reload the page.'; }
 })();
 
 let rz = 0, lastW = innerWidth;

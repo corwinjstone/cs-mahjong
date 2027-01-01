@@ -93,7 +93,7 @@ export function renderCustomers() {
   const k = (l, v, d, cls) => h('div', { className: 'kpi' }, [h('div', { className: 'l', textContent: l }), h('div', { className: 'v', textContent: v }), h('div', { className: 'd ' + (cls || ''), textContent: d || '' })]);
   root.replaceChildren();
   if (!C.demo && !list.length) {
-    root.append(h('div', { className: 'banner' }, [h('span', { textContent: '●' }), h('div', {}, [h('b', { textContent: 'No customers yet. ' }), 'Customers appear here once subscriptions are switched on and someone signs up. Use ', h('b', { textContent: 'Preview with sample data' }), ' on the sign-in screen to try this view now.'])]));
+    root.append(h('div', { className: 'banner' }, [h('span', { textContent: '●' }), h('div', {}, [h('b', { textContent: 'No customers yet. ' }), 'Customers appear here once subscriptions are switched on and someone signs up.'])]));
   }
   root.append(h('div', { className: 'kpis' }, [
     k('Paying subscribers', String(active.length), `${trial.length} on trial`),
