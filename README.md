@@ -68,6 +68,10 @@ Players send a name, email and a comment of up to 200 characters from **Feedback
 
 The Firestore rules for all of this are shown at `/admin/` after signing in. A blocked account keeps practice games but can't open or join online tables.
 
+## Website navigation
+
+The bar at the top of every website page is styled by `mahjong-site/nav.css` and run by `nav.js`, which shrinks the page's big logo (marked `data-biglogo`) into it on scroll. Its links are in each page's HTML, so change them in all four pages together.
+
 ## Copyright
 
 © 2026–2027 Ondeck Ventures, LLC. All rights reserved. See `LICENSE`. The same line is in the game (home screen and menu) and on the website (every footer and `terms.html`), so update the years in all of them together.
