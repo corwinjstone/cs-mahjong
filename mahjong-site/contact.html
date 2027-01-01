@@ -12,7 +12,7 @@
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}
 body{margin:0;background:#062a20;color:#f8f1df;font:17px/1.6 "DM Sans",system-ui,sans-serif}
-main{width:min(700px,100% - 40px);margin:0 auto;padding:36px 0 72px}
+main{width:min(700px,100% - 40px);margin:0 auto;padding:96px 0 72px}
 h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.15;color:#ecc878}h1{font-size:40px;margin:26px 0 0}h2{font-size:26px;margin:38px 0 8px}
 p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:22px}li{margin:0 0 6px}footer{border-top:1px solid rgba(236,200,120,.4);margin-top:44px;padding-top:18px;font-size:15px}footer a{margin-right:18px}footer p{margin-top:8px}a{color:#ecc878;text-underline-offset:3px}img{width:170px;height:auto;display:block}
 form{display:grid;gap:18px;margin-top:26px}form[hidden]{display:none}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}label{display:block;margin:0 0 6px;font-weight:700}label span{font-weight:400;color:#cfe0d5}
@@ -21,9 +21,19 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px soli
 button{min-height:50px;padding:10px 30px;border:0;border-radius:4px;background:#ecc878;color:#1c1608;font:700 17px "DM Sans",system-ui,sans-serif;cursor:pointer;justify-self:start}button:disabled{opacity:.6;cursor:default}.trap{position:absolute;left:-9999px}#done{margin-top:26px;padding:20px 22px;border:1.5px solid #ecc878;border-radius:6px}#done h2{margin-top:0}#done p:last-child{margin:0}
 @media(max-width:560px){.two{grid-template-columns:1fr}button{width:100%}}
 </style>
+<link rel="stylesheet" href="nav.css">
+<script src="nav.js" defer></script>
 </head>
-<body><main>
-<a href="./" aria-label="Back to the home page"><img src="img/logo.webp" width="900" height="543" alt="Mahjong at the Jade Table"></a>
+<body>
+<nav class="nav" data-page="contact" aria-label="Main"><div class="in">
+  <a class="nlogo" href="./" aria-label="Mahjong at the Jade Table, home"><img src="img/logo.webp" width="900" height="543" alt=""></a>
+  <ul id="navLinks"><li><a href="./">Home</a></li><li><a href="./#how">How to play</a></li><li><a href="./#levels">Levels</a></li><li><a href="./#questions">Questions</a></li><li><a href="contact.html" aria-current="page">Contact us</a></li></ul>
+  <a class="go" href="mahjong/">Play now</a>
+  <button type="button" class="mb" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></nav>
+<noscript><style>.nav .nlogo img{opacity:1!important}@media(max-width:860px){.nav .mb{display:none}}</style></noscript>
+<main>
+<img data-biglogo src="img/logo.webp" width="900" height="543" alt="Mahjong at the Jade Table">
 <h1>Contact us</h1>
 <p>Have a question, an idea or a problem with the game? Send us a message and our team will read it.</p>
 <form id="contact" novalidate>
