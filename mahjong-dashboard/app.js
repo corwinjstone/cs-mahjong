@@ -79,7 +79,8 @@ function isEmail(v) { return isText(v, 5, 120) && v.matches('^[^@ ]+@[^@ ]+[.][^
 function isNow(d) { return d.at == request.time; }
 function changesOnly(names) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names); }
 function newFeedback(d) {
-  return d.keys().hasOnly(['name', 'email', 'text', 'status', 'at']) && d.status == 'new' && isNow(d)
+  return d.keys().hasOnly(['name', 'email', 'text', 'status', 'at', 'files']) && d.status == 'new' && isNow(d)
+    && d.get('files', 0) in [0, 1, 2, 3]
     && (isText(d.name, 1, 60) && isEmail(d.email) && isText(d.text, 1, 200));
 }
 function newMessage(d) {
@@ -87,6 +88,13 @@ function newMessage(d) {
     && (d.read == false && d.starred == false && d.folder == 'inbox' && isNow(d))
     && (isText(d.name, 1, 60) && isEmail(d.email) && isText(d.phone, 0, 30))
     && (isText(d.subject, 1, 120) && isText(d.text, 1, 2000));
+}
+// one piece of a screenshot or video that came with feedback
+function newPiece(d, part) {
+  return d.keys().hasOnly(['n', 'i', 'of', 'name', 'type', 'data', 'at']) && part.matches('^[0-2]-[0-9][0-9]?$')
+    && (d.n in [0, 1, 2] && d.i is int && d.i >= 0 && d.i < 20 && d.of is int && d.of > 0 && d.of <= 20)
+    && (isText(d.name, 1, 80) && d.type in ['image/jpeg', 'video/mp4', 'video/quicktime', 'video/webm', 'video/3gpp'])
+    && (d.data is bytes && d.data.size() <= 1000000 && isNow(d));
 }
 function newLog(d, kinds) {
   return d.keys().hasOnly(['at', 'by', 'kind', 'text', 'to']) && (d.by == request.auth.token.email && isNow(d))
@@ -118,6 +126,13 @@ match /feedback/{id} {
   match /log/{entry} {
     allow read: if isStaff();
     allow create: if isStaff() && newLog(request.resource.data, ['note', 'forward', 'claude', 'close', 'reopen']);
+    allow delete: if isAdmin();
+  }
+  // pieces can only be added in the first 30 minutes, and never changed
+  match /files/{part} {
+    allow read: if isStaff();
+    allow create: if request.auth != null && newPiece(request.resource.data, part)
+                  && request.time < get(/databases/$(database)/documents/feedback/$(id)).data.at + duration.value(30, 'm');
     allow delete: if isAdmin();
   }
 }

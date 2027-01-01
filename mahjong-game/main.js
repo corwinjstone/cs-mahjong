@@ -45,6 +45,7 @@ if (!stage) toast('The 3D table could not start in this browser.');
 let myOrder = [];
 var callLog = [], logSeen = 0, logKeys = new Set();
 var NET = 'claude';
+var sendPiece = null;  // sends one piece of a picture or video with it
 var sendNote = null;   // sends feedback to the studio's dashboard; set once the website is connected to Firebase
 var STATS = null;   // play statistics for the dashboard, website only (stats.js)
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
@@ -1884,7 +1885,7 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
     try {
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);
-      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; sendNote = d => fb.log('feedback', d);
+      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; sendNote = d => fb.log('feedback', d); sendPiece = fb.piece;
       import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
     // an account the studio has blocked keeps practice games but not online tables
@@ -1954,10 +1955,29 @@ if ($('feedForm')) {
   const count = () => { $('fbCount').textContent = text.value.length + ' of 200 characters'; };
   const fail = (el, words) => { err.textContent = words; for (const x of [name, email, text]) x.toggleAttribute('aria-invalid', false); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } };
   text.addEventListener('input', count);
+  // screenshots and videos: picked from the phone, shown as small pictures, each with a remove button
+  let files = [], AT = null; const pick = $('fbPick'), add = $('fbAdd'), box = $('fbFiles'), extra = $('fbNote');
+  const drawFiles = () => {
+    box.replaceChildren(...files.map((f, i) => {
+      const li = document.createElement('li'), m = document.createElement(f.video ? 'video' : 'img'); m.src = f.url + (f.video ? '#t=0.1' : ''); if (f.video) { m.muted = true; m.playsInline = true; m.preload = 'metadata'; } else m.alt = f.name;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'fbx'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + f.name); x.onclick = e => { e.stopPropagation();   /* this button is about to go, and the menu would take that for a tap outside it */ URL.revokeObjectURL(f.url); files.splice(i, 1); drawFiles(); add.focus({ preventScroll: true }); };
+      li.append(m); if (f.video) li.insertAdjacentHTML('beforeend', '<svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>'); li.append(x); return li;
+    }));
+    add.hidden = files.length >= 3; add.textContent = files.length ? 'Add another' : 'Add a screenshot or video';
+  };
+  add.addEventListener('click', () => { fail(null, ''); pick.click(); });
+  pick.addEventListener('change', async () => {
+    const got = [...pick.files]; pick.value = ''; if (!got.length) return; add.disabled = true; add.textContent = 'Adding…'; let words = '';
+    try {
+      AT = AT || await import('./attach.js');
+      for (const g of got) { if (files.length >= AT.MAX_FILES) { words = 'You can add up to 3.'; break; } try { const f = await AT.prepare(g); files.push({ ...f, url: URL.createObjectURL(f.blob) }); } catch (x) { words = x.message; } }
+    } catch (x) { words = 'Couldn’t add that just now. Check your connection and try again.'; }
+    add.disabled = false; drawFiles(); if (words) err.textContent = words; box.scrollIntoView({ block: 'nearest' });
+  });
   form.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); err.textContent = ''; });
   form.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); });   // typing never reaches the game's own keys
   // opening the page again after a thank-you starts a fresh note, with the name and email kept
-  document.querySelector('[data-page=mpFeed]').addEventListener('click', () => { if (!done.hidden) { done.hidden = true; form.hidden = false; text.value = ''; count(); } fail(null, ''); });
+  document.querySelector('[data-page=mpFeed]').addEventListener('click', () => { if (!done.hidden) { done.hidden = true; extra.hidden = true; form.hidden = false; text.value = ''; count(); } fail(null, ''); });
   form.addEventListener('submit', async e => {
     e.preventDefault(); if (send.disabled) return;
     const d = { name: name.value.trim(), email: email.value.trim(), text: text.value.trim().slice(0, 200), status: 'new' };
@@ -1968,7 +1988,14 @@ if ($('feedForm')) {
     if (!navigator.onLine) { fail(null, 'You’re offline. Your note is still here, so try again once you’re connected.'); return; }
     send.disabled = true; send.textContent = 'Sending…'; fail(null, '');
     try {
-      await Promise.race([sendNote(d), new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 15000))]);
+      const soon = p => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 15000))]);
+      let ref = null, lost = false;
+      // the words always get through: if Firebase doesn't take attachments yet, the note goes without them
+      if (files.length && sendPiece) { try { ref = await soon(sendNote({ ...d, files: files.length })); } catch (x) { if (!/permission/i.test(x.code + ' ' + x.message)) throw x; lost = true; } }
+      if (!ref) ref = await soon(sendNote(d));
+      if (files.length && !lost) { send.textContent = 'Sending 0%'; try { await AT.upload(sendPiece, ref.id, files, p => { send.textContent = `Sending ${Math.round(p * 100)}%`; }); } catch (x) { lost = true; } }
+      extra.hidden = !lost; extra.textContent = lost ? `Your comment was sent, but ${files.length > 1 ? 'the pictures or videos' : files[0].video ? 'the video' : 'the picture'} didn’t get through.` : '';
+      files.forEach(f => URL.revokeObjectURL(f.url)); files = []; drawFiles();
       form.hidden = true; done.hidden = false; done.focus({ preventScroll: true }); $('menu').scrollTop = 0;
     } catch (x) { fail(null, 'Couldn’t send your feedback just now. Your note is still here, so please try again in a moment.'); }
     send.disabled = false; send.textContent = 'Send feedback';
