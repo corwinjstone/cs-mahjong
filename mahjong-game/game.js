@@ -1,9 +1,11 @@
 // game.js — classic Mahjong rules engine. Pure functions over one plain-JSON table state,
 // so the same code runs a practice game in memory and an online game stored in the artifact database.
 // Variants live in sibling modules with the same exports: a table whose variant is 'american' is played by
-// american.js (every exported action below hands it over).
+// american.js, and one whose variant is 'rummy' by rummy.js (every exported action below hands it over).
 import * as AM from './american.js';
-const am = st => !!st && st.variant === 'american';
+import * as RR from './rummy.js';
+const am = st => !!st && st.variant === 'american', rr = st => !!st && st.variant === 'rummy';
+const mod = st => (am(st) ? AM : rr(st) ? RR : null);
 
 export const CLAIM_MS = 15000;   // how long a player who can call a discard has to decide
 export const WINDS = ['East', 'South', 'West', 'North'];
@@ -12,10 +14,10 @@ const HONORS = ['East', 'South', 'West', 'North', 'Red dragon', 'Green dragon', 
 
 // 144 tiles: ids 0-135 are four copies of 34 kinds, ids 136-143 are the 8 flowers/seasons.
 // kinds: 0-8 dots, 9-17 bams, 18-26 craks, 27-30 winds E S W N, 31-33 dragons R G W, 34-41 bonus.
-// American tables add 8 jokers, ids 144-151, kind 42.
+// American and Rummy Rules tables add 8 jokers, ids 144-151, kind 42.
 export const kindOf = id => (id < 136 ? id >> 2 : id < 144 ? 34 + (id - 136) : 42);
 export const kindName = k => (k < 27 ? `${(k % 9) + 1} ${SUITS[(k / 9) | 0]}` : k < 34 ? HONORS[k - 27] : k === 42 ? 'Joker' : `Flower ${k - 33}`);
-export const VARIANTS = { classic: 'Classic', american: 'American' };
+export const VARIANTS = { classic: 'Classic', american: 'American', rummy: 'Rummy Rules' };
 
 export function newTable(code, host, variant = 'classic') {
   return {
@@ -464,21 +466,24 @@ function actC(st, s, a) {
 export function startHand(st, rand) {
   if (st.nextVariant && VARIANTS[st.nextVariant]) { st.variant = st.nextVariant; delete st.nextVariant; }
   if (!am(st)) delete st.ch;
-  return am(st) ? AM.startHand(st, rand) : startHandC(st, rand);
+  return mod(st) ? mod(st).startHand(st, rand) : startHandC(st, rand);
 }
-export const selfOptions = (st, s) => (am(st) ? AM.selfOptions(st, s) : selfOptionsC(st, s));
-export const claimOptions = (st, s) => (am(st) ? AM.claimOptions(st, s) : claimOptionsC(st, s));
-export const discard = (st, s, id) => (am(st) ? AM.discard(st, s, id) : discardC(st, s, id));
-export const selfKong = (st, s, k) => (am(st) ? AM.selfKong(st, s, k) : selfKongC(st, s, k));
-export const selfWin = (st, s) => (am(st) ? AM.selfWin(st, s) : selfWinC(st, s));
-export const resolveClaims = (st, decide) => (am(st) ? AM.resolveClaims(st, decide) : resolveClaimsC(st, decide));
-export const botTurn = (st, s) => (am(st) ? AM.botTurn(st, s) : botTurnC(st, s));
-export const botClaim = (st, s, o) => (am(st) ? AM.botClaim(st, s, o) : botClaimC(st, s, o));
-export const act = (st, s, a) => (am(st) ? AM.act(st, s, a) : actC(st, s, a));
-// American only: the Charleston and joker swaps
+export const selfOptions = (st, s) => (mod(st) ? mod(st).selfOptions(st, s) : selfOptionsC(st, s));
+export const claimOptions = (st, s) => (mod(st) ? mod(st).claimOptions(st, s) : claimOptionsC(st, s));
+export const discard = (st, s, id) => (mod(st) ? mod(st).discard(st, s, id) : discardC(st, s, id));
+export const selfKong = (st, s, k) => (mod(st) ? mod(st).selfKong(st, s, k) : selfKongC(st, s, k));
+export const selfWin = (st, s) => (mod(st) ? mod(st).selfWin(st, s) : selfWinC(st, s));
+export const resolveClaims = (st, decide) => (mod(st) ? mod(st).resolveClaims(st, decide) : resolveClaimsC(st, decide));
+export const botTurn = (st, s) => (mod(st) ? mod(st).botTurn(st, s) : botTurnC(st, s));
+export const botClaim = (st, s, o) => (mod(st) ? mod(st).botClaim(st, s, o) : botClaimC(st, s, o));
+export const act = (st, s, a) => (mod(st) ? mod(st).act(st, s, a) : actC(st, s, a));
+// American only: the Charleston. Joker swaps: American and Rummy Rules. Laying a set from the hand: Rummy Rules
 export const charlestonPass = (st, s, ids) => am(st) && AM.charlestonPass(st, s, ids);
 export const charlestonVote = (st, s, yes) => am(st) && AM.charlestonVote(st, s, yes);
 export const botCharleston = (st, s) => AM.botCharleston(st, s);
-export const swapJoker = (st, s, owner, mi) => am(st) && AM.swapJoker(st, s, owner, mi);
+export const swapJoker = (st, s, owner, mi) => !!mod(st) && mod(st).swapJoker(st, s, owner, mi);
+export const laySet = (st, s, type, use, mi) => rr(st) && RR.laySet(st, s, type, use, mi);
 export const passDir = st => (am(st) ? AM.passDir(st) : null);
 export const isAmerican = am;
+export const isRummy = rr;
+export const claimMs = st => (rr(st) ? RR.CLAIM_MS : CLAIM_MS);

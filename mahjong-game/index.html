@@ -262,7 +262,7 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
     <button type="button" class="b-sec mback">Back</button>
     <span class="hd mt">Table setup</span>
     <div class="hd">Version</div>
-    <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
+    <div class="vpick" id="menuVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div>
     <p class="mnote" id="menuVerNote"></p>
     <div class="hd">Room</div>
     <label for="envSel" hidden>Room</label>
@@ -625,7 +625,7 @@ body.celebrating #winVeil{opacity:1}
       <label for="nick" class="nmlab">Enter your name</label>
       <div class="nm"><span aria-hidden="true">✎</span><input id="nick" maxlength="16" placeholder="Tap to type" autocomplete="nickname"></div>
     </div>
-    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div>
+    <div class="vpick" id="homeVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div>
     <button class="b-main" id="createBtn">Let’s play</button>
     <button class="codelnk testcard" id="testCard" hidden></button>
     <button class="codelnk" id="newBtn" hidden>Start a new game instead</button>
@@ -679,7 +679,7 @@ body.celebrating #winVeil{opacity:1}
 <section class="sheet" id="lobby" hidden aria-label="Table lobby">
   <button id="lobBack" class="lobback b-sec" aria-label="Leave this table and go back to the start screen">Back</button>
   <img class="llogo" src="brand/logo_cut.png" width="1068" height="644" alt="Mahjong at the Jade Table">
-  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button></div><span class="vnote" id="lobVerNote"></span></div>
+  <div class="verrow"><span class="il">Version</span><div class="vpick" id="lobVer" role="radiogroup" aria-label="Mahjong version"><button role="radio" data-v="classic" aria-checked="true">Classic</button><button role="radio" data-v="american" aria-checked="false">American</button><button role="radio" data-v="rummy" aria-checked="false">Rummy Rules</button></div><span class="vnote" id="lobVerNote"></span></div>
   <div class="verrow tierrow"><span class="ilr"><span class="il" id="tierLbl">Difficulty Level</span><button type="button" class="b-info" id="tierInfoBtn" aria-label="About difficulty levels" aria-expanded="false" aria-controls="tierInfo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 11v7M12 6v.01"/></svg></button></span><div class="vpick tpick" id="lobTier" role="radiogroup" aria-label="Difficulty level"><button role="radio" data-t="1" aria-checked="true">Apprentice</button><button role="radio" data-t="2" aria-checked="false">Club Player</button><button role="radio" data-t="3" aria-checked="false">Master</button><button role="radio" data-t="4" aria-checked="false">Grandmaster</button></div></div>
   <div id="seats"></div>
   <div class="row"><button class="b-main" id="startBtn">Deal the tiles</button></div>
@@ -1546,6 +1546,14 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 .jpage .jlv b{font:500 12px/1.2 var(--body);color:#efe9d8} .jpage .jlv small{font:400 11px/1.2 var(--body);color:var(--t3)}
 .jpage .jlv.now{border-color:var(--g);background:rgba(216,183,106,.1)} .jpage .jlv.now small{color:var(--g)} .jpage .jlv.ahead img{opacity:.72}
 @media (max-width:1100px){.jpage .jlevels{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* Rummy Rules: set choices in the action bar, and the set shown when you can lay one */
+#lastCard .calls.many{flex-wrap:wrap}
+@media (max-height:560px){#lastCard{width:max-content} #lastCard .calls:has(.b-main){max-width:calc(100vw - 232px);flex-wrap:wrap;justify-content:flex-start}
+ #chance{width:max-content;max-width:calc(100vw - 24px);max-height:calc(100vh - 64px);overflow:auto;box-sizing:border-box} #chance .layset canvas{width:38px;box-shadow:0 0 0 2px #2f6b3d!important}}
+.setbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#chance .layset{display:flex;justify-content:center;gap:5px} #chance .layset canvas{width:clamp(38px,11vh,74px);height:auto;border-radius:6px}
+#b#b#b,#menuVer#menuVer#menuVer button{flex:1 1 auto;min-width:0;padding:0 8px;font-size:13px;white-space:nowrap}
+@media (max-width:420px){:is(#b#b#b,#homeVer,#lobVer) button{padding:0 11px} :is(#b#b#b,#lobTier) button{padding:0 6px;font-size:12.5px}}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>
@@ -1622,9 +1630,17 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
     <details><summary>Scoring</summary><ul><li><b>Scoring:</b> each hand on the card has a value. On a discard, the discarder pays double and the others pay the value. Self-drawn, everyone pays double. A hand with no jokers counts double again (except hands where jokers can't be used at all, marked “no jokers” on the card).</li></ul></details>
     <details><summary>The hand coach</summary><ul><li><b>The hand coach</b> (top of the table) shows the card hands nearest to your tiles. The felt in front of your rack mirrors it tile for tile: a tile the hand uses shows itself, underlined in its group's colour; a tile it doesn't use shows faintly the tile it should become; a gold ring is a joker standing in. Arrange puts your rack in the hand's order, group by group. Your tiles that fit light up in their group's colour, like keys on a piano; a coral glow marks a good tile to pass or discard (you choose). Use ‹ › to look at other hands, or turn the coach off in the menu.</li></ul></details>
   </div>
+  <div data-v="rummy">
+    <span class="il">Rummy Rules</span>
+    <details><summary>How to win</summary><ul><li>A house game with 152 tiles: the classic set plus 8 jokers. Build four sets and a pair.</li><li>A set is a <b>run</b> of 3 or 4 in one suit, a <b>Pong</b> (3 alike), a <b>Kong</b> (4 alike) or a <b>Quint</b> (5 alike). A Quint needs a joker, or five flowers.</li><li><b>Flowers</b> are ordinary tiles here. They stay in your hand, and any flower matches any other flower.</li></ul></details>
+    <details><summary>Calling a discard</summary><ul><li><b>Anyone can call any discard</b> that finishes a run, Pong, Kong, Quint or their winning hand. Lay the set face up, then discard.</li><li>If more than one player wants it, Mahjong wins, then Quint, Kong, Pong, a run of four, then a run of three. If the calls are equal, it goes to the next player in turn.</li><li>You have 15 seconds to call.</li></ul></details>
+    <details><summary>Extra tiles for big sets</summary><ul><li>A Kong or a run of four draws one extra tile. A Quint draws two. That keeps your hand at four sets and a pair.</li><li>On your own turn you can lay a set of four or five from your hand, or add a tile to a set you’ve already shown.</li></ul></details>
+    <details><summary>Jokers</summary><ul><li>A joker stands in for any tile in a set, but only one in a run, and never in the pair. Every set needs at least one real tile.</li><li>On your turn, you can take a joker from any set on the table by giving the real tile it stands for.</li><li>A discarded joker is still wild. Anyone can call it.</li></ul></details>
+    <details><summary>Scoring</summary><ul><li>Like Classic, each fan doubles the points (1 point at 0 fan, up to 256). A Quint adds 2 fan, and winning with no jokers adds 2.</li><li>A self-drawn win is paid by every other player. A win on a discard is paid double by the player who discarded, and nobody else pays.</li></ul></details>
+  </div>
   <div>
     <span class="il">At the table</span>
-    <details><summary>Classic or American</summary><ul><li>Choose Classic or American on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li></ul></details>
+    <details><summary>Choosing a version</summary><ul><li>Choose Classic, American or Rummy Rules on the start screen, in the lobby before dealing, or in the menu (a change during a game starts with the next deal). The host decides for an online table.</li></ul></details>
     <details><summary>Difficulty levels</summary><p>House Players fill any empty seat. The host picks how well they play on the start screen, before the first deal.</p><ul class="tierNotes"></ul><p>Higher levels earn more Mastery Points, and some steps on your journey need wins at a set level.</p></details>
     <details><summary>Moving your tiles</summary><ul><li>Drag tiles in your hand to arrange your own sets and pairs. Sort hand puts them back in suit order.</li></ul></details>
     <details><summary>Moving the view</summary><ul><li>Look around by moving the mouse, dragging empty space, or tilting your phone with Tilt view on.</li><li>Double-tap on or near any tiles to lean in and read them from their owner’s side; double-tap again to get closer. While leaning in, drag to slide around the table like a map, and pinch or scroll to zoom. Double-tap bare green felt (or press Esc) to return to your hand.</li><li>Something covering the board? Drag any empty part of the table to slide the whole board around the screen. Double-tap bare felt, or choose Center table in the menu, to put it back.</li><li>Zoom in on your hand with Zoom to hand, a pinch, or the scroll wheel. Press Z to toggle.</li><li>Tiles are small on an upright phone. Turn it sideways for a wider hand.</li></ul></details>

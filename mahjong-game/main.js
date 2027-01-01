@@ -313,6 +313,7 @@ function whyNot(st, me) {
     const j = st.hands[me].filter(id => G.kindOf(id) === 42).length;
     return `To expose a group you need at least two more ${G.kindName(k)} or jokers; you have ${have + j}. It doesn’t complete a hand on the card either.`;
   }
+  if (G.isRummy(st)) return k === 42 ? 'You have nothing this joker could finish.' : `It doesn’t finish a ${k < 27 ? 'run, ' : ''}Pong, Kong or Quint with the tiles and jokers you hold, or a winning hand.`;
   const bits = [];
   bits.push(have >= 2 ? '' : `A pung needs two ${G.kindName(k)} in your hand; you have ${have}.`);
   if (k < 27) bits.push(G.nextSeat(st, st.last.seat) === me ? 'No chow fits: you need the two neighbouring tiles of this suit.' : 'Chow is only allowed from the player before you.');
@@ -349,15 +350,16 @@ function renderCard(st) {
     if (o.quint) row.append(btn('Quint', 'go', call('quint')));
     if (o.kong) row.append(btn('Kong', 'go', call('kong')));
     if (o.pung) row.append(btn('Pung', 'go', call('pung')));
+    if (o.sets) setButtons(row, o.sets, s => call(s.type, heldOf(s))(), [btn('Pass', '', call('pass'))], k === 42);
     for (const p of o.chows) {
       const ranks = [...p.map(G.kindOf), k].sort((a, b) => a - b).map(x => (x % 9) + 1).join('-');
       row.append(btn('Chow ' + ranks, 'go', call('chow', p)));
     }
-    row.append(btn('Pass', '', call('pass')));
+    if (!o.sets) row.append(btn('Pass', '', call('pass')));
     // tapping anywhere on the card but Pass takes the tile with the best call (Mahjong, then Quint, Kong, Pung, or
     // the only Chow); with a choice of Chows only, the buttons decide
-    const best = o.win ? ['win', 'Mahjong'] : o.quint ? ['quint', 'Quint'] : o.kong ? ['kong', 'Kong'] : o.pung ? ['pung', 'Pung'] : o.chows.length === 1 ? ['chow', 'Chow'] : null;
-    cardTake = best ? call(best[0], best[0] === 'chow' ? o.chows[0] : undefined) : null;
+    const best = o.win ? ['win', 'Mahjong'] : o.quint ? ['quint', 'Quint'] : o.kong ? ['kong', 'Kong'] : o.pung ? ['pung', 'Pung'] : o.chows.length === 1 ? ['chow', 'Chow'] : o.sets && o.sets.length === 1 ? [o.sets[0].type, setWord(st, o.sets[0].type)] : null;
+    cardTake = best ? call(best[0], best[0] === 'win' ? undefined : best[0] === 'chow' && !o.sets ? o.chows[0] : o.sets ? heldOf(o.sets[0]) : undefined) : null;
     kids.push(row, h('div', { className: 'by' }, best ? 'Tap the tile to take it for ' + (best[0] === 'win' ? '' : 'a ') + best[1] + ' · ' : '', 'Time to call: ', h('span', { className: 't', id: 'count2', textContent: '' })));
   } else {
     if (me >= 0 && st.phase !== 'over' && !answered) kids.push(h('div', { className: 'why', textContent: whyNot(st, me) }));
@@ -388,20 +390,29 @@ $('lastCard').addEventListener('click', e => {
 var chanceTake = null;
 $('chance').addEventListener('click', e => { if (e.target.closest('button') || !chanceTake) return; const f = chanceTake; chanceTake = null; f(); });
 // your own big moment: the tile you drew wins, or completes a kong. Shown large in the centre.
-let chanceSig = '', chanceDismissed = -1;
+let chanceSig = '', chanceDismissed = -1, chanceNo = new Set();   // chanceNo (Rummy Rules): offers you passed on don't pop up again this hand
 function renderChance(st, me) {
   const el = $('chance');
   const o = me >= 0 ? G.selfOptions(st, me) : null;
-  const swaps = (o && o.swaps) || [];
-  const show = o && (o.win || o.kongs.length || swaps.length) && chanceDismissed !== st.n;
+  const rummy = G.isRummy(st), no = x => rummy && chanceNo.has(x), layKey = l => st.handNo + 'L' + l.type + l.tiles.join('.'), swapKey = w => st.handNo + 'S' + w.owner + '.' + w.mi + '.' + w.id;
+  const swaps = ((o && o.swaps) || []).filter(w => !no(swapKey(w)));
+  const lays = ((o && o.lays) || []).filter(l => !l.quiet && !no(layKey(l)))
+    .filter((l, i, all) => !(l.type === 'kong' && all.some(x => x.type === 'quint' && x.as[0] === l.as[0])));   // the Quint says it all; the Kong stays in the buttons below
+  const show = o && (o.win || o.kongs.length || swaps.length || lays.length) && chanceDismissed !== st.n;
   if (!show) { el.hidden = true; chanceSig = ''; return; }
-  const sig = st.n + '|' + o.win + '|' + o.kongs.join(',') + '|' + swaps.map(w => w.owner + '.' + w.mi).join(',');
+  const sig = st.n + '|' + o.win + '|' + o.kongs.join(',') + '|' + swaps.map(w => w.owner + '.' + w.mi).join(',') + '|' + lays.map(layKey).join(',');
   if (sig === chanceSig) return;
   chanceSig = sig;
   const done = () => { chanceDismissed = st.n; };
+  const layIt = l => () => { done(); commit(d => G.laySet(d, me, l.type, l.use, l.mi ?? null)); };
   const takeJoker = w => () => { done(); commit(d => G.swapJoker(d, me, w.owner, w.mi)); };
   let kids;
-  if (o.win || o.kongs.length) {
+  if (lays.length && !o.win) {
+    const l = lays[0], w = setWord(st, l.type);
+    kids = [h('div', { className: 'layset' }, ...l.tiles.map(id => faceCanvas(G.kindOf(id)))),
+      h('div', { className: 'nm', textContent: 'You can lay a ' + w }),
+      h('div', { className: 'by', textContent: (l.mi != null ? 'Add to the set you’ve shown' : 'Lay it face up') + ' and draw ' + (l.type === 'quint' && l.mi == null ? 'two extra tiles.' : 'an extra tile.') })];
+  } else if (o.win || o.kongs.length) {
     const tile = st.drawn != null ? st.drawn : st.hands[me][st.hands[me].length - 1];
     kids = [faceCanvas(G.kindOf(tile)),
       h('div', { className: 'nm', textContent: o.win ? 'This tile completes your hand' : 'You can declare a Kong' }),
@@ -411,18 +422,19 @@ function renderChance(st, me) {
     const w = swaps[0], who = w.owner === me ? 'your own' : nameOf(st, w.owner) + '’s';
     kids = [h('div', { className: 'jswap' }, faceCanvas(w.kind), h('span', { className: 'arrow', textContent: '⇄' }), faceCanvas(42)),
       h('div', { className: 'nm', textContent: 'Swap for a joker' }),
-      h('div', { className: 'by', textContent: 'Give your ' + G.kindName(w.kind) + ' for the joker in ' + who + ' exposed ' + G.kindName(w.kind) + ' group.' })];
+      h('div', { className: 'by', textContent: 'Give your ' + G.kindName(w.kind) + ' for the joker in ' + who + ' exposed ' + (rummy ? 'set.' : G.kindName(w.kind) + ' group.') })];
   }
   const row = h('div', { className: 'calls' });
   if (o.win) row.append(btn('Mahjong!', 'hot', () => { done(); commit(d => G.selfWin(d, me)); }));
   for (const k of o.kongs) row.append(btn('Kong ' + G.kindName(k), 'go', () => { done(); commit(d => G.selfKong(d, me, k)); }));
+  if (!o.win) for (const l of lays.slice(0, 3)) row.append(btn('Lay ' + setWord(st, l.type).replace('Run of four', 'Run') + ' ' + l.text, 'go', layIt(l)));
   if (!o.win) for (const w of swaps) row.append(btn('Take joker' + (swaps.length > 1 ? ' from ' + (w.owner === me ? 'you' : nameOf(st, w.owner)) : ''), 'go', takeJoker(w)));
-  row.append(btn('Keep playing', '', () => { done(); el.hidden = true; chanceSig = ''; syncPlayView(); }));
+  row.append(btn('Keep playing', '', () => { if (rummy) { lays.forEach(l => chanceNo.add(layKey(l))); swaps.forEach(w => chanceNo.add(swapKey(w))); } done(); el.hidden = true; chanceSig = ''; syncPlayView(); }));
   // tapping the card (not Keep playing) takes the obvious choice: Mahjong, the only Kong, or the first joker swap
   chanceTake = o.win ? () => { done(); commit(d => G.selfWin(d, me)); }
     : o.kongs.length === 1 ? () => { done(); commit(d => G.selfKong(d, me, o.kongs[0])); }
-    : swaps.length ? takeJoker(swaps[0]) : null;
-  if (chanceTake) kids.push(h('div', { className: 'by', textContent: 'Tap the card to ' + (o.win ? 'declare Mahjong' : o.kongs.length ? 'declare the Kong' : 'take the joker') + '.' }));
+    : lays.length === 1 ? layIt(lays[0]) : lays.length ? null : swaps.length ? takeJoker(swaps[0]) : null;
+  if (chanceTake) kids.push(h('div', { className: 'by', textContent: 'Tap the card to ' + (o.win ? 'declare Mahjong' : o.kongs.length ? 'declare the Kong' : lays.length ? 'lay the set' : 'take the joker') + '.' }));
   el.classList.toggle('takes', !!chanceTake);
   kids.push(row);
   el.replaceChildren(...kids);
@@ -468,12 +480,35 @@ function renderWho(st, view, me) {
 function btn(label, cls, fn, disabled) {
   // the kind follows what the button does (see "Buttons" in index.html): plays and calls wear the framed plaque, Mahjong glows,
   // confirms are mint, everything quieter is outlined
-  const main = /^(Mahjong|Kong|Pung|Quint|Chow|Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
+  const main = cls === 'play' || /^(Mahjong|Kong|Pung|Pong|Quint|Chow|Run|Lay |Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
   const kind = main ? 'b-main' + (/^Mahjong/.test(label) ? ' b-win' : '') : cls === 'go' ? 'b-conf' : 'b-sec';
   const b = h('button', { textContent: label, className: kind, disabled: !!disabled });
   b.addEventListener('click', fn);
   return b;
 }
+// Rummy Rules: one button for each kind of set a tile can make. When a kind can be made more than one way, its button
+// opens the choices in place, with Back. `pick` is called with the chosen set.
+function setButtons(row, sets, pick, tail = [], wild = false) {
+  const kinds = [['Quint', s => s.type === 'quint'], ['Kong', s => s.type === 'kong'], ['Pong', s => s.type === 'pung'], ['Run', s => s.type === 'run4' || s.type === 'chow']];
+  const all = [];
+  for (const [word, is] of kinds) {
+    const some = sets.filter(is); if (!some.length) continue;
+    // the called tile is on show, so its name is left out; a called joker can be several things, so then it's spelled out
+    const short = s => (wild ? s.text : s.text.replace(/ \w+$/, '')), name = s => (!wild && word !== 'Run' ? word : word + ' ' + short(s));
+    if (some.length === 1) { all.push(btn(name(some[0]), 'go', () => pick(some[0]))); continue; }
+    all.push(btn(word + ' · ' + some.length + ' ways', 'go', () => { row.classList.add('many'); row.replaceChildren(...some.map(s => btn(short(s), 'play', () => pick(s))), btn('Back', '', () => { row.classList.remove('many'); row.replaceChildren(...lead, ...all, ...tail); })); row.querySelector('button').focus({ preventScroll: true }); }));
+  }
+  const lead = [...row.children];
+  row.append(...all, ...tail);
+  return all;
+}
+function layBar(st, me, lays) {
+  const row = h('div', { className: 'setbar' }), lay = s => commit(d => G.laySet(d, me, s.type, s.use, s.mi ?? null)), word = s => 'Lay ' + setWord(st, s.type).replace('Run of four', 'Run') + ' ' + s.text;
+  if (lays.length <= 2) row.append(...lays.map(s => btn(word(s), 'go', () => lay(s))));
+  else { const first = btn('Lay a set · ' + lays.length + ' ways', 'go', () => row.replaceChildren(...lays.map(s => btn(word(s), 'go', () => lay(s))), btn('Back', '', () => row.replaceChildren(first)))); row.append(first); }
+  return row;
+}
+const heldOf = s => s.use.filter(id => id != null);
 function renderActions(st, me) {
   const mine = me >= 0 && st.claims && st.claims[me] && st.claims[me].n === st.n;
   const sig = [st.phase, st.n, st.turn, sel, me, mine, nameOf(st, st.turn), chSel.join(','), coachOn()].join('|');
@@ -487,7 +522,9 @@ function renderActions(st, me) {
     const o = G.selfOptions(st, me);
     if (o.win) out.push(btn('Mahjong', 'hot', () => commit(d => G.selfWin(d, me))));
     for (const k of o.kongs) out.push(btn('Kong ' + G.kindName(k), '', () => commit(d => G.selfKong(d, me, k))));
-    // American: take a joker from an exposed group by giving the tile it stands for
+    // Rummy Rules: lay a set of four or five, or add to one you've shown
+    if (o.lays && o.lays.length) out.push(layBar(st, me, o.lays));
+    // take a joker from an exposed group by giving the tile it stands for
     for (const w of o.swaps || []) out.push(btn('Take joker · give ' + G.kindName(w.kind), '', () => commit(d => G.swapJoker(d, me, w.owner, w.mi))));
     if (sel == null) msg('Your turn. Tap a tile, then tap it again to discard.');
     else out.push(btn('Discard ' + G.kindName(G.kindOf(sel)), 'go', () => doDiscard(sel)));
@@ -503,11 +540,13 @@ function renderActions(st, me) {
       if (o.quint) out.push(btn('Quint', 'go', call('quint')));
       if (o.kong) out.push(btn('Kong', 'go', call('kong')));
       if (o.pung) out.push(btn('Pung', 'go', call('pung')));
+      let bar = null;
+      if (o.sets) { bar = h('div', { className: 'setbar' }); if (o.win) bar.append(out.pop()); setButtons(bar, o.sets, s => call(s.type, heldOf(s))(), [btn('Pass', '', call('pass'))], last === 42); out.push(bar); }
       for (const p of o.chows) {
         const ranks = [...p.map(G.kindOf), last].sort((a, b) => a - b).map(k => (k % 9) + 1).join('-');
         out.push(btn('Chow ' + ranks, 'go', call('chow', p)));
       }
-      out.push(btn('Pass', '', call('pass')));
+      if (!bar) out.push(btn('Pass', '', call('pass')));
       out.push(h('span', { className: 't', id: 'count', textContent: '' }));
     } else msg('Waiting for calls…');
   }
@@ -589,12 +628,12 @@ function progressInfo(st, me) {
   let hand = null;
   if (won) {
     if (r.am) hand = 'am:' + r.hand;
-    else { const top = (r.items || []).slice().sort((a, b) => (b.fan || 0) - (a.fan || 0))[0]; hand = 'cl:' + (top ? top.label : 'Mahjong'); }
+    else { const top = (r.items || []).slice().sort((a, b) => (b.fan || 0) - (a.fan || 0))[0]; hand = (r.rr ? 'rr:' : 'cl:') + (top ? top.label : 'Mahjong'); }
   }
   // first or second this game: a win, a draw, or no more than one player finished ahead (ties share a place)
   const pay = r.pay || {}, mine = pay[me] || 0;
   const top2 = won || !!r.draw || Object.keys(pay).filter(k => Number(k) !== me && (pay[k] || 0) > mine).length <= 1;
-  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong'), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null, variant: st.variant };
+  return { won, tier: vsBots ? (st.botLvl || 2) : 0, concealed: won && melds.every(m => m.type === 'ckong' || m.hid), fromCall: won && !r.self, hand, top2, test: st.test ? st.test.id : null, variant: st.variant };
 }
 // a table with other people at it: tests are never pushed there (only the badge dot)
 const othersHere = st => [0, 1, 2, 3].some(i => st.seats[i] && !st.seats[i].bot && st.seats[i].uid !== uid);
@@ -724,7 +763,7 @@ function renderResult(st, me) {
     } else {
     $('resItems').replaceChildren(...(r.items.length ? r.items.map(i => row(i.label, '+' + i.fan + ' fan')) : [row('No scoring patterns', '0 fan')]));
     $('resPtsN').textContent = String(r.pts); $('resPtsU').textContent = r.pts === 1 ? 'point' : 'points';
-    $('resPtsL').textContent = 'Classic · ' + r.fan + ' fan';
+    $('resPtsL').textContent = (r.rr ? 'Rummy Rules' : 'Classic') + ' · ' + r.fan + ' fan';
     }
   }
   const w = st.winner, hand = $('resHand');
@@ -733,7 +772,7 @@ function renderResult(st, me) {
     const own = [...st.hands[w]].sort((a, b) => G.kindOf(a) - G.kindOf(b));
     const hi = !r.self && st.last && own.includes(st.last.tile) ? st.last.tile : null;
     // stacked: the declared sets on top, the tiles still in hand below, flowers at the end of that row
-    const sets = (st.melds[w] || []).map(x => ({ tiles: x.tiles, tag: MELD_TAG[x.type] }));
+    const sets = (st.melds[w] || []).map(x => ({ tiles: x.tiles, tag: setWord(st, x.type) }));
     const rest = [{ tiles: own, tag: hi != null ? 'In hand · winning tile lit' : 'In hand' }];
     if ((st.flowers[w] || []).length) rest.push({ tiles: st.flowers[w], tag: 'Flowers' });
     hand.replaceChildren(...(sets.length ? [tileRow(sets, hi)] : []), tileRow(rest, hi));
@@ -969,6 +1008,10 @@ function tileRow(groups, hi) {
   return row;
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
+// Rummy Rules uses its own words for the same sets
+var RUMMY_TAG = { pung: 'Pong', kong: 'Kong', quint: 'Quint', chow: 'Run', run4: 'Run of four' };
+const setWord = (st, type) => (G.isRummy(st) ? RUMMY_TAG : MELD_TAG)[type];
+const setFrom = (st, m) => (m.type === 'ckong' ? 'Concealed, from their own hand' : m.hid ? 'Laid down from their own hand' : m.from != null ? 'Called from ' + nameOf(st, m.from) + '’s discard' : 'Added to their Pung');
 var pipTimer = 0, tourUntil = 0, resWait = 0;
 var DRAW_HOLD = 2200;  // a hand with no winner: the title shows this long before the score card
 var WIN_TOUR = 4000;   // the fireworks run this long before the score card   // how long the camera admires a winning hand before the score card
@@ -1001,11 +1044,10 @@ function tourTo(st, s, ids, hold) {
 }
 function showPip(st, c) {
   const melds = st.melds[c.seat] || [];
-  let m = melds[melds.length - 1];
+  let m = melds[c.mi != null ? c.mi : melds.length - 1];
   if (c.type === 'kong' && !(m && /kong/.test(m.type))) m = [...melds].reverse().find(x => /kong/.test(x.type));
   if (!m) return false;
-  const word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', quint: 'Quint' }[c.type];
-  const from = m.type === 'ckong' ? 'Concealed, from their own hand' : m.from != null ? 'Called from ' + nameOf(st, m.from) + '’s discard' : 'Added to their Pung';
+  const word = setWord(st, c.type), from = setFrom(st, m);
   $('pipIn').replaceChildren(
     h('span', { className: 'rec', textContent: 'LIVE' }),
     h('div', { className: 'word', textContent: word }),
@@ -1022,7 +1064,7 @@ function showPip(st, c) {
 }
 
 function announce(st) {
-  const c = st.call, word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', quint: 'Quint', win: 'Mahjong', draw: 'Draw', swap: 'Joker!' }[c.type];
+  const c = st.call, word = { win: 'Mahjong', draw: 'Draw', swap: 'Joker!' }[c.type] || setWord(st, c.type);
   if (c.type === 'pass' && st.ch && st.ch.last) {
     const me = mySeat(st), got = me >= 0 && st.ch.last.got[me];
     clack(); if (got) toast('Charleston: you passed ' + c.dir + ' and received ' + got.map(id => G.kindName(G.kindOf(id))).join(', ') + '.');
@@ -1030,6 +1072,7 @@ function announce(st) {
   }
   if (c.type === 'play' && G.isAmerican(st)) { toast('The Charleston is done. ' + nameOf(st, st.dealer) + ' (East) discards first.'); clack(); return; }
   if (c.type === 'deal' && G.isAmerican(st)) { toast('American Mahjong: first, the Charleston. Choose 3 tiles to pass.'); }
+  if (c.type === 'deal' && G.isRummy(st)) toast('Rummy Rules: call any discard that makes a run, Pong, Kong or Quint. Jokers are wild.');
   if (!word) { clack(); return; }
   chime(c.type === 'win');
   if (c.type === 'win' && c.seat >= 0) tourTo(st, c.seat, [...(st.hands[c.seat] || []), ...(st.melds[c.seat] || []).flatMap(x => x.tiles)], WIN_TOUR);
@@ -1173,8 +1216,8 @@ function crackle(n, big) {
   }
 }
 
-// ---------- versions: Classic and American ----------
-const variant = () => (store.get('variant') === 'american' ? 'american' : 'classic');
+// ---------- versions: Classic, American and Rummy Rules ----------
+const variant = () => (G.VARIANTS[store.get('variant')] ? store.get('variant') : 'classic');
 function setVariantPick(v) {
   store.set('variant', v);
   for (const b of document.querySelectorAll('.vpick:not(.tpick) button')) b.setAttribute('aria-checked', String(b.dataset.v === v));
@@ -1201,7 +1244,7 @@ function chooseVersion(v) {
   if (!isHost(st)) return;
   if (st.phase === 'lobby') patch({ variant: v, nextVariant: null });
   else if (v === st.variant) patch({ nextVariant: null });
-  else { patch({ nextVariant: v }); toast(G.VARIANTS[v] + ' Mahjong starts with the next deal.'); }
+  else { patch({ nextVariant: v }); toast(G.VARIANTS[v] + (v === 'rummy' ? ' starts' : ' Mahjong starts') + ' with the next deal.'); }
 }
 for (const b of document.querySelectorAll('#lobVer button, #menuVer button')) b.addEventListener('click', () => chooseVersion(b.dataset.v));
 // House Player tier: picked on the start screen for the next table; the host can change it in the lobby
@@ -1548,11 +1591,11 @@ function drive() {
     // are worth waiting for; nobody waits out the clock for a Pung that can't happen
     const winCalled = humans.some(s => answered(s) && st.claims[s].type === 'win');
     const allIn = humans.every(answered) || (winCalled && humans.every(s => answered(s) || !(G.claimOptions(st, +s) || {}).win));
-    const wait = humans.length ? G.CLAIM_MS : 900;
+    const wait = humans.length ? G.claimMs(st) : 900;
     if ((host && calm && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
       const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
     }
-    const left = Math.max(0, Math.ceil((G.CLAIM_MS - el) / 1000)) + ' s';
+    const left = Math.max(0, Math.ceil((G.claimMs(st) - el) / 1000)) + ' s';
     for (const id of ['count', 'count2']) { const c = $(id); if (c) c.textContent = left; }
   }
 }
@@ -1957,9 +2000,9 @@ function logCall(st, word, seat, tiles, from, win) {
 function seedLog(st) {
   if (!st || !st.melds || st.phase === 'lobby') return;
   for (const s of st.active || []) for (const x of st.melds[s] || []) {
-    const word = { pung: 'Pung', chow: 'Chow', kong: 'Kong', ckong: 'Kong' }[x.type];
+    const word = x.type === 'ckong' ? 'Kong' : setWord(st, x.type);
     const key = st.handNo + '|' + s + '|' + word + '|' + x.tiles.join(',');
-    if (!logKeys.has(key)) logCall(st, word, s, x.tiles, x.type === 'ckong' ? 'Concealed, from their own hand' : x.from != null ? 'Called from ' + nameOf(st, x.from) + '’s discard' : 'Added to their Pung', false);
+    if (!logKeys.has(key)) logCall(st, word, s, x.tiles, setFrom(st, x), false);
   }
 }
 // which side of the panel is showing: the calls, or the scorecard
@@ -2478,7 +2521,7 @@ async function shareInvite(noteEl) {
   const url = gameLink(), code = curCode();
   if (canNativeShare()) {
     try {
-      await navigator.share({ title: 'Mahjong at the Jade Table', text: 'Come play ' + (table && table.state && G.isAmerican(table.state) ? 'American ' : '') + 'Mahjong with me' + (code ? ' (table ' + code + ')' : '') + '.', url });
+      await navigator.share({ title: 'Mahjong at the Jade Table', text: 'Come play ' + (table && table.state && G.isAmerican(table.state) ? 'American ' : table && table.state && G.isRummy(table.state) ? 'Rummy Rules ' : '') + 'Mahjong with me' + (code ? ' (table ' + code + ')' : '') + '.', url });
       return;
     } catch (e) { if (e && e.name === 'AbortError') return; }   // closed the share sheet: nothing more to do
   }
