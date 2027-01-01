@@ -212,7 +212,25 @@ async function loadLive() {
   const { fs, store } = fb;
   const snap = await fs.getDocs(fs.query(fs.collection(store, 'live'), fs.where('at', '>=', fs.Timestamp.fromMillis(Date.now() - 180e3))));
   live = snap.docs.map(d => { const x = d.data(); return { ...x, at: x.at ? x.at.toMillis() : Date.now() }; });
+  await nameLive().catch(() => {});
 }
+// A game opened before names were sent keeps running the old version until it's reopened. An online table has its
+// players' names anyway, so look them up there: the host's table that matches what the live note says.
+async function nameLive() {
+  const { fs, store } = fb, rows = live.filter(x => x.host && !(x.names && x.names.length)), hosts = [...new Set(rows.map(x => x.uid))].slice(0, 30);
+  if (!hosts.length) return;
+  const snap = await fs.getDocs(fs.query(fs.collection(store, 'tables'), fs.where('host', 'in', hosts), fs.limit(200)));
+  const tables = snap.docs.map(d => { const t = d.data(), seats = Object.values(t.seats || {}).filter(Boolean); return { id: d.id, t, people: seats.filter(s => !s.bot), bots: seats.filter(s => s.bot).length }; });
+  for (const x of rows) {
+    // a host can have old tables too: the right one agrees on who's there and how far the game is, and only one may
+    const fits = tables.filter(y => y.t.host === x.uid && y.people.some(p => p.uid === x.uid) && y.people.length === x.humans && y.bots === x.bots && (y.t.handNo || 0) === (x.hand || 0));
+    const near = y => Math.abs((y.t.wall || []).length - (x.wall || 0)), best = fits.sort((a, b) => near(a) - near(b)), y = best[0];
+    if (!y || (best[1] && near(best[1]) === near(y) && names(best[1]) !== names(y))) continue;
+    x.names = y.people.map(p => String(p.name || '').slice(0, 24)).filter(Boolean); x.tid = x.tid || 'table-' + y.id; x.variant = x.variant || y.t.variant || 'classic';
+    for (const z of live) { const p = y.people.find(q => q.uid === z.uid); if (p && !z.name && (z === x || !z.host)) { z.name = String(p.name || '').slice(0, 24); z.tid = z.tid || x.tid; } }
+  }
+}
+const names = y => y.people.map(p => p.name).join('|');
 
 // live notes hold names, so one left behind by a phone that lost its connection is deleted after an hour
 async function tidyLive() {
@@ -493,7 +511,7 @@ function drawLive() {
   if (!tables.length) { el.append(h('div', { className: 'empty', textContent: 'Nobody is playing right now.' })); return; }
   const phase = { lobby: 'Seating', play: 'Playing', claim: 'Calling', over: 'Hand over' };
   el.append(dataTable(['Players', 'Status', 'People', 'House Players', 'Hand', 'Tiles left', 'Seen'],
-    tables.sort((a, b) => b.at - a.at).map((x, i) => [DR.liveNames(x).join(', ') || 'Table ' + (i + 1) + ' (names not sent yet)', phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago']), i => DR.openLive(tables[i])));
+    tables.sort((a, b) => b.at - a.at).map((x, i) => [DR.liveNames(x).join(', ') || 'Table ' + (i + 1) + ' (older game, no name yet)', phase[x.phase] || x.phase, x.humans, x.bots, x.hand || '–', x.phase === 'lobby' ? '–' : x.wall, Math.max(0, Math.round((Date.now() - x.at) / 1000)) + 's ago']), i => DR.openLive(tables[i])));
 }
 
 // ---------------------------------------------------------------- sample data
