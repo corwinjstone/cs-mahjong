@@ -54,6 +54,13 @@ Until then the game's statistics are refused quietly and nothing changes for pla
 
 Card numbers are never stored: Stripe keeps the card. Customer records hold only what's listed above plus Stripe's customer reference. Plans, cards and payments are written only by the billing server (to come with Stripe), so staff can't change them by hand. Until then, free months, cancellations and refunds stay switched off on real data; refunds, cancellations and free months work in **Preview with sample data**.
 
+### Inbox
+Messages from the website's **Contact us** page (`contact.html`: name, email, phone if given, subject and a message of up to 2,000 characters) arrive under **Inbox** in the dashboard, laid out like a mail app: folders and search on top, the list on the left and the message on the right. The inbox is shared, so read, starred, archived and trashed are the same for everyone; only admins can delete a message for good. New messages appear by themselves while the Studio is open, with a count on the tab and, if allowed, a browser notification. **Reply** and **Forward** keep a copy, then open Gmail as mahjong.at.jadetable@gmail.com with everything filled in.
+
+The confirmation a customer gets by email, and the copy sent to the Jade Table mailbox, come from `mahjong-mail/mail.gs`, a Google Apps Script that runs inside that Gmail account (setup steps are at the top of the file). Its web app URL goes in `MAIL` in `mahjong-site/contact.html`; while that's empty, no email is sent and the form doesn't promise one.
+
+ Firebase needs the updated rules once: until they're published the form can't send, and the Inbox page shows the rules with a Copy button.
+
 ### Feedback
 Players send a name, email and a comment of up to 200 characters from **Feedback** in the game's menu. The notes appear under **Feedback** in the dashboard, where staff add notes, forward one to a teammate, send it to Claude to fix, or close it with what was done; admins can also delete one. Every action is kept in that feedback's History. They are kept apart from the anonymous play statistics. Firebase needs the updated rules once: the Feedback page shows them with a Copy button until they're published.
 

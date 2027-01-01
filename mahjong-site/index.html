@@ -304,7 +304,7 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 <style>
 .get{padding:88px 0;text-align:center} .get .wrap{display:grid;justify-items:center;gap:20px}
 .get .fan{display:flex;--w:clamp(64px,17vw,104px);margin-bottom:18px} .get .fan .tile{margin-inline:-3px} .get .fan .tile:nth-child(1){transform:rotate(-9deg) translateY(9px)} .get .fan .tile:nth-child(2){transform:rotate(-3deg)} .get .fan .tile:nth-child(3){transform:rotate(3deg)} .get .fan .tile:nth-child(4){transform:rotate(9deg) translateY(9px)}
-.nb{white-space:nowrap} .faq{padding:0 0 84px;scroll-margin-top:36px} .faq .wrap{max-width:780px} .faq h2{margin-bottom:12px} .faq .lead{margin-bottom:26px} #questions h2{margin-bottom:26px} .faq details{border-top:1px solid rgba(236,200,120,.4)} .faq details:last-child{border-bottom:1px solid rgba(236,200,120,.4)}
+.nb{white-space:nowrap} .faq{padding:0 0 84px;scroll-margin-top:36px} .faq .wrap{max-width:780px} .faq h2{margin-bottom:12px} .ask{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:30px} .ask .next{margin:0} .faq .lead{margin-bottom:26px} #questions h2{margin-bottom:26px} .faq details{border-top:1px solid rgba(236,200,120,.4)} .faq details:last-child{border-bottom:1px solid rgba(236,200,120,.4)}
 .faq summary{padding:18px 0;min-height:44px;font:22px/1.25 var(--display);cursor:pointer} .faq details p{padding-bottom:20px}
 .rules h3{font-size:20px;color:var(--gold);margin:6px 0 6px} .rules ul,.rules ol{margin:0 0 22px;padding-left:22px;display:grid;gap:8px;max-width:62ch}
 footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between} footer nav{display:flex;flex-wrap:wrap;gap:10px 22px}
@@ -430,9 +430,10 @@ footer{background:#041e17;padding:30px 0;font-size:15px} footer .wrap{display:fl
   <details><summary>Do all three games count toward my level?</summary><p>Yes. Play whichever you like, and every finished game moves you along.</p></details>
   <details><summary>What is the hand coach?</summary><p>A helper for American games. It shows the three hands on the card your tiles are closest to, how many tiles away you are, and what each is worth. Tiles that fit light up in your rack, and coral marks good ones to pass or throw away. It never plays for you. Turn it on or off in the menu.</p></details>
   <details><summary>Is this the official American card?</summary><p>No, and that’s on purpose. The league card is copyrighted and changes every year, so we wrote our own: the <b>Jade Table Practice Card (2027 Edition)</b>, 36 original hands in the familiar style (years, evens and odds, like numbers, runs, winds and dragons, quints, singles and pairs). It’s made for this game and this table, and it’s a great way to learn how American hands work before you play the league card with your group.</p></details>
+  <div class="ask"><p>Still have a question?</p><a class="next" href="contact.html">Contact us</a></div>
 </div></section>
 </main>
-<footer><div class="wrap"><span>© 2026–2027 Ondeck Ventures, LLC. All rights reserved.</span><nav aria-label="More"><a href="mahjong/">Play now</a><a href="#how">How to play</a><a href="#questions">Questions</a><a href="help.html">Help and privacy</a><a href="terms.html">Terms and copyright</a></nav></div></footer>
+<footer><div class="wrap"><span>© 2026–2027 Ondeck Ventures, LLC. All rights reserved.</span><nav aria-label="More"><a href="mahjong/">Play now</a><a href="#how">How to play</a><a href="#questions">Questions</a><a href="contact.html">Contact us</a><a href="help.html">Help and privacy</a><a href="terms.html">Terms and copyright</a></nav></div></footer>
 
 <script>{
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
