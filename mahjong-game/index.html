@@ -1539,6 +1539,13 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 @container (max-width:200px){:is(#result,#journey) .prog .mp .mw{display:none}}
 :is(#result,#journey) .prog .mp{white-space:pre;gap:0}
 @media (max-width:700px) and (max-height:500px){#journey .jkpi .v{font-size:17px}}
+/* My journey: the ten levels as figures */
+.jpage .jlevels{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.jpage .jlv{display:grid;justify-items:center;align-content:start;gap:3px;padding:10px 2px 8px;border:1px solid transparent;border-radius:12px;text-align:center;min-width:0}
+.jpage .jlv img{height:clamp(58px,10vh,96px);width:100%;object-fit:contain;object-position:50% 100%;margin-bottom:5px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+.jpage .jlv b{font:500 12px/1.2 var(--body);color:#efe9d8} .jpage .jlv small{font:400 11px/1.2 var(--body);color:var(--t3)}
+.jpage .jlv.now{border-color:var(--g);background:rgba(216,183,106,.1)} .jpage .jlv.now small{color:var(--g)} .jpage .jlv.ahead img{opacity:.72}
+@media (max-width:1100px){.jpage .jlevels{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 <div id="review" role="group" aria-label="Look over the table" hidden>
   <div id="revSeats"></div>

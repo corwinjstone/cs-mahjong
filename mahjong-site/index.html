@@ -157,6 +157,72 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
 </div></section>
 
 <style>
+/* the ten levels: the render of the staircase, then every level to look at up close */
+.levels{background:#062a20;padding:0 0 84px}
+.lhero{position:relative;aspect-ratio:16/9;max-height:min(100svh,1000px);width:100%;overflow:hidden;background:#0a2b22}
+.lhero picture,.lhero img{display:block;width:100%;height:100%} .lhero img{object-fit:cover;object-position:60% 62%}
+.lhero::after{content:"";position:absolute;inset:auto 0 0;height:7%;background:linear-gradient(transparent,#062a20)}
+.lhero .txt{position:absolute;z-index:1;left:max(20px,(100% - 1180px)/2);top:clamp(28px,5.5vw,88px);width:min(40%,470px);display:grid;gap:clamp(8px,1.2vw,18px);text-shadow:0 2px 18px rgba(3,22,17,.8)}
+.lhero h2{font-size:clamp(30px,4.5vw,60px)} .lhero p{font-size:clamp(15px,1.35vw,18px)}
+.realms{display:grid;grid-template-columns:3fr 4fr 3fr;gap:34px;margin-top:34px}
+.realm h3{font-size:26px;color:var(--gold);padding-bottom:12px;border-bottom:1px solid rgba(236,200,120,.4)} .realm h3 small{font:400 15px/1.3 "DM Sans",sans-serif;color:#cfe5da;margin-left:12px}
+.steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:14px}
+.steps button{display:grid;grid-template-rows:auto auto;gap:10px;justify-items:center;align-content:end;padding:14px 4px 12px;border:1.5px solid transparent;border-radius:10px;background:none;color:var(--ivory)}
+.steps img{height:clamp(84px,8.6vw,118px);width:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45));transition:transform .18s}
+.steps button:hover img{transform:translateY(-5px)} .steps span{font-size:15px;line-height:1.2;text-align:center} .steps i{display:block;font:normal 20px/1.1 var(--display);color:var(--gold);margin-bottom:3px}
+.steps button[aria-pressed=true]{border-color:var(--gold);background:radial-gradient(90% 70% at 50% 35%,rgba(236,200,120,.2),rgba(15,90,65,.35))}
+.one-l{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px 64px;align-items:center;margin-top:44px;padding-top:44px;border-top:1px solid rgba(236,200,120,.4)}
+.one-l .fig{display:flex;justify-content:center;align-items:center;height:clamp(260px,34vw,430px);background:radial-gradient(48% 48% at 50% 50%,rgba(236,200,120,.28),transparent)}
+.one-l .fig img{height:100%;min-height:0;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(0,0,0,.55))}
+.one-l h3{font-size:clamp(36px,4.6vw,58px)} .one-l .rk{font-size:17px;color:var(--gold);margin-bottom:6px}
+.one-l dl{margin:22px 0 28px;display:grid;gap:16px} .one-l dt{font-size:15px;color:#cfe5da} .one-l dd{margin:2px 0 0;font-size:20px;line-height:1.4;max-width:36ch;text-wrap:balance}
+@media(max-width:900px){.realms{grid-template-columns:minmax(0,1fr);gap:28px} .steps img{height:clamp(84px,17vw,130px)}}
+@media(max-width:760px){.levels{padding-bottom:60px} .lhero{aspect-ratio:auto;max-height:none;overflow:visible;background:none} .lhero picture{height:auto} .lhero img{aspect-ratio:1;height:auto;object-position:84% 50%} .lhero::after{inset:auto;left:0;right:0;top:calc(100vw - 30px);height:32px}
+ .lhero .txt{position:relative;left:auto;top:auto;width:auto;padding:14px 20px 0;text-align:center;justify-items:center}
+ .steps{gap:4px} .steps button{padding-inline:2px} .steps span{font-size:14px} .realm:nth-child(2) .steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .one-l{grid-template-columns:minmax(0,1fr);text-align:center;margin-top:34px;padding-top:30px} .one-l dd{margin-inline:auto}}
+</style>
+<section class="levels" id="levels">
+  <div class="lhero"><picture><img src="img/levels/staircase.webp" width="2560" height="1440" loading="lazy" alt="A staircase built from ivory and jade Mahjong tiles. Ten figures climb it, from a coin and bamboo up to a tiger and three dragons, with the Jade Dragon at the top."></picture>
+    <div class="txt"><h2>Climb from Coin to Jade Dragon</h2><p>Every game you finish counts, win or lose. Play your games, pass each level’s test, and work your way up all ten. The tests get tougher as you go, against House Players from Apprentice to Grandmaster.</p></div></div>
+  <div class="wrap">
+  <div class="realms" role="group" aria-label="The ten levels">
+    <div class="realm" style="--n:3"><h3>Earth<small>Find your footing</small></h3><div class="steps">
+      <button type="button" aria-pressed="false" data-l="1" data-r="Earth" data-g="0" data-q="Your first game puts you here."><img src="img/levels/coin.webp" width="489" height="609" alt="" loading="lazy"><span><i>1</i>Coin</span></button>
+      <button type="button" aria-pressed="false" data-l="2" data-r="Earth" data-g="20" data-q="Win 3 games against Apprentices."><img src="img/levels/bamboo.webp" width="464" height="666" alt="" loading="lazy"><span><i>2</i>Bamboo</span></button>
+      <button type="button" aria-pressed="false" data-l="3" data-r="Earth" data-g="50" data-q="Win 5 games against Apprentices."><img src="img/levels/blossom.webp" width="626" height="584" alt="" loading="lazy"><span><i>3</i>Blossom</span></button>
+    </div></div>
+    <div class="realm" style="--n:4"><h3>Animal<small>Sharpen your game</small></h3><div class="steps">
+      <button type="button" aria-pressed="false" data-l="4" data-r="Animal" data-g="100" data-q="Win 3 of 5 games against Club Players."><img src="img/levels/sparrow.webp" width="517" height="578" alt="" loading="lazy"><span><i>4</i>Sparrow</span></button>
+      <button type="button" aria-pressed="false" data-l="5" data-r="Animal" data-g="175" data-q="Win with a concealed hand, with none of your sets on show."><img src="img/levels/crane.webp" width="588" height="704" alt="" loading="lazy"><span><i>5</i>Crane</span></button>
+      <button type="button" aria-pressed="false" data-l="6" data-r="Animal" data-g="275" data-q="Win with 10 different hands or patterns."><img src="img/levels/peacock.webp" width="542" height="796" alt="" loading="lazy"><span><i>6</i>Peacock</span></button>
+      <button type="button" aria-pressed="false" data-l="7" data-r="Animal" data-g="425" data-q="Finish first or second in 3 of 5 games against Masters."><img src="img/levels/tiger.webp" width="477" height="718" alt="" loading="lazy"><span><i>7</i>Tiger</span></button>
+    </div></div>
+    <div class="realm" style="--n:3"><h3>Mystical<small>Join the masters</small></h3><div class="steps">
+      <button type="button" aria-pressed="false" data-l="8" data-r="Mystical" data-g="650" data-q="Win 3 games against Grandmasters."><img src="img/levels/white-dragon.webp" width="519" height="779" alt="" loading="lazy"><span><i>8</i>White Dragon</span></button>
+      <button type="button" aria-pressed="false" data-l="9" data-r="Mystical" data-g="1000" data-q="Win 5 games against Grandmasters, one of them by calling the winning tile."><img src="img/levels/red-dragon.webp" width="512" height="815" alt="" loading="lazy"><span><i>9</i>Red Dragon</span></button>
+      <button type="button" aria-pressed="true" data-l="10" data-r="Mystical" data-g="1600" data-q="Face the Grandmasters in a graded series and win 3 of 5."><img src="img/levels/jade-dragon.webp" width="523" height="892" alt="" loading="lazy"><span><i>10</i>Jade Dragon</span></button>
+    </div></div>
+  </div>
+  <div class="one-l" aria-live="polite"><div class="fig"><img id="lvI" src="img/levels/jade-dragon.webp" alt="Jade Dragon" loading="lazy"></div>
+    <div><p class="rk" id="lvR">Level 10 of 10, Mystical</p><h3 id="lvT">Jade Dragon</h3>
+    <dl><div><dt>Games played in all</dt><dd id="lvG">1,600</dd></div><div><dt>The test</dt><dd id="lvQ">Face the Grandmasters in a graded series and win 3 of 5.</dd></div></dl>
+    <a class="play" href="mahjong/">Start climbing</a></div></div>
+  </div>
+</section>
+<script>
+(() => {
+  const $ = i => document.getElementById(i), all = [...document.querySelectorAll('.steps button')];
+  for (const b of all) b.onclick = () => {
+    for (const x of all) x.setAttribute('aria-pressed', String(x === b));
+    const t = b.querySelector('span').lastChild.textContent, d = b.dataset;
+    $('lvI').src = b.querySelector('img').src; $('lvI').alt = t; $('lvT').textContent = t;
+    $('lvR').textContent = `Level ${d.l} of 10, ${d.r}`; $('lvG').textContent = +d.g ? (+d.g).toLocaleString('en-US') : 'None to start'; $('lvQ').textContent = d.q;
+  };
+})();
+</script>
+
+<style>
 .meet{background:radial-gradient(90% 60% at 50% 24%,#14694c 0,#0a3b2b 55%,var(--deep) 100%);padding:80px 0 76px}
 .meet .top{text-align:center} .meet .top p{margin:12px auto 0}
 .stage{position:relative;margin:8px 0 0}
