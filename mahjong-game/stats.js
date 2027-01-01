@@ -1,6 +1,7 @@
 // © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // stats.js — anonymous play statistics for Corwin's dashboard (website version only, never inside Claude).
-// Players stay anonymous: each device has Firebase's random id; no names, table codes or tile data are sent.
+// The events kept for statistics are anonymous: each device has Firebase's random id, with no names, table codes or tile
+// data. Only the live note, which is deleted when the player leaves, carries the names at the table.
 // Events go to the Firestore collection "events"; open games keep a small "live/<session>" note for the
 // dashboard's Live tables view. If the Firebase rules don't allow it yet, every write simply fails quietly.
 
@@ -51,14 +52,16 @@ export async function startStats(f, { uid, room }) {
 }
 
 // errors, from the moment the page loads
-function onErr(msg, where) {
+// the files and lines an error passed through, newest first: "main.js:140 < scene.js:512"
+const trail = e => { const out = []; for (const m of String((e && e.stack) || '').matchAll(/([\w.-]+\.js)(?:\?[^:\s)]*)?:(\d+)/g)) { const f = m[1] + ':' + m[2]; if (!out.includes(f)) out.push(f); if (out.length === 5) break; } return out; };
+function onErr(msg, where, err) {
   const key = String(msg).slice(0, 160);
   if (errs.has(key) || errs.size >= 5) return;
   errs.add(key);
-  log('error', { msg: key, where: String(where || '').slice(0, 120), phase: lastPhase });
+  log('error', { msg: key, where: String(where || '').slice(0, 120), phase: lastPhase, path: trail(err).join(' < ').slice(0, 200) });
 }
-addEventListener('error', e => onErr(e.message || 'error', (e.filename || '').split('/').pop() + ':' + (e.lineno || 0)));
-addEventListener('unhandledrejection', e => onErr((e.reason && (e.reason.message || e.reason)) || 'promise rejected', 'promise'));
+addEventListener('error', e => onErr(e.message || 'error', (e.filename || '').split('/').pop() + ':' + (e.lineno || 0), e.error));
+addEventListener('unhandledrejection', e => onErr((e.reason && (e.reason.message || e.reason)) || 'promise rejected', trail(e.reason)[0] || 'promise', e.reason));
 
 // frame rate: counted by the browser's own animation clock, only while a hand is on screen
 let frames = 0, fpsFrom = performance.now(), worst = 999, lastT = 0, lastPhase = '';
@@ -87,8 +90,10 @@ export function watchTable(st, { code, host, me }) {
   if (!st) { liveInfo = null; if (liveOn && fb) { liveOn = false; fb.drop('live/' + SID).catch(() => {}); } return; }
   const seats = (st.active && st.active.length ? st.active : [0, 1, 2, 3].filter(i => st.seats[i])).map(i => st.seats[i]).filter(Boolean);
   const bots = seats.filter(s => s.bot).length, humans = seats.length - bots;
-  liveInfo = { phase: st.phase, humans, bots, hand: st.handNo || 0, wall: st.wall ? st.wall.length : 0, host: !!host, seat: me };
+  const nameOf = s => String((s && s.name) || '').slice(0, 24), names = seats.filter(s => !s.bot).map(nameOf).filter(Boolean), had = liveInfo && liveInfo.name + '|' + (liveInfo.names || '');
+  liveInfo = { name: nameOf(st.seats[me]), ...(host ? { names } : {}), tid: humans > 1 ? tableId(code) : SID, variant: st.variant || 'classic', phase: st.phase, humans, bots, hand: st.handNo || 0, wall: st.wall ? st.wall.length : 0, host: !!host, seat: me };
   if (!liveOn && fb) { liveOn = true; liveBeat(); }
+  else if (had !== liveInfo.name + '|' + (liveInfo.names || '')) liveBeat();   // someone sat down, left or changed their name
   if (!host) return;
   const key = code + ':' + st.handNo;
   if (st.phase === 'play' && cur.hand !== key) {
@@ -113,6 +118,8 @@ export function watchTable(st, { code, host, me }) {
   }
 }
 
+// the same short number for everyone at one table, so the dashboard can put them together
+const tableId = code => { let n = 7; for (const c of String(code)) n = (n * 31 + c.charCodeAt(0)) >>> 0; return n.toString(36); };
 function liveBeat() {
   if (!fb || !liveOn || !liveInfo || document.hidden) return;
   fb.put('live/' + SID, { uid: base.uid, sid: SID, ...liveInfo }).catch(() => {});

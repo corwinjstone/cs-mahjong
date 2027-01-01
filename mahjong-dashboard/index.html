@@ -168,6 +168,14 @@ table.data td.n,table.data th.n{text-align:right}
 @media(max-width:1000px){.mail{display:block;height:auto;min-height:0;overflow:visible} .mlist{border:0} .mpane{display:none} .mail.reading .mlist{display:none} .mail.reading .mpane{display:flex;overflow:visible} .mback{display:grid} .mbody{padding:16px} .mailbar:has(+ .mail.reading){display:none} .mailbar .seg{max-width:100%;overflow-x:auto} .mailbar .seg button{flex:none}}
 @media(max-width:640px){.side .views{overflow-x:auto} .side .views button{flex:1 0 auto;padding:8px 5px;gap:0;font-size:13px} .side .nb{margin-left:3px}}
 
+/* what's behind a number: pressable scorecards, bars and rows, and the panel they open */
+.kpi{display:block;width:100%;text-align:left;cursor:pointer;transition:border-color .15s,transform .15s} .kpi:hover{border-color:var(--gold);transform:translateY(-1px)} .card.hot{border-color:var(--gold);box-shadow:0 0 0 2px rgba(216,183,106,.35)} .card{transition:border-color .4s,box-shadow .4s}
+.hit.go{cursor:pointer} .hit.go:hover{fill:rgba(232,224,200,.05)} .hit.go:focus-visible{outline:2px solid var(--gold)}
+.drows{list-style:none;margin:10px 0 0;padding:0} .drows li+li{border-top:1px solid var(--line)} .drows button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;width:100%;padding:11px 8px;border:0;border-radius:8px;background:none;text-align:left} .drows button:hover{background:rgba(232,224,200,.06)}
+.drows .a{font-weight:500;overflow-wrap:anywhere} .drows .z{color:var(--text-muted);font-size:12px;white-space:nowrap} .drows .b{grid-column:1/3;color:var(--text-secondary);font-size:13px;overflow-wrap:anywhere} .drows .b.bad{color:#f3a49b}
+.dline{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line-2)} .dline li{position:relative;display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:8px 8px;border-radius:8px} .dline li::before{content:"";position:absolute;left:-20px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--text-muted);box-shadow:0 0 0 3px #0d2620} .dline li.bad::before{background:var(--bad)} .dline li.mark{background:rgba(216,183,106,.12)} .dline time{color:var(--text-muted);font-size:12px;padding-top:2px} .dline b{display:block;font-weight:500} .dline div>span{color:var(--text-secondary);font-size:13px;overflow-wrap:anywhere}
+.link{display:block;padding:0;border:0;background:none;color:#f3a49b;text-align:left;text-decoration:underline;text-underline-offset:3px;font-weight:500;overflow-wrap:anywhere} .derr{white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 4px;padding:12px;background:#06150f;border:1px solid rgba(239,106,94,.45);border-radius:12px;font-size:13px} .drawer .sub2{margin:8px 0} .dsec p{margin:0 0 8px} .dsec .fields+p{margin-top:10px}
+
 /* customers & staff */
 @media (max-width:700px){.toolbar .seg{max-width:100%;overflow-x:auto} .toolbar .seg button{flex:none}}
 .seg.mini{padding:2px;margin-left:6px;vertical-align:middle} .seg.mini button{padding:2px 10px;font-size:12px}
@@ -263,7 +271,7 @@ ul.perm{margin:8px 0 0;padding-left:18px;color:var(--text-secondary)} ul.perm li
   </section>
 
   <section id="players">
-    <h2>Players</h2><p class="sub">Each device counts as one player. Nobody's name or table code is recorded.</p>
+    <h2>Players</h2><p class="sub">Each device counts as one player. Names show only under Live now, while someone is playing.</p>
     <div class="grid">
       <div class="card w8" id="cDaily"></div>
       <div class="card w4" id="cNewRet"></div>
@@ -310,6 +318,7 @@ ul.perm{margin:8px 0 0;padding-left:18px;color:var(--text-secondary)} ul.perm li
 </main>
 </div>
 <aside id="drawer" class="drawer" hidden aria-label="Customer details"></aside>
+<aside id="drill" class="drawer" hidden aria-labelledby="drillT"></aside>
 </div>
 <div class="tip" id="tip" hidden></div>
 <div id="toast" role="status" hidden></div>
