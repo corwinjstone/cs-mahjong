@@ -510,6 +510,7 @@ function draw() {
     case 'perf': return `${d.fps} fps (low ${d.low}) · ${d.os} ${d.browser}`;
     case 'error': return `${d.msg} @ ${d.where}`;
     case 'install': return d.what;
+    case 'lag': return { feed: 'connection stalled, reconnected', lost: 'a move could not be sent', answer: 'an answer was sent again', save: `a move took ${(d.ms / 1000).toFixed(1)} s to send` }[d.what] || d.what;
     default: return JSON.stringify(d).slice(0, 90);
   } };
   if (!recent.length) rc.append(h('div', { className: 'empty', textContent: 'No events in this period yet.' }));

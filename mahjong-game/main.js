@@ -46,6 +46,7 @@ let myOrder = [];
 var callLog = [], logSeen = 0, logKeys = new Set();
 var NET = 'claude';
 var sendPiece = null;  // sends one piece of a picture or video with it
+var revive = null;    // drops a stalled live connection and opens a new one (website only)
 var sendNote = null;   // sends feedback to the studio's dashboard; set once the website is connected to Firebase
 var STATS = null;   // play statistics for the dashboard, website only (stats.js)
 var whoOpen = new Set(), whoTimers = {};   // 'claude' inside Claude; 'firebase' on the public website
@@ -100,6 +101,7 @@ function openTable(ref, initial) {
       clearTimeout(slow);
       t.heard = performance.now();
       const d = snap.data();
+      if ((d.n || 0) >= (t.feedN || 0)) { t.feedN = d.n || 0; if (t.feedN >= (t.seenN || 0)) t.feedBad = false; }
       if (t.state && (d.n || 0) < (t.state.n || 0)) return; // an older copy than the move we just made
       if (!t.state && d.call) lastCall = d.call.n;
       t.state = keepNotes(d, t.state);
@@ -114,29 +116,43 @@ function openTable(ref, initial) {
 // 30 seconds to reconnect its live feed, so the deal (or a move) seems never to arrive. While waiting in the lobby
 // the game asks the database directly every second or so, during play whenever nothing has arrived for 4 seconds
 // on someone else's turn, and at once whenever the game comes back to the screen or the network returns.
-let catchingUp = false;
+// A phone whose feed has stalled is found out when the direct question brings a newer table than the feed did: its
+// connection is then opened afresh, and until the feed is back the table is asked for about once a second.
+let catchingUp = false, revivedAt = -1e9;
+function reviveFeed(t, why) {
+  if (!revive || t.local || t.saving || performance.now() - revivedAt < 15000) return;
+  revivedAt = performance.now(); lagNote({ what: 'feed', why }); revive().catch(() => {});
+}
 async function catchUp(force) {
   const t = table, st = t && t.state;
   if (!t || t.local || !t.ref || !st || catchingUp || document.hidden) return;
   const quiet = performance.now() - (t.heard || 0);
   const me = mySeat(st);
-  const waiting = st.phase === 'lobby' ? quiet > 1200 : st.phase === 'over' ? quiet > 4000 : (quiet > 4000 && !(st.phase === 'play' && st.turn === me));
+  const waiting = st.phase === 'lobby' || t.feedBad ? quiet > 1200 : st.phase === 'over' ? quiet > 4000 : (quiet > 3500 && !(st.phase === 'play' && st.turn === me));
   if (!force && !waiting) return;
-  catchingUp = true;
+  catchingUp = true; const savesThen = t.saves || 0, saving = t.saving;
   try {
     const snap = await (t.ref.fetch || t.ref.get)();
     if (table !== t || !snap || !snap.exists) return;
     t.heard = performance.now();
     const d = snap.data();
+    // newer than anything the feed brought, and the feed still hasn't brought it a moment later: the feed has stalled
+    if (revive && (d.n || 0) > (t.feedN || 0)) { t.seenN = Math.max(t.seenN || 0, d.n || 0); setTimeout(() => { if (table === t && (t.feedN || 0) < t.seenN) { t.feedBad = true; reviveFeed(t, 'quiet'); } }, 1500); }
+    // this phone is ahead of the table with nothing left to send: its last move never arrived, so show the real table
+    if (t.state && (d.n || 0) < (t.state.n || 0) && revive && !saving && !t.saving && savesThen === (t.saves || 0)) { t.state = d; render(); toast('Your last move didn’t go through. Please play it again.'); return; }
     if (t.state && (d.n || 0) <= (t.state.n || 0) && d.phase === t.state.phase && JSON.stringify(d.seats) === JSON.stringify(t.state.seats) && d.variant === t.state.variant) return;
     if (t.state && (d.n || 0) < (t.state.n || 0)) return;
     t.state = keepNotes(d, t.state); render();
   } catch (e) { /* the live feed will bring it */ }
   finally { catchingUp = false; }
 }
-setInterval(() => catchUp(false), 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(true); });
-window.addEventListener('online', () => catchUp(true));
+setInterval(() => catchUp(false), 600);
+let hidAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hidAt = performance.now(); return; }
+  catchUp(true); if (table && hidAt && performance.now() - hidAt > 5000) reviveFeed(table, 'came back');   // phones cut the connection of a game they put away
+});
+window.addEventListener('online', () => { catchUp(true); if (table) reviveFeed(table, 'network'); });
 window.addEventListener('focus', () => catchUp(true));
 // a same-move copy from the database can arrive without a call or Charleston note that the live room already brought:
 // keep those notes until the database catches up
@@ -152,20 +168,51 @@ function keepNotes(d, old) {
 function commit(fn) {
   const t = table;
   if (!t || !t.state) return;
-  const d = clone(t.state);
+  const d = clone(t.state), base = t.state.n || 0;
   if (fn(d) === false) return;
   t.state = d; render();
   if (!t.ref) return;
   fastSend({ k: 's', d });
   // on the website the move is re-applied to the table as the database has it, so a call or move someone else
   // saved a moment ago is never written over; Claude's database has no transactions, so there it is saved as is
-  if (t.ref.tx) t.q = t.q.then(() => t.ref.tx(fn)).then(saved => {
-    if (table !== t) return;
-    if (saved) { if (t.state && (saved.n || 0) >= (t.state.n || 0)) { t.state = saved; render(); } return; }
-    // someone else moved first and this move no longer applies: take the table as it really is
-    return t.ref.get().then(snap => { if (table === t && snap.exists) { t.state = snap.data(); render(); } });
-  }).catch(writeErr);
+  if (t.ref.tx) queueSave(t, () => sendMove(t, base, fn));
   else t.q = t.q.then(() => t.ref.set(d)).catch(writeErr);
+}
+// Every move is sent until the table has it. A weak signal can lose a request or leave it hanging, and before this a
+// lost move showed as played on this phone while everyone else went on waiting for it.
+const inTime = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(Object.assign(new Error('no answer'), { code: 'slow' })), ms))]);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+let lagN = 0;
+function lagNote(d) { if (STATS && STATS.log && lagN++ < 12) try { STATS.log('lag', d); } catch (e) { /* only for the dashboard */ } }
+function queueSave(t, job) { t.saving = (t.saving || 0) + 1; t.saves = (t.saves || 0) + 1; t.q = t.q.then(job).catch(writeErr).then(() => { t.saving--; }); }
+async function sendMove(t, base, fn) {
+  const t0 = performance.now(); let why = '';
+  for (let k = 0; k < 7 && table === t; k++) {
+    try {
+      // a second try only counts if the table hasn't moved since: the first one may have arrived after all
+      const saved = await inTime(t.ref.tx(k ? d => ((d.n || 0) !== base ? false : fn(d)) : fn), k ? 6000 : 4000);
+      const ms = Math.round(performance.now() - t0); if (k || ms > 2500) lagNote({ what: 'save', ms, tries: k + 1, why });
+      if (table !== t) return;
+      if (saved) { if (t.state && (saved.n || 0) >= (t.state.n || 0)) { t.state = keepNotes(saved, t.state); render(); } return; }
+      // someone else moved first, or this move had already arrived: take the table as it really is
+      const snap = await (t.ref.fetch || t.ref.get)(); if (table === t && snap.exists) { t.state = keepNotes(snap.data(), t.state); render(); }
+      return;
+    } catch (e) {
+      why = String(e.code || e.message || 'error').slice(0, 40); if (/permission/i.test(why)) break;
+      if (k === 1) toast('Weak connection. Sending your move again…');
+      await pause([150, 400, 900, 1500, 2500, 4000, 0][k]);
+    }
+  }
+  if (table !== t) return;
+  lagNote({ what: 'lost', ms: Math.round(performance.now() - t0), why });
+  if (/exhausted/.test(why)) { toast('Online tables have reached today’s limit. Please try again tomorrow.'); return; }
+  const snap = await (t.ref.fetch || t.ref.get)(); if (table === t && snap.exists) { t.state = snap.data(); render(); toast('That move didn’t go through. Please play it again.'); }
+}
+// an answer to a call, a seat, a Charleston note: sent the quick way first, then the sure way if that gets no answer
+async function sendFields(t, base, o) {
+  try { await inTime(t.ref.update(o), 2500); return; }
+  catch (e) { if (!t.ref.tx || /permission/i.test(e.code || '')) throw e; lagNote({ what: 'answer', why: String(e.code || '').slice(0, 40) }); }
+  await sendMove(t, base, d => { if ((d.n || 0) !== base) return false; merge(d, clone(o)); });
 }
 // merge a few fields (taking a seat, answering a call) so players never overwrite each other
 function patch(o) {
@@ -173,7 +220,7 @@ function patch(o) {
   if (!t || !t.state) return;
   const base = t.state.n || 0, d = clone(t.state); merge(d, o);
   t.state = d; render();
-  if (t.ref) { fastSend({ k: 'p', n: base, o }); t.q = t.q.then(() => t.ref.update(o)).catch(writeErr); }
+  if (t.ref) { fastSend({ k: 'p', n: base, o }); if (t.ref.tx) queueSave(t, () => sendFields(t, base, o)); else t.q = t.q.then(() => t.ref.update(o)).catch(writeErr); }
 }
 
 // ---------- the fast lane: inside Claude, every move also goes straight to the others at the table ----------
@@ -234,6 +281,8 @@ const nameOf = (st, s) => { const p = st.seats[s]; return p ? p.name || (p.bot ?
 
 // ---------- rendering ----------
 let actSig = '', resSig = '', lobbySig = '';
+// one part of the screen failing must never keep your turn or your calls from showing; the error is still reported
+const safely = f => { try { f(); } catch (e) { setTimeout(() => { throw e; }); } };
 function render() {
   const st = table && table.state;
   if (STATS) try { STATS.watchTable(st, { code: st ? curCode() : '', host: st ? isHost(st) : false, me: st ? mySeat(st) : -1 }); } catch (e) { /* stats never break the game */ }
@@ -262,11 +311,11 @@ function render() {
   if (sel != null && !(me >= 0 && st.hands[me].includes(sel))) sel = null;
   if (me >= 0) syncOrder(st.hands[me]); else myOrder = [];
   if (st.phase !== 'charleston') chSel = []; else chSel = chSel.filter(id => me >= 0 && st.hands[me].includes(id));
-  if (stage) { stage.setFlat(view2d); stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder, view2d), me >= 0 && st.phase !== 'over' ? st.hands[me] : []); }
+  if (stage) safely(() => { stage.setFlat(view2d); stage.show(sc.layoutState(st, view, st.phase === 'charleston' ? chSel : sel, me < 0, myOrder, view2d), me >= 0 && st.phase !== 'over' ? st.hands[me] : []); });
   if (st.call && (st.call.type === 'win' || st.call.type === 'draw') && st.call.n !== lastCall && st.phase === 'over') { const hold = st.call.type === 'win' ? WIN_TOUR : DRAW_HOLD; tourUntil = performance.now() + hold; setTimeout(render, hold + 50); }
   syncRotate(st); maybeTut(st, me);
   if (!$('log').hidden && logTab === 'scores') renderScores();
-  avSync(st, me); renderWho(st, view, me); renderCoach(st, me); renderDock(me); renderActions(st, me); renderRack(st, me); renderResult(st, me); renderReview(st, me); renderChance(st, me);
+  for (const part of [() => avSync(st, me), () => renderWho(st, view, me), () => renderCoach(st, me), () => renderDock(me), () => renderActions(st, me), () => renderRack(st, me), () => renderResult(st, me), () => renderReview(st, me), () => renderChance(st, me)]) safely(part);
   if (cardOpen && cardSig && !cardSig.startsWith(st.n + '|') && !(me >= 0 && G.claimOptions(st, me))) closeCard();
   renderCard(st);
   syncPlayView();
@@ -299,7 +348,7 @@ function sortHand() { myOrder = []; render(); }
 
 // The discard card: the last discarded tile shown large. While you may claim it, it opens by itself
 // with the calls you can make; tap the tile on the table (or the middle of the table, or press L) to open it any time.
-let cardOpen = false, cardAuto = -1, cardSig = '', cardTimer = 0, cardManual = false, cardShownAt = 0, cardClaimable = false;
+let cardOpen = false, cardSig = '', cardTimer = 0, cardManual = false, cardShownAt = 0, cardClaimable = false;
 function openCard() {
   const st = table && table.state;
   if (!st || st.phase === 'lobby' || !st.last) { toast('Nothing has been discarded yet.'); return; }
@@ -332,7 +381,8 @@ function renderCard(st) {
   //     and it closes the moment you answer or the chance passes; it never shows a "waiting" state
   //  2. a quick look you asked for (tap the last discard or the middle of the table): it closes by itself after 4 s
   const claimable = !!o && !answered && st.phase === 'claim';
-  if (claimable && cardAuto !== st.n) { cardAuto = st.n; cardOpen = true; cardManual = false; }
+  // while the call is yours to answer the card is always up: nothing but your answer, or the chance passing, closes it
+  if (claimable) { cardOpen = true; cardManual = false; }
   if (!claimable && cardOpen && !cardManual) { closeCard(); return; }
   if (!cardOpen) { card.hidden = true; return; }
   const sig = [st.n, st.phase, me, claimable, cardManual].join('|');
@@ -369,7 +419,7 @@ function renderCard(st) {
   }
   if (!claimable) cardTake = null;
   card.replaceChildren(...kids);
-  card.classList.toggle('takes', !!cardTake);
+  card.classList.toggle('takes', !!cardTake); card.classList.toggle('mine', claimable);
   card.setAttribute('role', cardTake ? 'button' : 'dialog');
   card.hidden = false; cardShownAt = Date.now(); cardClaimable = claimable;
 }
@@ -550,7 +600,7 @@ function renderActions(st, me) {
       }
       if (!bar) out.push(btn('Pass', '', call('pass')));
       out.push(h('span', { className: 't', id: 'count', textContent: '' }));
-    } else msg('Waiting for calls…');
+    } else { msg('Waiting for calls…'); out.push(h('span', { className: 't', id: 'count3', textContent: '' })); }
   }
   // words (whose turn, who we're waiting for, the call timer) go to the top bar; buttons stay at the bottom
   const words = out.filter(e => e.tagName === 'SPAN'), btns = out.filter(e => e.tagName !== 'SPAN');
@@ -955,7 +1005,7 @@ function callAlert(st) {
   let kind = '', key = '';
   if (st.phase === 'claim' && st.elig && st.elig[me] && !(st.claims && st.claims[me] && st.claims[me].n === st.n)) {
     const o = G.claimOptions(st, me);
-    if (o && (o.win || o.pung || o.kong || o.quint || (o.chows && o.chows.length))) { kind = o.win ? 'win' : 'call'; key = 'c' + st.handNo + '.' + st.n; }
+    if (o && (o.win || o.pung || o.kong || o.quint || (o.sets && o.sets.length) || (o.chows && o.chows.length))) { kind = o.win ? 'win' : 'call'; key = 'c' + st.handNo + '.' + st.n; }
   } else if (st.phase === 'play' && st.turn === me) {
     const o = G.selfOptions(st, me);
     if (o && o.win) { kind = 'win'; key = 'w' + st.handNo + '.' + st.n; }
@@ -1589,16 +1639,13 @@ function drive() {
   } else {
     const humans = Object.keys(st.elig || {}).filter(s => st.seats[s] && !st.seats[s].bot);
     const answered = s => st.claims && st.claims[s] && st.claims[s].n === st.n;
-    // Mahjong beats every other call, so once someone has called it, only players who could also win this tile
-    // are worth waiting for; nobody waits out the clock for a Pung that can't happen
-    const winCalled = humans.some(s => answered(s) && st.claims[s].type === 'win');
-    const allIn = humans.every(answered) || (winCalled && humans.every(s => answered(s) || !(G.claimOptions(st, +s) || {}).win));
+    const allIn = humans.every(answered) || G.callsIn(st);
     const wait = humans.length ? G.claimMs(st) : 900;
     if ((host && calm && ((allIn && el > (humans.length ? 350 : 900)) || el > wait + 500)) || (!host && me >= 0 && ((allIn && el > 1500) || el > wait + 2000))) {
       const n = st.n; commit(d => (d.n !== n ? false : G.resolveClaims(d, G.botClaim)));
     }
     const left = Math.max(0, Math.ceil((G.claimMs(st) - el) / 1000)) + ' s';
-    for (const id of ['count', 'count2']) { const c = $(id); if (c) c.textContent = left; }
+    for (const id of ['count', 'count2', 'count3']) { const c = $(id); if (c) c.textContent = left; }
   }
 }
 setInterval(drive, 150);   // checked often so the wait for tiles to land adds almost nothing to the pace
@@ -1648,7 +1695,7 @@ if (stage) {
   stage.onDrop = () => render();
   stage.onCenter = (id, centre) => {
     const st = table && table.state;
-    if (st && st.last && (centre || id === st.last.tile)) { if (cardOpen) closeCard(); else openCard(); }
+    if (st && st.last && (centre || id === st.last.tile)) { if (cardOpen && cardClaimable && !$('lastCard').hidden) return; if (cardOpen) closeCard(); else openCard(); }
   };
   let focusHinted = false;
   stage.onFocus = on => { if (on && !focusHinted) { focusHinted = true; toast('Drag to look around. Double-tap bare felt to return to your hand.'); } };
@@ -1681,7 +1728,7 @@ window.addEventListener('keydown', e => {
   const me = mySeat(st);
   if (me < 0) return;
   if (e.key === 'Escape' && stage && stage.focused) { stage.unfocus(); return; }
-  if (e.key === 'l' || e.key === 'L') { if (cardOpen) closeCard(); else openCard(); return; }
+  if (e.key === 'l' || e.key === 'L') { if (cardOpen && cardClaimable && !$('lastCard').hidden) return; if (cardOpen) closeCard(); else openCard(); return; }
   if ((e.key === 'z' || e.key === 'Z') && stage) { stage.setZoom(stage.zoomT > 0.5 ? 0 : 1); return; }
   const hand = myOrder.length === st.hands[me].length ? myOrder : [...st.hands[me]].sort((a, b) => G.kindOf(a) - G.kindOf(b) || a - b);
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -1885,7 +1932,7 @@ if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
     try {
       const { startFirebase } = await import('./net-firebase.js');
       const fb = await startFirebase(cfg);
-      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; sendNote = d => fb.log('feedback', d); sendPiece = fb.piece;
+      db = fb.db; uid = fb.uid; canWrite = true; NET = 'firebase'; revive = fb.revive; sendNote = d => fb.log('feedback', d); sendPiece = fb.piece;
       import('./stats.js').then(S => { STATS = S; S.startStats(fb, { uid, room: store.get('env') || 'cafe' }); }).catch(() => {});
     } catch (e) { $('netNote').textContent = 'Couldn’t reach online tables just now. Practice works, and you can reload to try again.'; return; }
     // an account the studio has blocked keeps practice games but not online tables

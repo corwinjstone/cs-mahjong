@@ -31,6 +31,22 @@ export async function startFirebase(config) {
     }
     return out;
   };
+  // Reads a document over a plain web request. The live feed, and every ordinary read, share one long-lived connection;
+  // when a phone's connection stalls, they all stall with it. This doesn't use that connection, and gives up after 6 s.
+  const plain = v => 'nullValue' in v ? null : 'integerValue' in v ? Number(v.integerValue) : 'arrayValue' in v ? (v.arrayValue.values || []).map(plain)
+    : 'mapValue' in v ? fields(v.mapValue.fields) : Object.values(v)[0];
+  const fields = f => Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, plain(v)]));
+  const direct = async path => {
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 6000);
+    try {
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${config.projectId}/databases/(default)/documents/${path}`,
+        { headers: { Authorization: 'Bearer ' + await cred.user.getIdToken() }, cache: 'no-store', signal: stop.signal });
+      if (r.status === 404) return { exists: false, metadata: { fromCache: false }, data: () => undefined };
+      if (!r.ok) throw Object.assign(new Error('read failed: ' + r.status), { code: r.status === 429 ? 'resource-exhausted' : 'http-' + r.status });
+      const d = fields((await r.json()).fields); return { exists: true, metadata: { fromCache: false }, data: () => d };
+    } finally { clearTimeout(late); }
+  };
+  const soon = (p, ms) => Promise.race([p, new Promise((ok, no) => setTimeout(() => no(Object.assign(new Error('no answer'), { code: 'slow' })), ms))]);
   const wrap = s => ({ exists: s.exists(), metadata: { fromCache: s.metadata.fromCache }, data: () => s.data() });
 
   const db = {
@@ -41,8 +57,8 @@ export async function startFirebase(config) {
         set: d => fs.setDoc(ref, clean(d)),
         update: o => fs.updateDoc(ref, flatten(o)),
         get: async () => wrap(await fs.getDoc(ref)),
-        // straight from the server, skipping the local copy: used to catch up when the live feed has gone quiet
-        fetch: async () => wrap(await fs.getDocFromServer(ref)),
+        // straight from the server, past a stalled connection: used to catch up when the live feed has gone quiet
+        fetch: () => direct(path).catch(async () => wrap(await soon(fs.getDocFromServer(ref), 5000))),
         // apply a move to the table as the database has it right now, so two moves made at once never erase each other;
         // fn edits a copy and returns false to make no change. Resolves the table as saved, or null.
         tx: fn => fs.runTransaction(store, async tx => {
@@ -68,5 +84,7 @@ export async function startFirebase(config) {
   const drop = path => fs.deleteDoc(fs.doc(store, path));
   // one piece of a picture or video (attach.js)
   const piece = (path, d, bytes) => fs.setDoc(fs.doc(store, path), { ...d, data: fs.Bytes.fromUint8Array(bytes), at: fs.serverTimestamp() });
-  return { db, uid, log, put, drop, piece };
+  // drops a stalled live connection and opens a new one
+  const revive = async () => { try { await soon(fs.disableNetwork(store), 3000); } catch (e) { /* open it again anyway */ } await fs.enableNetwork(store); };
+  return { db, uid, revive, log, put, drop, piece };
 }
