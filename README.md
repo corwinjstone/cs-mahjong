@@ -39,7 +39,7 @@ One-time setup in Firebase (`cs-mahjong`):
 1. **Authentication → Sign-in method**: turn on **Google**.
 2. Sign in at `/admin/`. It shows the exact Firestore rules for your account, with a Copy button. Paste them into **Firestore → Rules** next to the existing table rules, and Publish.
 
-Until then the game's statistics are refused quietly and nothing changes for players. **Preview with sample data** shows the dashboard with made-up numbers.
+Until then the game's statistics are refused quietly and nothing changes for players. To try the dashboard with made-up numbers, run the built site on your own computer and open `/admin/?demo`; the live site has no sample data.
 
 ### Customers and staff
 **Customers** shows each subscriber's name, email, game names, plan, card brand and last four digits, payment history with receipts, devices, recent errors, notes and every staff action. **Staff** (admins only) adds people by Google email as an Admin or an Agent.
@@ -52,7 +52,7 @@ Until then the game's statistics are refused quietly and nothing changes for pla
 | Refund a payment | | ✓ |
 | Add or remove staff, see the full staff log | | ✓ |
 
-Card numbers are never stored: Stripe keeps the card. Customer records hold only what's listed above plus Stripe's customer reference. Plans, cards and payments are written only by the billing server (to come with Stripe), so staff can't change them by hand. Until then, free months, cancellations and refunds stay switched off on real data; refunds, cancellations and free months work in **Preview with sample data**.
+Card numbers are never stored: Stripe keeps the card. Customer records hold only what's listed above plus Stripe's customer reference. Plans, cards and payments are written only by the billing server (to come with Stripe), so staff can't change them by hand. Until then, free months, cancellations and refunds stay switched off on real data; refunds, cancellations and free months work with the made-up data of `/admin/?demo` on your own computer.
 
 ### Inbox
 Messages from the website's **Contact us** page (`contact.html`: name, email, phone if given, subject and a message of up to 2,000 characters) arrive under **Inbox** in the dashboard, laid out like a mail app: folders and search on top, the list on the left and the message on the right. The inbox is shared, so read, starred, archived and trashed are the same for everyone; only admins can delete a message for good. New messages appear by themselves while the Studio is open, with a count on the tab and, if allowed, a browser notification. **Reply** and **Forward** keep a copy, then open Gmail as mahjong.at.jadetable@gmail.com with everything filled in.
