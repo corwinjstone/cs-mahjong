@@ -1457,8 +1457,8 @@ function renderCoach(st, me) {
   const nm = ids => and(ids.map(id => G.kindName(G.kindOf(id))));
   let nudge = '';
   if (dead) nudge = 'Your shown sets can’t win together. Play it safe.';
-  else if (passing) { sug = AMH.suggest(hand, melds, 3); nudge = 'Pass the glowing tiles: ' + nm(sug) + '.'; }
-  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); nudge = 'Throw the glowing ' + nm(sug) + '.'; }
+  else if (passing) { sug = AMH.suggest(hand, melds, 3); nudge = 'Pass ' + nm(sug) + '.'; }
+  else if (myTurn && p.need) { sug = AMH.suggest(hand, melds, 1); nudge = 'Throw ' + nm(sug) + '.'; }
   else if (myTurn) nudge = 'You have it. Press Mahjong!';
   else {
     const need = new Map(); for (const gr of p.groups) for (const sl of gr.slots) if (sl.id == null) need.set(gr.k, (need.get(gr.k) || 0) + 1);
