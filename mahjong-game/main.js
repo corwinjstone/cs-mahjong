@@ -360,7 +360,7 @@ function renderCard(st) {
     // the only Chow); with a choice of Chows only, the buttons decide
     const best = o.win ? ['win', 'Mahjong'] : o.quint ? ['quint', 'Quint'] : o.kong ? ['kong', 'Kong'] : o.pung ? ['pung', 'Pung'] : o.chows.length === 1 ? ['chow', 'Chow'] : o.sets && o.sets.length === 1 ? [o.sets[0].type, setWord(st, o.sets[0].type)] : null;
     cardTake = best ? call(best[0], best[0] === 'win' ? undefined : best[0] === 'chow' && !o.sets ? o.chows[0] : o.sets ? heldOf(o.sets[0]) : undefined) : null;
-    kids.push(row, h('div', { className: 'by' }, best ? 'Tap the tile to take it for ' + (best[0] === 'win' ? '' : 'a ') + best[1] + ' · ' : '', 'Time to call: ', h('span', { className: 't', id: 'count2', textContent: '' })));
+    kids.push(row, h('div', { className: 'by' }, best ? 'Tap the tile to take it for ' + (best[0] === 'win' || best[0] === 'news' ? '' : 'a ') + best[1] + ' · ' : '', 'Time to call: ', h('span', { className: 't', id: 'count2', textContent: '' })));
   } else {
     if (me >= 0 && st.phase !== 'over' && !answered) kids.push(h('div', { className: 'why', textContent: whyNot(st, me) }));
     cardTimer = setTimeout(closeCard, 4000);
@@ -410,7 +410,7 @@ function renderChance(st, me) {
   if (lays.length && !o.win) {
     const l = lays[0], w = setWord(st, l.type);
     kids = [h('div', { className: 'layset' }, ...l.tiles.map(id => faceCanvas(G.kindOf(id)))),
-      h('div', { className: 'nm', textContent: 'You can lay a ' + w }),
+      h('div', { className: 'nm', textContent: 'You can lay ' + (l.type === 'news' ? '' : 'a ') + w }),
       h('div', { className: 'by', textContent: (l.mi != null ? 'Add to the set you’ve shown' : 'Lay it face up') + ' and draw ' + (l.type === 'quint' && l.mi == null ? 'two extra tiles.' : 'an extra tile.') })];
   } else if (o.win || o.kongs.length) {
     const tile = st.drawn != null ? st.drawn : st.hands[me][st.hands[me].length - 1];
@@ -427,7 +427,7 @@ function renderChance(st, me) {
   const row = h('div', { className: 'calls' });
   if (o.win) row.append(btn('Mahjong!', 'hot', () => { done(); commit(d => G.selfWin(d, me)); }));
   for (const k of o.kongs) row.append(btn('Kong ' + G.kindName(k), 'go', () => { done(); commit(d => G.selfKong(d, me, k)); }));
-  if (!o.win) for (const l of lays.slice(0, 3)) row.append(btn('Lay ' + setWord(st, l.type).replace('Run of four', 'Run') + ' ' + l.text, 'go', layIt(l)));
+  if (!o.win) for (const l of lays.slice(0, 3)) row.append(btn(('Lay ' + setWord(st, l.type).replace('Run of four', 'Run') + ' ' + l.text).trim(), 'go', layIt(l)));
   if (!o.win) for (const w of swaps) row.append(btn('Take joker' + (swaps.length > 1 ? ' from ' + (w.owner === me ? 'you' : nameOf(st, w.owner)) : ''), 'go', takeJoker(w)));
   row.append(btn('Keep playing', '', () => { if (rummy) { lays.forEach(l => chanceNo.add(layKey(l))); swaps.forEach(w => chanceNo.add(swapKey(w))); } done(); el.hidden = true; chanceSig = ''; syncPlayView(); }));
   // tapping the card (not Keep playing) takes the obvious choice: Mahjong, the only Kong, or the first joker swap
@@ -480,7 +480,7 @@ function renderWho(st, view, me) {
 function btn(label, cls, fn, disabled) {
   // the kind follows what the button does (see "Buttons" in index.html): plays and calls wear the framed plaque, Mahjong glows,
   // confirms are mint, everything quieter is outlined
-  const main = cls === 'play' || /^(Mahjong|Kong|Pung|Pong|Quint|Chow|Run|Lay |Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
+  const main = cls === 'play' || /^(Mahjong|Kong|Pung|Pong|Quint|N-E-W-S|Chow|Run|Lay |Take joker|Discard|Pass 3 |Second Charleston)/.test(label);
   const kind = main ? 'b-main' + (/^Mahjong/.test(label) ? ' b-win' : '') : cls === 'go' ? 'b-conf' : 'b-sec';
   const b = h('button', { textContent: label, className: kind, disabled: !!disabled });
   b.addEventListener('click', fn);
@@ -489,12 +489,12 @@ function btn(label, cls, fn, disabled) {
 // Rummy Rules: one button for each kind of set a tile can make. When a kind can be made more than one way, its button
 // opens the choices in place, with Back. `pick` is called with the chosen set.
 function setButtons(row, sets, pick, tail = [], wild = false) {
-  const kinds = [['Quint', s => s.type === 'quint'], ['Kong', s => s.type === 'kong'], ['Pong', s => s.type === 'pung'], ['Run', s => s.type === 'run4' || s.type === 'chow']];
+  const kinds = [['Quint', s => s.type === 'quint'], ['Kong', s => s.type === 'kong'], ['Pong', s => s.type === 'pung'], ['N-E-W-S', s => s.type === 'news'], ['Run', s => s.type === 'run4' || s.type === 'chow']];
   const all = [];
   for (const [word, is] of kinds) {
     const some = sets.filter(is); if (!some.length) continue;
     // the called tile is on show, so its name is left out; a called joker can be several things, so then it's spelled out
-    const short = s => (wild ? s.text : s.text.replace(/ \w+$/, '')), name = s => (!wild && word !== 'Run' ? word : word + ' ' + short(s));
+    const short = s => (wild ? s.text : s.text.replace(/ \w+$/, '')), name = s => ((!wild && word !== 'Run') || !s.text ? word : word + ' ' + short(s));
     if (some.length === 1) { all.push(btn(name(some[0]), 'go', () => pick(some[0]))); continue; }
     all.push(btn(word + ' · ' + some.length + ' ways', 'go', () => { row.classList.add('many'); row.replaceChildren(...some.map(s => btn(short(s), 'play', () => pick(s))), btn('Back', '', () => { row.classList.remove('many'); row.replaceChildren(...lead, ...all, ...tail); })); row.querySelector('button').focus({ preventScroll: true }); }));
   }
@@ -503,7 +503,7 @@ function setButtons(row, sets, pick, tail = [], wild = false) {
   return all;
 }
 function layBar(st, me, lays) {
-  const row = h('div', { className: 'setbar' }), lay = s => commit(d => G.laySet(d, me, s.type, s.use, s.mi ?? null)), word = s => 'Lay ' + setWord(st, s.type).replace('Run of four', 'Run') + ' ' + s.text;
+  const row = h('div', { className: 'setbar' }), lay = s => commit(d => G.laySet(d, me, s.type, s.use, s.mi ?? null)), word = s => ('Lay ' + setWord(st, s.type).replace('Run of four', 'Run') + ' ' + s.text).trim();
   if (lays.length <= 2) row.append(...lays.map(s => btn(word(s), 'go', () => lay(s))));
   else { const first = btn('Lay a set · ' + lays.length + ' ways', 'go', () => row.replaceChildren(...lays.map(s => btn(word(s), 'go', () => lay(s))), btn('Back', '', () => row.replaceChildren(first)))); row.append(first); }
   return row;
@@ -1009,7 +1009,7 @@ function tileRow(groups, hi) {
 }
 var MELD_TAG = { pung: 'Pung', kong: 'Kong', quint: 'Quint', ckong: 'Concealed kong', chow: 'Chow' };
 // Rummy Rules uses its own words for the same sets
-var RUMMY_TAG = { pung: 'Pong', kong: 'Kong', quint: 'Quint', chow: 'Run', run4: 'Run of four' };
+var RUMMY_TAG = { pung: 'Pong', kong: 'Kong', quint: 'Quint', chow: 'Run', run4: 'Run of four', news: 'N-E-W-S' };
 const setWord = (st, type) => (G.isRummy(st) ? RUMMY_TAG : MELD_TAG)[type];
 const setFrom = (st, m) => (m.type === 'ckong' ? 'Concealed, from their own hand' : m.hid ? 'Laid down from their own hand' : m.from != null ? 'Called from ' + nameOf(st, m.from) + '’s discard' : 'Added to their Pung');
 var pipTimer = 0, tourUntil = 0, resWait = 0;

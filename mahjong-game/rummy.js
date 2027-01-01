@@ -6,11 +6,12 @@
 //  • Flowers are ordinary tiles: they stay in the hand, any flower matches any other, and they make sets and pairs.
 //  • Anyone may call a discard for any set it completes, a run included, not only the player before the next turn.
 //  • Sets: a run of 3 or 4 in one suit, a Pong (3 alike), a Kong (4) or a Quint (5).
+//  • N-E-W-S, one of each wind, is a set of four as well. It may hold one joker, like a run.
 //  • A set of 4 draws one extra tile and a set of 5 draws two, so a hand always comes out at four sets and a pair.
-//  • Jokers fill any set, at most one in a run, never the pair, and every set holds at least one real tile.
+//  • Jokers fill any set, at most one in a run or N-E-W-S, never the pair, and every set holds at least one real tile.
 //    A discarded joker can be called too, and stands for whatever the caller needs.
 //  • On your turn you may take a joker from any set on the table by giving the real tile it stands for.
-//  • Scored like Classic (each fan doubles the points), with fan for Quints and for winning without jokers.
+//  • Scored like Classic (each fan doubles the points), with fan for Quints, for N-E-W-S and for winning without jokers.
 import { WINDS, kindOf, kindName, nextSeat, windOf } from './game.js';
 
 export const isJoker = id => id >= 144;
@@ -23,7 +24,8 @@ const suited = k => k < 27;
 export const nameOfKind = k => (k === F ? 'Flower' : kindName(k));
 // sets on the table: { type, tiles, as, from, hid }. `as` is the kind each tile stands for, so a joker always has a
 // meaning; `hid` marks a set laid down from the player's own hand.
-const SIZE = { chow: 3, run4: 4, pung: 3, kong: 4, quint: 5 };
+const NEWS = [30, 27, 29, 28];   // the kinds of North, East, West and South, in the order the set lies
+const SIZE = { chow: 3, run4: 4, news: 4, pung: 3, kong: 4, quint: 5 };
 const extra = type => SIZE[type] - 3;
 const isRun = type => type === 'chow' || type === 'run4';
 
@@ -84,6 +86,11 @@ export function away(c, sets) {
       if (r <= 7 && c[i + 1]) { c[i]--; c[i + 1]--; go(i, m, t + 1, pair); c[i]++; c[i + 1]++; }
       if (r <= 6 && c[i + 2]) { c[i]--; c[i + 2]--; go(i, m, t + 1, pair); c[i]++; c[i + 2]++; }
     }
+    if ((i === 27 || i === 28) && m + t < sets) {                  // N-E-W-S: all four winds, or three of them waiting for one
+      const w = [27, 28, 29, 30].filter(k => k >= i && c[k]), take = (ks, a, b) => { for (const k of ks) c[k]--; go(i, a, b, pair); for (const k of ks) c[k]++; };
+      if (w.length === 4) { take(w, m + 1, t); for (const d of [28, 29, 30]) take(w.filter(k => k !== d), m, t + 1); }
+      else if (w.length === 3) take(w, m, t + 1);
+    }
     const n = c[i]; c[i] = 0; go(i + 1, m, t, pair); c[i] = n;     // the rest of this kind is loose
   };
   go(0, 0, 0, false);
@@ -126,7 +133,7 @@ function advance(st, s) { st.turn = s; st.phase = 'play'; st.claims = {}; st.eli
 // ---------------------------------------------------------------- the sets a player can make
 // Each choice is { type, use, as, text }: `use` is what leaves the hand, in the order the set will lie, with null
 // where the called tile goes; `as` is the kind each place stands for.
-const ORDER = ['quint', 'kong', 'pung', 'run4', 'chow'];
+const ORDER = ['quint', 'kong', 'pung', 'news', 'run4', 'chow'];
 const runText = (ks, tiles) => ks.map((k, i) => (isJoker(tiles[i]) ? 'J' : (k % 9) + 1)).join('-') + ' ' + ['Dots', 'Bams', 'Craks'][(ks[0] / 9) | 0];
 function alike(hand, k, n, called) {
   // n of kind k, real tiles first, then jokers; the called tile (if any) is one of them
@@ -155,6 +162,14 @@ function runs(hand, called, L) {
   const few = (real.length ? real : out).filter(x => { const key = held(x.use).sort((a, b) => a - b).join(); if (seen.has(key)) return false; seen.add(key); return true; });
   return few.map(x => ({ type: L === 3 ? 'chow' : 'run4', use: x.use, as: x.ks, joker: !!x.joker, text: runText(x.ks, x.use.map(id => (id == null ? called : id))) }));
 }
+// one of each wind, with at most one joker; a called joker stands for the wind that is missing
+function news(hand, called) {
+  const jk = hand.find(isJoker), ck = called == null ? null : rk(called), wild = ck === J;
+  if (ck != null && !wild && !NEWS.includes(ck)) return null;
+  const have = NEWS.map(k => (k === ck ? null : hand.find(id => rk(id) === k))), gap = have.filter(id => id === undefined).length;
+  if (wild ? gap !== 1 : gap > 1 || (gap && jk == null)) return null;
+  return { type: 'news', use: have.map(id => (id !== undefined ? id : wild ? null : jk)), as: [...NEWS], joker: gap > 0 && !wild, text: '' };
+}
 const held = use => use.filter(id => id != null), noJokers = use => !use.some(id => id != null && isJoker(id));
 
 export function claimOptions(st, s) {
@@ -166,6 +181,7 @@ export function claimOptions(st, s) {
     for (const n of [5, 4, 3]) if (left >= n - 3) for (const k of kinds) {
       const o = alike(hand, k, n, t); if (o) sets.push(o);
     }
+    const nw = left ? news(hand, t) : null; if (nw) sets.push(nw);
     for (const L of [4, 3]) if (left >= L - 3) sets.push(...runs(hand, t, L).sort((a, b) => a.joker - b.joker));
   }
   // `pung`, `kong`, `quint` and `chows` are what Classic and American report; here every choice is in `sets`
@@ -177,7 +193,7 @@ export function claimOptions(st, s) {
 function laysFor(st, s) {
   const hand = st.hands[s], out = [], left = st.wall.length, c = countsR(hand);
   (st.melds[s] || []).forEach((m, mi) => {
-    if (SIZE[m.type] >= 5 || m.type === 'run4' || !left) return;
+    if (SIZE[m.type] >= 5 || m.type === 'run4' || m.type === 'news' || !left) return;
     if (isRun(m.type)) {
       const a = m.as[0], jok = m.tiles.some(isJoker), ends = [];
       if (a % 9 > 0) ends.push([a - 1, 0]);
@@ -197,6 +213,7 @@ function laysFor(st, s) {
       if (left < n - 3 || c[k] < n - 1 || c[k] + c[J] < n) continue;
       const o = alike(hand, k, n); if (o) out.push({ ...o, tiles: o.use, quiet: n === 4 && !noJokers(o.use) });
     }
+    const nw = left ? news(hand, null) : null; if (nw) out.push({ ...nw, tiles: nw.use, quiet: nw.joker });
     if (left) for (const o of runs(hand, null, 4)) out.push({ ...o, tiles: o.use, quiet: o.joker });
   }
   return out;
@@ -255,9 +272,9 @@ export function selfWin(st, s) {
   const o = selfOptions(st, s); if (!o || !o.win) return false;
   finish(st, s, true, -1); return true;
 }
-// which call wins when several players want the tile: Mahjong, Quint, Kong, Pong, then runs (four before three).
+// which call wins when several players want the tile: Mahjong, Quint, Kong, Pong, N-E-W-S, then runs (four before three).
 // Equal calls go to whoever is next in turn.
-const RANK = { win: 6, quint: 5, kong: 4, pung: 3, run4: 2, chow: 1 };
+const RANK = { win: 7, quint: 6, kong: 5, pung: 4, news: 3, run4: 2, chow: 1 };
 export function resolveClaims(st, decide) {
   if (st.phase !== 'claim') return false;
   const d = st.last.seat, tile = st.last.tile;
@@ -288,16 +305,17 @@ export function resolveClaims(st, decide) {
 function fanOf(st, s, self, split) {
   const melds = st.melds[s], items = [], add = (label, fan) => items.push({ label, fan });
   const tiles = [...st.hands[s], ...melds.flatMap(m => m.tiles)];
-  const sets = [...split.sets.map(([k, run]) => ({ k, run: !!run, n: 3 })), ...melds.map(m => ({ k: m.as[0], run: isRun(m.type), n: SIZE[m.type] }))];
-  const kinds = [...sets.map(x => x.k), split.pair], alikeOf = k => sets.some(x => !x.run && x.k === k);
+  const sets = [...split.sets.map(([k, run]) => ({ k, run: !!run, n: 3 })), ...melds.map(m => ({ k: m.as[0], run: isRun(m.type), news: m.type === 'news', n: SIZE[m.type] }))];
+  const kinds = [...sets.map(x => x.k), split.pair], alikeOf = k => sets.some(x => !x.run && !x.news && x.k === k);
   if (self) add('Self-drawn', 1);
   if (!self && melds.every(m => m.hid)) add('Concealed hand', 1);
   const suits = new Set(kinds.filter(suited).map(k => (k / 9) | 0));
   if (!suits.size) add('No number tiles', 10);
   else if (suits.size === 1) { if (kinds.every(suited)) add('Full flush', 7); else add('Half flush', 3); }
-  if (sets.every(x => !x.run)) add('All Pongs', 3);
+  if (sets.every(x => !x.run && !x.news)) add('All Pongs', 3);
   else if (sets.every(x => x.run)) add('All runs', 1);
   const q = sets.filter(x => x.n === 5).length; if (q) add(q > 1 ? q + ' Quints' : 'Quint', 2 * q);
+  const nw = sets.filter(x => x.news).length; if (nw) add(nw > 1 ? nw + ' N-E-W-S sets' : 'N-E-W-S', 2 * nw);
   ['Red', 'Green', 'White'].forEach((nm, i) => { if (alikeOf(31 + i)) add(nm + ' dragon set', 1); });
   const w = windOf(st, s); if (alikeOf(27 + w)) add(`Seat wind (${WINDS[w]})`, 1);
   if (alikeOf(F)) add('Flower set', 1);
