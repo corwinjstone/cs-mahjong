@@ -60,7 +60,7 @@ function recentChart(log) {
     svg.append(s('path', { d: `M${x},${T + ih}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${T + ih}Z`, fill: gm.won ? '#d8b76a' : C[3] }));
     const hit = s('rect', { x: L + i * slot, y: T, width: slot, height: ih, class: 'hit' });
     const who = gm.tier ? 'vs ' + PR.tierPlural(gm.tier) : 'with friends';
-    hit.addEventListener('pointermove', e => showTip(e, `<b>Game ${fmt(gm.n)}${gm.won ? ' · Win' : ''}</b>+${gm.mp} Mastery points<br>${esc((gm.v === 'american' ? 'American' : 'Classic') + ' · ' + who)}${gm.test ? '<br>Test game' : ''}`));
+    hit.addEventListener('pointermove', e => showTip(e, `<b>Game ${fmt(gm.n)}${gm.won ? ' · Win' : ''}</b>+${gm.mp} Mastery points<br>${esc((gm.v === 'american' ? 'American' : gm.v === 'rummy' ? 'Rummy Rules' : 'Classic') + ' · ' + who)}${gm.test ? '<br>Test game' : ''}`));
     hit.addEventListener('pointerleave', hideTip);
     svg.append(hit);
   });
