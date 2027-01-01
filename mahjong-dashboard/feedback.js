@@ -173,12 +173,13 @@ async function act(btn, fn) { btn.disabled = true; try { await fn(); btn.disable
 // Firebase hasn't been given the current rules yet: the owner copies them once. Only the owner is offered them,
 // because the rules name the owner's email.
 const setup = () => h('div', { className: 'grid' }, h('div', { className: 'card w12' }, rulesCard('One step to switch on feedback', 'Firebase needs the updated rules before players can send feedback and your team can read it.')));
-function rulesCard(title, why) {
+export function rulesCard(title, why, ctx = C, retry = () => initFeedback(C)) {
+  const C = ctx;
   const copy = button('Copy rules', () => navigator.clipboard.writeText(C.rules()).then(() => { copy.textContent = 'Copied'; }), 'primary');
   const link = h('a', { href: 'https://console.firebase.google.com/project/cs-mahjong/firestore/rules', target: '_blank', rel: 'noopener', textContent: 'Firestore rules for cs-mahjong', style: 'color:var(--gold)' });
   return h('div', { className: 'rulescard' }, [h('h3', { textContent: title }), h('p', { textContent: C.owner ? why : 'This isn’t switched on yet. Ask the owner to open this page and follow the steps.' }),
     C.owner ? h('ol', {}, [h('li', { textContent: 'Press Copy rules.' }), h('li', {}, ['Open the ', link, ', select everything in the box, and paste over it.']), h('li', { textContent: 'Press Publish, wait a few seconds, then come back and press Try again.' })]) : null,
-    h('div', { className: 'row' }, [C.owner ? copy : null, button('Try again', () => initFeedback(C))])]);
+    h('div', { className: 'row' }, [C.owner ? copy : null, button('Try again', retry)])]);
 }
 
 function sample() {

@@ -16,6 +16,7 @@ const esc = t => String(t ?? '');
 
 import * as CU from './customers.js';
 import * as FB from './feedback.js';
+import * as IN from './inbox.js';
 let fb = null, rangeDays = 7, demo = false, liveTimer = null, events = [], live = [];
 let role = 'admin', me = '', owner = '', view = 'stats';
 
@@ -110,6 +111,34 @@ match /feedback/{id} {
     allow delete: if isAdmin();
   }
 }
+// messages from the website's Contact us form: anyone can send one and only staff can read it. Staff can mark it read,
+// star it or move it, never change the sender's words; only admins can delete one for good
+match /messages/{id} {
+  allow create: if request.auth != null
+                && request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'subject', 'text', 'read', 'starred', 'folder', 'at'])
+                && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+                && request.resource.data.email is string && request.resource.data.email.size() <= 120
+                && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+                && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
+                && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 120
+                && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+                && request.resource.data.read == false && request.resource.data.starred == false && request.resource.data.folder == 'inbox'
+                && request.resource.data.at == request.time;
+  allow read: if isStaff();
+  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'starred', 'folder'])
+                && request.resource.data.read is bool && request.resource.data.starred is bool
+                && request.resource.data.folder in ['inbox', 'archive', 'trash'];
+  allow delete: if isAdmin();
+  match /log/{entry} {
+    allow read: if isStaff();
+    allow create: if isStaff() && request.resource.data.keys().hasOnly(['at', 'by', 'kind', 'text', 'to'])
+                  && request.resource.data.by == request.auth.token.email && request.resource.data.at == request.time
+                  && request.resource.data.kind in ['note', 'reply', 'forward']
+                  && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+                  && request.resource.data.to is string && request.resource.data.to.size() <= 120;
+    allow delete: if isAdmin();
+  }
+}
 // customers: plan, card brand + last four and payments are written only by the billing server
 match /customers/{uid} {
   allow get: if request.auth != null && request.auth.uid == uid;   // a player can see their own record
@@ -193,13 +222,15 @@ async function enterApp() {
   $('staffTab').hidden = role !== 'admin';
   draw();
   await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: owner || (demo ? (me || 'you@studio') : ''), events: () => events }).catch(e => { $('customersView').textContent = 'Couldn’t load customers: ' + e.message; });
-  await startFeedback();
+  await startFeedback(); await startInbox();
   setView(view);
   clearInterval(liveTimer);
   liveTimer = setInterval(async () => { try { await loadLive(); drawLive(); } catch (e) { /* next time */ } }, 30000);
 }
 
 const startFeedback = () => FB.initFeedback({ fb, demo, role, me: me || 'you@studio', owner: !!owner || demo, team: () => CU.teamEmails(), rules: () => rulesFor(owner || me) }).catch(e => { $('feedbackView').textContent = 'Couldn’t load feedback: ' + e.message; });
+
+const startInbox = () => IN.initInbox({ fb, demo, role, me: me || 'you@studio', owner: !!owner || demo, team: () => CU.teamEmails(), rules: () => rulesFor(owner || me), show: () => setView('inbox') }).catch(e => { $('inboxView').textContent = 'Couldn’t load the inbox: ' + e.message; });
 
 // ---------------------------------------------------------------- buckets
 function buckets() {
@@ -488,7 +519,7 @@ function setView(v) {
   if (v === 'staff' && role !== 'admin') v = 'stats';
   view = v;
   for (const b of $('views').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v));
-  $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff'; $('feedbackView').hidden = v !== 'feedback';
+  $('statsView').hidden = v !== 'stats'; $('customersView').hidden = v !== 'customers'; $('staffView').hidden = v !== 'staff'; $('feedbackView').hidden = v !== 'feedback'; $('inboxView').hidden = v !== 'inbox';
   $('range').hidden = v !== 'stats';
   if (v !== 'customers') CU.closeCustomer();
   scrollTo(0, 0);
@@ -498,7 +529,7 @@ for (const b of $('asRole').querySelectorAll('button')) b.onclick = async () => 
   for (const x of $('asRole').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
   role = b.dataset.r; $('staffTab').hidden = role !== 'admin';
   await CU.initCustomers({ fb, demo, role, me: me || 'you@studio', owner: me || 'you@studio', events: () => events });
-  await startFeedback();
+  await startFeedback(); await startInbox();
   setView(view);
 };
 addEventListener('keydown', e => { if (e.key === 'Escape') CU.closeCustomer(); });
@@ -509,8 +540,8 @@ $('demoBtn').onclick = async () => { demo = true; await load(); enterApp(); };
 $('signIn').onclick = signIn;
 $('retry').onclick = async () => { $('gateNote').textContent = 'Checking…'; try { const u = fb.a.currentUser; if (u) await whoAmI(u); await load(); enterApp(); } catch (e) { $('gateNote').textContent = 'Still not allowed. Check that the rules were published.'; } };
 $('copyRules').onclick = () => navigator.clipboard.writeText($('rules').textContent).then(() => { $('copyRules').textContent = 'Copied'; });
-$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); if (!demo) { await CU.initCustomers({ fb, demo, role, me, owner, events: () => events }); await startFeedback(); } } finally { $('refresh').disabled = false; } };
-$('signOut').onclick = async () => { clearInterval(liveTimer); if (demo) { demo = false; } else if (fb) await fb.auth.signOut(fb.a); location.reload(); };
+$('refresh').onclick = async () => { $('refresh').disabled = true; try { await load(); draw(); if (!demo) { await CU.initCustomers({ fb, demo, role, me, owner, events: () => events }); await startFeedback(); await startInbox(); } } finally { $('refresh').disabled = false; } };
+$('signOut').onclick = async () => { clearInterval(liveTimer); IN.stopInbox(); if (demo) { demo = false; } else if (fb) await fb.auth.signOut(fb.a); location.reload(); };
 for (const b of $('range').querySelectorAll('button')) b.onclick = async () => {
   for (const x of $('range').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
   rangeDays = +b.dataset.d; try { await load(); draw(); } catch (e) { /* keep the last view */ }
