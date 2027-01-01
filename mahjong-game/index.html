@@ -315,10 +315,16 @@ body.v2d #zoomBtn,body.v2d #tiltBtn{display:none}
       <label class="hd" for="fbText">Comment (required)</label>
       <textarea id="fbText" name="comment" maxlength="200" rows="4" required aria-describedby="fbCount fbErr"></textarea>
       <span class="fbc" id="fbCount">0 of 200 characters</span>
+      <span class="hd" id="fbFileH">Screenshot or video (optional)</span>
+      <ul class="fbfiles" id="fbFiles" aria-labelledby="fbFileH"></ul>
+      <button type="button" class="b-sec" id="fbAdd" aria-describedby="fbFileN">Add a screenshot or video</button>
+      <input type="file" id="fbPick" accept="image/*,video/*" multiple hidden>
+      <p class="mnote" id="fbFileN">Up to 3. Videos up to 15 MB, about 10 to 20 seconds.</p>
       <p class="fbe" id="fbErr" role="alert"></p>
       <button class="b-conf" id="fbSend">Send feedback</button>
     </form>
     <p class="fbok" id="fbDone" role="status" tabindex="-1" hidden>Thank you for your feedback, our team will work to address your input. Thank you.</p>
+    <p class="mnote" id="fbNote" role="status" hidden></p>
   </div>
   <div class="mpg" id="mpSet" hidden>
     <button type="button" class="b-sec mback">Back</button>
@@ -1549,6 +1555,8 @@ h1 b,h2 b,h2 .pn,#result .sub b,.wt-who b,#pip .who2 b,#resScores td:first-child
 #feedForm{display:flex;flex-direction:column;gap:4px} #feedForm[hidden]{display:none}
 #feedForm input,#feedForm textarea{width:100%;box-sizing:border-box;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid rgba(216,183,106,.6);background:rgba(6,30,26,.6);color:#f3efe2;font:400 16px/1.4 var(--body)} #feedForm textarea{resize:none;display:block}
 #feedForm input:focus-visible,#feedForm textarea:focus-visible{outline:2px solid #f7dd92;outline-offset:1px} #feedForm [aria-invalid="true"]{border-color:#f0a48b}
+.fbfiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .fbfiles:empty{display:none} .fbfiles li{position:relative;aspect-ratio:1;border-radius:10px;border:1px solid rgba(216,183,106,.6);background:#04120d;overflow:hidden} .fbfiles img,.fbfiles video{width:100%;height:100%;object-fit:cover;display:block} .fbfiles .play{position:absolute;inset:0;margin:auto;width:26px;height:26px;fill:#f6efd9;filter:drop-shadow(0 1px 4px #000);pointer-events:none}
+#feedForm#feedForm#feedForm .fbx{position:absolute;right:2px;top:2px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(4,18,13,.85);color:#f6efd9;font:700 17px/1 var(--body);display:grid;place-items:center;justify-content:center} #fbAdd{width:100%} #feedForm #fbFileN{margin-bottom:6px}
 .fbc{align-self:flex-end;font:400 12px var(--body);color:#cfe0d5;padding:0 4px} .fbe{margin:0;padding:0 4px;font:400 14px/1.4 var(--body);color:#f0a48b} .fbe:empty{display:none}
 :is(#b#b#b,#menu) #fbSend{width:100%;margin-top:6px;border:1px solid transparent;background:var(--jade);text-align:center} :is(#b#b#b,#menu) #fbSend:hover{background:#a6e0c8}
 .fbok{margin:0;padding:12px 14px;border:1px solid #7fe0b0;background:rgba(31,110,79,.35);font:400 14px/1.5 var(--body);color:#f3efe2;outline:none}

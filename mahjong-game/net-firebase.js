@@ -66,5 +66,7 @@ export async function startFirebase(config) {
   const log = (col, d) => fs.addDoc(fs.collection(store, col), { ...clean(d), at: fs.serverTimestamp() });
   const put = (path, d) => fs.setDoc(fs.doc(store, path), { ...clean(d), at: fs.serverTimestamp() });
   const drop = path => fs.deleteDoc(fs.doc(store, path));
-  return { db, uid, log, put, drop };
+  // one piece of a picture or video (attach.js)
+  const piece = (path, d, bytes) => fs.setDoc(fs.doc(store, path), { ...d, data: fs.Bytes.fromUint8Array(bytes), at: fs.serverTimestamp() });
+  return { db, uid, log, put, drop, piece };
 }
