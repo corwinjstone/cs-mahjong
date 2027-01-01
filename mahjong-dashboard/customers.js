@@ -30,6 +30,8 @@ const BILLING_LIVE = false;   // becomes true once the Stripe billing server is 
 
 export const canRefund = () => C.role === 'admin';
 export const canManageStaff = () => C.role === 'admin';
+// the team, for forwarding feedback (only admins may list staff; an agent types the address)
+export const teamEmails = () => C && canManageStaff() ? [C.owner, ...staff.map(s => s.email)].filter(Boolean) : [];
 
 export async function initCustomers(ctx) {
   C = ctx;

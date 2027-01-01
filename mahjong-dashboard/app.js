@@ -85,7 +85,8 @@ match /live/{sid} {
   allow delete: if (request.auth != null && resource.data.uid == request.auth.uid) || isAdmin();
   allow read: if isStaff();
 }
-// feedback from players: anyone playing can send a note, only staff can read it, and only its status can change
+// feedback from players: anyone playing can send a note and only staff can read it. Staff can change its status and who
+// has it, never the player's words, and each action is added to its log for good
 match /feedback/{id} {
   allow create: if request.auth != null
                 && request.resource.data.keys().hasOnly(['name', 'email', 'text', 'status', 'at'])
@@ -96,9 +97,18 @@ match /feedback/{id} {
                 && request.resource.data.status == 'new'
                 && request.resource.data.at == request.time;
   allow read: if isStaff();
-  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt'])
-                && request.resource.data.status in ['new', 'reviewed'];
+  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt', 'assignee'])
+                && request.resource.data.status in ['new', 'open', 'forwarded', 'claude', 'reviewed'];
   allow delete: if isAdmin();
+  match /log/{entry} {
+    allow read: if isStaff();
+    allow create: if isStaff() && request.resource.data.keys().hasOnly(['at', 'by', 'kind', 'text', 'to'])
+                  && request.resource.data.by == request.auth.token.email && request.resource.data.at == request.time
+                  && request.resource.data.kind in ['note', 'forward', 'claude', 'close', 'reopen']
+                  && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+                  && request.resource.data.to is string && request.resource.data.to.size() <= 120;
+    allow delete: if isAdmin();
+  }
 }
 // customers: plan, card brand + last four and payments are written only by the billing server
 match /customers/{uid} {
@@ -189,7 +199,7 @@ async function enterApp() {
   liveTimer = setInterval(async () => { try { await loadLive(); drawLive(); } catch (e) { /* next time */ } }, 30000);
 }
 
-const startFeedback = () => FB.initFeedback({ fb, demo, role, me: me || 'you@studio', rules: () => rulesFor(owner || me) }).catch(e => { $('feedbackView').textContent = 'Couldn’t load feedback: ' + e.message; });
+const startFeedback = () => FB.initFeedback({ fb, demo, role, me: me || 'you@studio', owner: !!owner || demo, team: () => CU.teamEmails(), rules: () => rulesFor(owner || me) }).catch(e => { $('feedbackView').textContent = 'Couldn’t load feedback: ' + e.message; });
 
 // ---------------------------------------------------------------- buckets
 function buckets() {

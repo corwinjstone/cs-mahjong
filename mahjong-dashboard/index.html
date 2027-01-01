@@ -129,7 +129,11 @@ table.data td.n,table.data th.n{text-align:right}
 @media(max-width:640px){.nb{min-width:16px;padding:0 4px}}
 .feeds{display:grid;gap:10px} .feed{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 16px} .feed.new{border-color:rgba(216,183,106,.5)}
 .feed .top{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:baseline} .feed .top a{color:var(--gold);word-break:break-all} .feed .top .meta{margin-left:auto}
-.feed p{margin:8px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere} .feed .actions{align-items:center}
+.feed p{margin:8px 0 10px;white-space:pre-wrap;overflow-wrap:anywhere} .feed .actions{align-items:center} .feed .state{margin-bottom:10px}
+.fform{margin-top:12px;padding:14px;background:var(--surface-1);border:1px solid var(--line-2);border-radius:12px;display:grid;gap:10px} .fform h4{margin:0;font-size:14px} .fform .hint{color:var(--text-secondary);font-size:12px} .fform .search{flex:none;width:100%;border-radius:12px} .fform .notes{margin:0} .fform .notei{background:var(--surface-2)}
+.fform [aria-invalid="true"]{border-color:var(--bad)} .check{display:flex;gap:8px;align-items:center;min-height:32px} .check input{width:18px;height:18px;accent-color:var(--gold)} .ltext{white-space:pre-wrap;overflow-wrap:anywhere}
+.fform summary{cursor:pointer;color:var(--gold)} .brief{white-space:pre-wrap;overflow-wrap:anywhere;background:#06150f;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:12px;max-height:260px;overflow:auto} .feed .btn[aria-expanded="true"]{border-color:var(--gold)}
+.rulescard{border:1px solid rgba(216,183,106,.5);border-radius:12px;padding:14px 16px;margin-bottom:12px} .rulescard h3{margin:0}
 
 /* customers & staff */
 @media (max-width:700px){.toolbar .seg{max-width:100%;overflow-x:auto} .toolbar .seg button{flex:none}}

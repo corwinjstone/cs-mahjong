@@ -1,5 +1,5 @@
 // Jade Table Studio: opens instantly from the Home Screen; the numbers themselves always come fresh from Firebase.
-const CACHE = 'studio-v3';
+const CACHE = 'studio-v4';
 const CORE = ['./', './index.html', './app.js', './customers.js', './feedback.js', './manifest.webmanifest', './icon192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
