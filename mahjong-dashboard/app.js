@@ -72,6 +72,26 @@ function isStaff() {
 }
 function isAdmin() { return isOwner() || (isStaff() && get(staffDoc()).data.role == 'admin'); }
 
+// small checks used below; kept short because Firebase can fail to publish rules made of long chains of conditions
+function isText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+function isEmail(v) { return isText(v, 5, 120) && v.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'); }
+function isNow(d) { return d.at == request.time; }
+function changesOnly(names) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(names); }
+function newFeedback(d) {
+  return d.keys().hasOnly(['name', 'email', 'text', 'status', 'at']) && d.status == 'new' && isNow(d)
+    && (isText(d.name, 1, 60) && isEmail(d.email) && isText(d.text, 1, 200));
+}
+function newMessage(d) {
+  return d.keys().hasOnly(['name', 'email', 'phone', 'subject', 'text', 'read', 'starred', 'folder', 'at'])
+    && (d.read == false && d.starred == false && d.folder == 'inbox' && isNow(d))
+    && (isText(d.name, 1, 60) && isEmail(d.email) && isText(d.phone, 0, 30))
+    && (isText(d.subject, 1, 120) && isText(d.text, 1, 2000));
+}
+function newLog(d, kinds) {
+  return d.keys().hasOnly(['at', 'by', 'kind', 'text', 'to']) && (d.by == request.auth.token.email && isNow(d))
+    && (d.kind in kinds && isText(d.text, 0, 1000) && isText(d.to, 0, 120));
+}
+
 // play statistics written by the game (anonymous)
 match /events/{id} {
   allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
@@ -89,53 +109,29 @@ match /live/{sid} {
 // feedback from players: anyone playing can send a note and only staff can read it. Staff can change its status and who
 // has it, never the player's words, and each action is added to its log for good
 match /feedback/{id} {
-  allow create: if request.auth != null
-                && request.resource.data.keys().hasOnly(['name', 'email', 'text', 'status', 'at'])
-                && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
-                && request.resource.data.email is string && request.resource.data.email.size() <= 120
-                && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
-                && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
-                && request.resource.data.status == 'new'
-                && request.resource.data.at == request.time;
+  allow create: if request.auth != null && newFeedback(request.resource.data);
   allow read: if isStaff();
-  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt', 'assignee'])
+  allow update: if isStaff() && changesOnly(['status', 'doneBy', 'doneAt', 'assignee'])
                 && request.resource.data.status in ['new', 'open', 'forwarded', 'claude', 'reviewed'];
   allow delete: if isAdmin();
   match /log/{entry} {
     allow read: if isStaff();
-    allow create: if isStaff() && request.resource.data.keys().hasOnly(['at', 'by', 'kind', 'text', 'to'])
-                  && request.resource.data.by == request.auth.token.email && request.resource.data.at == request.time
-                  && request.resource.data.kind in ['note', 'forward', 'claude', 'close', 'reopen']
-                  && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-                  && request.resource.data.to is string && request.resource.data.to.size() <= 120;
+    allow create: if isStaff() && newLog(request.resource.data, ['note', 'forward', 'claude', 'close', 'reopen']);
     allow delete: if isAdmin();
   }
 }
 // messages from the website's Contact us form: anyone can send one and only staff can read it. Staff can mark it read,
 // star it or move it, never change the sender's words; only admins can delete one for good
 match /messages/{id} {
-  allow create: if request.auth != null
-                && request.resource.data.keys().hasOnly(['name', 'email', 'phone', 'subject', 'text', 'read', 'starred', 'folder', 'at'])
-                && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
-                && request.resource.data.email is string && request.resource.data.email.size() <= 120
-                && request.resource.data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
-                && request.resource.data.phone is string && request.resource.data.phone.size() <= 30
-                && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 120
-                && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
-                && request.resource.data.read == false && request.resource.data.starred == false && request.resource.data.folder == 'inbox'
-                && request.resource.data.at == request.time;
+  allow create: if request.auth != null && newMessage(request.resource.data);
   allow read: if isStaff();
-  allow update: if isStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'starred', 'folder'])
-                && request.resource.data.read is bool && request.resource.data.starred is bool
+  allow update: if isStaff() && changesOnly(['read', 'starred', 'folder'])
+                && (request.resource.data.read is bool && request.resource.data.starred is bool)
                 && request.resource.data.folder in ['inbox', 'archive', 'trash'];
   allow delete: if isAdmin();
   match /log/{entry} {
     allow read: if isStaff();
-    allow create: if isStaff() && request.resource.data.keys().hasOnly(['at', 'by', 'kind', 'text', 'to'])
-                  && request.resource.data.by == request.auth.token.email && request.resource.data.at == request.time
-                  && request.resource.data.kind in ['note', 'reply', 'forward']
-                  && request.resource.data.text is string && request.resource.data.text.size() <= 1000
-                  && request.resource.data.to is string && request.resource.data.to.size() <= 120;
+    allow create: if isStaff() && newLog(request.resource.data, ['note', 'reply', 'forward']);
     allow delete: if isAdmin();
   }
 }
