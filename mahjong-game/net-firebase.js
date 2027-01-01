@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // net-firebase.js — online tables on Firebase, for the public website version of the game.
 // It offers the same small interface the game uses with Claude's database (doc → onSnapshot / set / update / get),
 // plus claimSeat, which takes a seat inside a transaction so two people can never sit in the same seat at once.

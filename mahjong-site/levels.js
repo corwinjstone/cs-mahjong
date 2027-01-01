@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // The ten level figures make an entrance: the coin spins, the crane flies in, the tiger prowls in, and so on.
 // Everything is the owner's own artwork. Each picture is laid on a fine mesh and bent while it moves; some are
 // split into parts (a bird and its branch) by an outline. At the end the mesh is exactly flat and the real

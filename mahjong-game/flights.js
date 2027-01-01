@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // flights.js — one tile flight at a time.
 // A single move in the rules often shifts several tiles at once: a discard flies out, that rack closes up, and the
 // next player's draw flies in, all in the same instant. This sorts those shifts into steps, so the scene can start

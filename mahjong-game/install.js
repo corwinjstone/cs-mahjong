@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // "Play full screen": offers to install the website as an app on first visit.
 // Chrome / Edge (computer, Android): one tap opens the browser's own install box.
 // iPhone / iPad / Safari on Mac: sites can't install themselves there, so the banner shows the steps.

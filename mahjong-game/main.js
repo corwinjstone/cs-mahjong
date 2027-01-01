@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // main.js — screens, input, and the shared table. A table is one JSON document (see game.js):
 // online it lives in the artifact database at tables/<CODE>; in practice mode it lives in memory.
 import * as G from './game.js';

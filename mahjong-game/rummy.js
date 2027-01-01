@@ -1,3 +1,4 @@
+// © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
 // rummy.js — Rummy Rules, Corwin's own game for the Jade Table. Same table state and the same exports as the classic
 // rules in game.js, which hands every table whose variant is 'rummy' to the functions here.
 //
