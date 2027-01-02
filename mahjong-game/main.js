@@ -728,6 +728,7 @@ function renderProgress(st, me) {
     if (sr.over && st.test) { delete st.test; if (table && table.state === st) delete table.state.test; }   // the next deal is an ordinary game
   }
   if (got && got.levelUp) kids.push(h('div', { className: 'lvup', textContent: 'New level: ' + got.levelUp.title + '!' }));
+  if (got && got.levelUp) levelUpSoon(got.levelUp, got.unlocks);
   if (got && got.unlocks.length) applyBack();
   if (got && got.unlocks.length) kids.push(h('div', { className: 'unl', textContent: 'Unlocked: ' + got.unlocks.map(u => u.name).join(', ') }));
   const body = progressBody(p, got);
@@ -791,6 +792,7 @@ function renderResult(st, me) {
   // win, so a timer set at the win could fire too early and leave the score card waiting for a tap.)
   if (st.phase === 'over' && !show && reviewN !== st.n && !resWait) resWait = setTimeout(() => { resWait = 0; render(); }, Math.max(60, tourUntil - performance.now() + 30));
   $('result').hidden = !show; document.body.classList.toggle('won', show);
+  if (lvUp.on && st.phase === 'play' && st.turn === me) closeLevelUp();   // your turn in the next hand comes first
   if (!show) { resSig = ''; return; }
   $('pip').classList.remove('on');
   const sig = st.n + '|' + me;
@@ -1159,6 +1161,54 @@ function winTitle(st, c) {
   winTitleT = setTimeout(() => { el.classList.add('out'); document.body.classList.remove('celebrating'); winTitleT = setTimeout(() => { el.hidden = true; el.classList.remove('on', 'out'); }, 460); }, hold - 150);
   if (win) fireworks(mine ? 14 : 8, mine);
 }
+
+// ---------- a new level: the level's own figure makes its entrance (levels.js, the same ones as on the website) ----------
+// The score card lands first and is there to be read; then this opens over it, names the level with fireworks, and goes
+// away again to the score card. A tap moves it along. It waits for nobody: only the player who reached the level sees it.
+const lvUp = { on: false, told: false, next: null, fx: undefined, t: 0, at: 0 };
+const LV_WAIT = 1700, LV_HOLD = 4600;
+function levelUpSoon(rung, unlocks = []) {
+  lvUp.next = { rung, unlocks };
+  const i = new Image(); i.src = PR.levelArt(rung.n); import('./levels.js').catch(() => {});   // ready before it's needed
+  clearTimeout(lvUp.t); lvUp.t = setTimeout(openLevelUp, LV_WAIT);
+}
+async function openLevelUp() {
+  clearTimeout(lvUp.t); const go = lvUp.next; if (!go) return; lvUp.next = null;
+  const el = $('levelUp'), pic = $('lvPic'), { rung: r, unlocks } = go;
+  lvUp.on = true; lvUp.told = false; lvUp.at = performance.now();
+  $('lvName').textContent = r.title; $('lvLine').textContent = 'Level ' + r.n + ' of 10 · ' + r.realm;
+  $('lvGift').textContent = unlocks.length ? 'Unlocked: ' + unlocks.map(u => u.name).join(', ') : ''; $('lvGift').hidden = !unlocks.length;
+  pic.src = PR.levelArt(r.n); pic.alt = r.title; pic.style.visibility = 'hidden';
+  el.classList.remove('told', 'out'); el.hidden = false; document.body.classList.add('levelup'); el.focus({ preventScroll: true });
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (lvUp.fx === undefined && !calm) try { lvUp.fx = (await import('./levels.js')).makeEntrances(el, pic); } catch (e) { lvUp.fx = null; }
+  if (!lvUp.on) return;
+  if (calm || !lvUp.fx) { pic.style.visibility = ''; lvUp.t = setTimeout(tellLevelUp, 500); return; }
+  lvUp.t = setTimeout(tellLevelUp, 9500);   // named even if the phone stops drawing
+  lvUp.fx.play(PR.levelArt(r.n).split('/').pop().replace('.webp', ''), tellLevelUp);
+}
+function tellLevelUp() {
+  if (!lvUp.on || lvUp.told) return; lvUp.told = true;
+  $('levelUp').classList.add('told'); callSound(true); fireworks(12, true);
+  clearTimeout(lvUp.t); lvUp.t = setTimeout(closeLevelUp, LV_HOLD);
+}
+function closeLevelUp() {
+  if (!lvUp.on) return; lvUp.on = false; clearTimeout(lvUp.t);
+  const el = $('levelUp'); el.classList.add('out'); FW.rockets = FW.rockets.filter(r => performance.now() > r.at); FW.crackers = [];
+  lvUp.t = setTimeout(() => { el.hidden = true; el.classList.remove('told', 'out'); document.body.classList.remove('levelup'); if (lvUp.fx) lvUp.fx.stop(); if (lvUp.next) lvUp.t = setTimeout(openLevelUp, 300); }, 520);
+}
+// a tap: first it skips to the name, then it goes back to the score card
+function nudgeLevelUp() {
+  if (!lvUp.on || performance.now() - lvUp.at < 900) return;
+  if (!lvUp.told) { if (lvUp.fx) lvUp.fx.stop(); $('lvPic').style.visibility = ''; tellLevelUp(); lvUp.at = performance.now() - 200; } else closeLevelUp();
+}
+$('levelUp').addEventListener('click', nudgeLevelUp);
+addEventListener('keydown', e => { if (lvUp.on && ['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); nudgeLevelUp(); } }, true);
+addEventListener('resize', () => { if (lvUp.on && !lvUp.told && lvUp.fx) { lvUp.fx.stop(); $('lvPic').style.visibility = ''; tellLevelUp(); } });
+// a quick tap on "Next hand" doesn't lose the moment: it opens now, and the button works again after it
+$('nextBtn').addEventListener('click', e => { if (lvUp.next) { e.stopImmediatePropagation(); e.preventDefault(); openLevelUp(); } }, true);
+// for a look at any level without playing up to it: add ?celebrate=7 to the game's address
+{ const n = Number(new URLSearchParams(location.search).get('celebrate')); if (n >= 2 && n <= 10) setTimeout(() => levelUpSoon(PR.rung(n), PR.UNLOCKS.filter(u => u.at === n)), 1500); }
 
 // fireworks: rockets with sparking trails that burst into red-and-gold peonies, golden willows that droop and
 // fade, and strings of firecrackers popping along the bottom corners, with booms and crackle to match

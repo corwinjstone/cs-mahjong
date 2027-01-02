@@ -77,3 +77,7 @@ The bar at the top of every website page is styled by `mahjong-site/nav.css` and
 ## Copyright
 
 © 2026–2027 Ondeck Ventures, LLC. All rights reserved. See `LICENSE`. The same line is in the game (home screen and menu) and on the website (every footer and `terms.html`), so update the years in all of them together.
+
+## New-level celebration
+
+When a finished game takes a player to a new level, the score card shows first, then that level's figure makes its entrance over it, and the score card comes back. The entrances live in `mahjong-site/levels.js`; `build.sh` copies the file beside the game, so both use the same ones. To look at any level without playing up to it, open the game with `?celebrate=7` (2 to 10).
