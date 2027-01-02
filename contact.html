@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!-- © 2026–2027 Ondeck Ventures, LLC. All rights reserved. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact us, Mahjong at the Jade Table</title>
+<meta name="theme-color" content="#062a20">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#062a20;color:#f8f1df;font:17px/1.6 "DM Sans",system-ui,sans-serif}
+main{width:min(700px,100% - 40px);margin:0 auto;padding:96px 0 72px}
+h1,h2{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.15;color:#ecc878}h1{font-size:40px;margin:26px 0 0}h2{font-size:26px;margin:38px 0 8px}
+p{margin:0 0 12px}ul{margin:0 0 12px;padding-left:22px}li{margin:0 0 6px}footer{border-top:1px solid rgba(236,200,120,.4);margin-top:44px;padding-top:18px;font-size:15px}footer a{margin-right:18px}footer p{margin-top:8px}a{color:#ecc878;text-underline-offset:3px}img{width:170px;height:auto;display:block}
+form{display:grid;gap:18px;margin-top:26px}form[hidden]{display:none}.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}label{display:block;margin:0 0 6px;font-weight:700}label span{font-weight:400;color:#cfe0d5}
+input,textarea{width:100%;min-height:48px;padding:11px 14px;border:1.5px solid rgba(236,200,120,.6);border-radius:6px;background:rgba(4,30,23,.7);color:#f8f1df;font:400 17px/1.45 "DM Sans",system-ui,sans-serif}textarea{resize:vertical;display:block;min-height:170px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid #f7dd92;outline-offset:2px}[aria-invalid="true"]{border-color:#f0a48b}.hint{margin:6px 0 0;font-size:15px;color:#cfe0d5}.cnt{text-align:right}#err{margin:0;color:#f0a48b}#err:empty{display:none}
+button{min-height:50px;padding:10px 30px;border:0;border-radius:4px;background:#ecc878;color:#1c1608;font:700 17px "DM Sans",system-ui,sans-serif;cursor:pointer;justify-self:start}button:disabled{opacity:.6;cursor:default}.trap{position:absolute;left:-9999px}#done{margin-top:26px;padding:20px 22px;border:1.5px solid #ecc878;border-radius:6px}#done h2{margin-top:0}#done p:last-child{margin:0}
+@media(max-width:560px){.two{grid-template-columns:1fr}button{width:100%}}
+</style>
+<link rel="stylesheet" href="nav.css">
+<script src="nav.js" defer></script>
+</head>
+<body>
+<nav class="nav" data-page="contact" aria-label="Main"><div class="in">
+  <a class="nlogo" href="./" aria-label="Mahjong at the Jade Table, home"><img src="img/logo.webp" width="900" height="543" alt=""></a>
+  <ul id="navLinks"><li><a href="./">Home</a></li><li><a href="./#try">How to Play</a></li><li><a href="./#levels">Levels</a></li><li><a href="./#meet">The Tiles</a></li><li><a href="./#how">FAQs</a></li></ul>
+  <a class="go" href="mahjong/" target="_blank" rel="noopener">Play now</a>
+  <button type="button" class="mb" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></nav>
+<noscript><style>.nav .nlogo img{opacity:1!important}@media(max-width:860px){.nav .mb{display:none}}</style></noscript>
+<main>
+<img data-biglogo src="img/logo-2x.webp" width="1800" height="1086" alt="Mahjong at the Jade Table">
+<h1>Contact us</h1>
+<p>Have a question, an idea or a problem with the game? Send us a message and our team will read it.</p>
+<form id="contact" novalidate>
+  <div class="two">
+    <div><label for="cName">Name <span>(required)</span></label><input id="cName" name="name" maxlength="60" autocomplete="name" required aria-describedby="err"></div>
+    <div><label for="cEmail">Email <span>(required)</span></label><input id="cEmail" name="email" type="email" inputmode="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" required aria-describedby="err"></div>
+  </div>
+  <div><label for="cPhone">Phone number <span>(recommended)</span></label><input id="cPhone" name="tel" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" aria-describedby="phoneHint err"><p class="hint" id="phoneHint">So we can reach you if an email doesn’t get through.</p></div>
+  <div><label for="cSubject">Subject <span>(required)</span></label><input id="cSubject" name="subject" maxlength="120" autocomplete="off" required aria-describedby="err"></div>
+  <div><label for="cText">Message <span>(required)</span></label><textarea id="cText" name="message" maxlength="2000" rows="7" required aria-describedby="cCount err"></textarea><p class="hint cnt" id="cCount">0 of 2,000 characters</p></div>
+  <div class="trap" aria-hidden="true"><label>Leave this empty<input id="cTrap" name="jt_check" tabindex="-1" autocomplete="off"></label></div>
+  <p id="err" role="alert"></p>
+  <button id="cSend">Send message</button>
+  <p class="hint">We use these details only to answer you. See <a href="help.html">Help and privacy</a>.</p>
+</form>
+<div id="done" role="status" tabindex="-1" hidden><h2>Thank you</h2><p>We got your message. Our team will reply by email from <b>mahjong.at.jadetable@gmail.com</b>.</p><p id="mailed" hidden>We’re also emailing a confirmation to <b id="mailTo"></b>. If you don’t see it in a few minutes, check your spam folder.</p><p><a href="./">Back to the home page</a></p></div>
+<footer><a href="./">Home</a><a href="mahjong/" target="_blank" rel="noopener">Play now</a><a href="help.html">Help and privacy</a><a href="terms.html">Terms and copyright</a><p>© 2026–2027 Ondeck Ventures, LLC. All rights reserved.</p></footer>
+<script type="module">
+// Sends the message to the Studio's inbox (Firestore 'messages', staff only) through the game's own connection.
+const $ = id => document.getElementById(id), form = $('contact'), send = $('cSend'), err = $('err'), all = ['cName', 'cEmail', 'cPhone', 'cSubject', 'cText'].map($), [name, email, phone, subject, text] = all;
+const count = () => { $('cCount').textContent = text.value.length.toLocaleString('en-US') + ' of 2,000 characters'; };
+const fail = (el, words) => { err.textContent = words; for (const x of all) x.removeAttribute('aria-invalid'); if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } };
+// The script in the Jade Table Gmail account that emails the confirmation (mahjong-mail/mail.gs). Empty: no email is sent or promised.
+const MAIL = '';
+let link = null;   // the connection, made once
+const connect = () => link || (link = Promise.all([import('./mahjong/net-firebase.js'), import('./mahjong/firebase-config.js')]).then(([n, c]) => n.startFirebase(c.default)).catch(e => { link = null; throw e; }));
+text.addEventListener('input', count); count();
+form.addEventListener('input', e => { e.target.removeAttribute('aria-invalid'); err.textContent = ''; });
+form.addEventListener('submit', async e => {
+  e.preventDefault(); if (send.disabled) return;
+  const d = { name: name.value.trim(), email: email.value.trim(), phone: phone.value.trim(), subject: subject.value.trim(), text: text.value.trim(), read: false, starred: false, folder: 'inbox' };
+  if (!d.name) return fail(name, 'Please add your name.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return fail(email, d.email ? 'That email doesn’t look right. Check it and try again.' : 'Please add your email.');
+  if (d.phone && d.phone.replace(/\D/g, '').length < 7) return fail(phone, 'That phone number looks too short. Check it, or leave it empty.');
+  if (!d.subject) return fail(subject, 'Please add a subject.');
+  if (!d.text) return fail(text, 'Please write a message.');
+  if ($('cTrap').value) return fail(null, 'Couldn’t send your message. Please reload the page and try again.');
+  if (/claude/.test(location.hostname)) return fail(null, 'This preview can’t send messages. The form works at playjadetable.com.');
+  if (!navigator.onLine) return fail(null, 'You’re offline. Your message is still here, so try again once you’re connected.');
+  send.disabled = true; send.textContent = 'Sending…'; fail(null, '');
+  try {
+    await Promise.race([connect().then(f => f.log('messages', d)), new Promise((ok, no) => setTimeout(() => no(new Error('slow')), 20000))]);
+    // the message is safely in the inbox by now, so a mail problem never gets in the way
+    if (MAIL) { fetch(MAIL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: d.name, email: d.email, phone: d.phone, subject: d.subject, text: d.text }) }).catch(() => {}); $('mailTo').textContent = d.email; $('mailed').hidden = false; }
+    form.hidden = true; $('done').hidden = false; $('done').focus();
+  } catch (x) { fail(null, 'Couldn’t send your message just now. It’s still here, so please try again in a moment.'); }
+  send.disabled = false; send.textContent = 'Send message';
+});
+</script>
+</main></body>
+</html>
