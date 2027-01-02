@@ -25,6 +25,16 @@
   nav.querySelector('ul').addEventListener('click', e => { if (e.target.closest('a')) set(false); });
   document.addEventListener('click', e => { if (!nav.contains(e.target)) set(false); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); mb.focus(); } });
+  // the link for the part of the page you're in is lit
+  if (nav.dataset.page === 'home') {
+    const links = [...nav.querySelectorAll('ul a')], spots = links.map(l => l.hash && document.querySelector(l.hash)); let wait = 0;
+    const light = () => {
+      wait = 0; const line = innerHeight * .4, end = scrollY + innerHeight >= document.documentElement.scrollHeight - 4; let at = 0;
+      spots.forEach((s, i) => { if (s && (s.getBoundingClientRect().top <= line || (end && i === spots.length - 1))) at = i; });
+      links.forEach((l, i) => { if (i === at) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); });
+    };
+    const soon = () => { if (!wait) wait = requestAnimationFrame(light); }; light(); addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon);
+  }
   // already home: Home and the logo go to the top instead of loading the page again
   if (nav.dataset.page === 'home') for (const a of nav.querySelectorAll('a[href="./"]')) a.addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); scrollTo({ top: 0 }); if (location.hash) history.replaceState(null, '', location.pathname + location.search); });
 }
