@@ -1,12 +1,14 @@
 // © 2026–2027 Ondeck Ventures, LLC. All rights reserved.
-// The ten level figures make an entrance: the coin spins, the crane flies in, the tiger prowls in, and so on.
+// The ten level figures make an entrance: the coin spins, the crane flies in, the tiger pounces, and so on.
+// The website shows them in its levels section; the game plays the same ones when a player reaches a level (build.sh
+// puts a copy of this file beside the game).
 // Everything is the owner's own artwork. Each picture is laid on a fine mesh and bent while it moves; some are
 // split into parts (a bird and its branch) by an outline. At the end the mesh is exactly flat and the real
 // picture takes over, so the figure at rest is always the untouched original.
 //
 // In a move, x and y are measured in figure heights from the picture's top left; outlines are in tenths of its
 // width and height. p runs 0 to 1 over the entrance, s is seconds, W is the picture's width, and L and R are how far
-// it has to start from its place to be just out of sight on the left or the right.
+// it has to start from its place to be just out of sight on the left or the right; D is how far down the bottom edge is.
 
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const span = (p, a, b) => clamp((p - a) / (b - a));
@@ -156,15 +158,15 @@ const MOVES = {
     const branch = [[[4.4, 9.1], [6.25, 9.05], [6.4, 9.65], [6.1, 10], [4.4, 10]], [[8.1, 8.6], [8.5, 8.1], [9.8, 8.1], [9.8, 9.25], [8.45, 9.3]]];
     const hx = .62 * W, hy = .51, STOP = .54, STEP = .155, DEG = Math.PI / 180, tips = [150, 169, 190, 209, 227, 245, 262, 277, 292, 310, 332, 358], edge = i => i < 0 ? 142 : i > 10 ? 374 : (tips[i] + tips[i + 1]) / 2;
     const wedge = (a, b) => { const o = [[6.2, 5.1]]; for (let i = 0; i <= 6; i++) { const t = lerp(a, b, i / 6) * DEG; o.push([(hx + Math.cos(t) * 1.3) / W * 10, (hy + Math.sin(t) * 1.3) * 10]); } return o; };
-    const far = Math.min(L + .5, 1.9), gone = p => -far * (1 - span(p, 0, STOP)) ** 1.18, stride = p => mid(-gone(p), 0, .16), beat = p => gone(p) / STEP;
+    const far = Math.min(L + .5, 1.9), seen = p => (L + .5 > 1.9 ? mid(p, 0, .1) : 1), gone = p => -far * (1 - span(p, 0, STOP)) ** 1.18, stride = p => mid(-gone(p), 0, .16), beat = p => gone(p) / STEP;
     const bob = p => -Math.abs(Math.sin(beat(p) * Math.PI)) * .012 * stride(p), rise = p => -.012 * Math.sin(span(p, .58, .84) * Math.PI);
     const body2 = (x, y, p) => {
       const neck = mid(x / W, .7, .78) * mid(.58 - y, .02, .2), t = beat(p) * TAU, a = .22 * mid(p, STOP, .61) * (1 - back(span(p, .63, .76), 1.6)) + Math.sin(t + .6) * .035 * stride(p);
-      x += neck * Math.sin(t) * .016 * stride(p); [x, y] = turn(x, y, .79 * W, .52, neck * a); [x, y] = turn(x, y, .68 * W, .8, Math.sin(beat(p) * Math.PI) * .018 * stride(p)); return [x + gone(p), y + bob(p) + rise(p), 1];
+      x += neck * Math.sin(t) * .016 * stride(p); [x, y] = turn(x, y, .79 * W, .52, neck * a); [x, y] = turn(x, y, .68 * W, .8, Math.sin(beat(p) * Math.PI) * .018 * stride(p)); return [x + gone(p), y + bob(p) + rise(p), seen(p)];
     };
     const leg = k => (x, y, p) => {
       const u = beat(p) / 2 + k * .5, f = u - Math.floor(u), g = stride(p), swing = span(f, .58, 1), rel = (-2 * STEP * f + .58 * STEP + 2 * STEP * soft(swing)) * g, t = clamp((y - .79) / .13), up = Math.sin(swing * Math.PI) * g;
-      return [x + gone(p) + rel * t + Math.sin(t * Math.PI) * .03 * up, y + lerp(bob(p) + rise(p), -.055 * up, t), 1];
+      return [x + gone(p) + rel * t + Math.sin(t * Math.PI) * .03 * up, y + lerp(bob(p) + rise(p), -.055 * up, t), seen(p)];
     };
     // one feather: it runs out from the hub along a line that droops to the ground and lies along it, or stands straight up in the fan
     const shiver = p => mid(p, .83, .87) * (1 - mid(p, .94, .99));
@@ -172,14 +174,15 @@ const MOVES = {
       frame: (p, s) => { const late = (11 - i) * .0035, X = [hx], Y = [hy], T = [], d = .03, sway = Math.sin(beat(p) * Math.PI - .8) * 3 * stride(p), sh = Math.sin(s * 34 + i * 2.1) * .9 * shiver(p);
         for (let j = 0; j <= 30; j++) { const l = j * d, o = back(span(p, .61 + late + l * .1, .78 + late + l * .1), .75), lie = lerp(108, 184, mid(l, 0, .56)) + (i - 5) * .55 + sway * l * 1.5, t = lerp(lie, tip, o) * DEG + sh * DEG; T.push(t); X.push(X[j] + Math.cos(t) * d); Y.push(Y[j] + Math.sin(t) * d); }
         const o = back(span(p, .61 + late, .82 + late), .6); return { X, Y, T, d, long: lerp(1.42, 1, o), slim: lerp(.62, 1, o) }; },
-      move: (x, y, p, s, n, D) => { const a = Math.atan2(y - hy, x - hx) - tip * DEG, r = Math.hypot(x - hx, y - hy), l = r * Math.cos(a) * D.long, w = r * Math.sin(a) * D.slim, k = l / D.d, t = val(D.T, k - .5), low = Math.min(1, l / .5); return [val(D.X, k) - Math.sin(t) * w + gone(p), val(D.Y, k) + Math.cos(t) * w + (bob(p) + rise(p)) * (1 - low), 1]; } });
+      move: (x, y, p, s, n, D) => { const a = Math.atan2(y - hy, x - hx) - tip * DEG, r = Math.hypot(x - hx, y - hy), l = r * Math.cos(a) * D.long, w = r * Math.sin(a) * D.slim, k = l / D.d, t = val(D.T, k - .5), low = Math.min(1, l / .5); return [val(D.X, k) - Math.sin(t) * w + gone(p), val(D.Y, k) + Math.cos(t) * w + (bob(p) + rise(p)) * (1 - low), seen(p)]; } });
     return [{ cut: branch, patch: Array.from({ length: 24 }, (_, i) => [8.5 + (i % 9) * .1, 8.86, .1, .24, 6 + i * .1, 9.33 - i * .0165]), move: (x, y, p) => { const g = out(span(p, 0, .1)); return [x, y + (1 - g) * .08, g]; } },
       ...tips.map((t, i) => ({ cut: wedge(edge(i - 1) - .3, edge(i) + .3), minus: branch, over: [[1.2, 2.6, 3.4, 3.6], [5, 2.2, 4.6, 5.6], body], ...feather(t, i) })).reverse(),
       { cut: wedge(98, 142), minus: [body, ...legs, ...branch], ...feather(130, -1) }, { cut: legs[0], move: leg(0) }, { cut: legs[1], move: leg(1) }, { cut: body, move: body2 }];
   }, dust: [{ at: .82, n: 44, x: .5, y: .3, c: [.4, .95, .85], v: .8 }, { at: .84, n: 24, x: .5, y: .25, c: GOLD, v: .7 }] },
   // drawn from behind, so it stalks up right in front of you, sinks, shifts its haunches, and pounces: over and away, down on the rock with its whole weight,
   // the tail whipping round after it; then the head comes up and the jaws open
-  tiger: { secs: 4.7, parts(W, L, R) {
+  tiger: { secs: 4.7, parts(W, L, R, D0) {
+    const below = Math.max(1.3, D0 - .1);
     const rock = [[.6, 8.62], [2.2, 8.57], [2.6, 8.92], [4.4, 8.87], [4.6, 8.45], [5.6, 8.5], [6.1, 9.1], [6.6, 9.35], [8.4, 9.3], [8.5, 8.6], [10, 8.7], [10, 10], [.6, 10]];
     const tail = [[0, 3.8], [2.4, 3.8], [2.45, 7], [2.5, 7.87], [2.9, 7.87], [2.9, 8.62], [0, 8.62]], GO = .38, LAND = .55;
     const S = line([[5.2, 6.9], [4.6, 7.7], [3.6, 8.12], [2.5, 8.2], [1.4, 7.95], [.7, 7.3], [.6, 6.6], [.95, 5.8], [1.5, 5.1], [1.6, 4.5], [.9, 4.2]].map(([x, y]) => [x * W / 10, y / 10])), root = S.near(.3 * W, .82);
@@ -195,7 +198,7 @@ const MOVES = {
       const shift = Math.sin((s ?? p * 4.7) * 17) * mid(p, .22, .26) * (1 - mid(p, .33, .36)), size = 1 + .95 * far ** 1.35;
       const sq = 1 - .13 * sink - .07 * coiled + .15 * Math.sin(Math.min(1, q * 1.25) * Math.PI) * (q > 0 ? 1 : 0) - damp(span(p, LAND, LAND + .2), .5) * .3;
       x = .55 * W + (x - .55 * W) * size * (2 - sq) + shift * .02 * (1 - y) ; y = .9 + (y - .9) * size * sq; [x, y] = turn(x, y, .55 * W, .6, .1 * far + shift * .018 - .3 * Math.sin(q * Math.PI) + .12 * mid(q, .6, 1) * (1 - mid(p, LAND, LAND + .05)));
-      return [x + far * .62, y + far * (1.02 + 1.3 * (1 - up)) - 2.9 * q * far + thud(p), 1];
+      return [x + far * .62, y + far * (1.02 + below * (1 - up)) - 2.9 * q * far + thud(p), 1];
     };
     const head = p => -.2 * mid(p, .17, .25) * (1 - mid(p, GO, GO + .05)) - .42 * mid(p, LAND - .05, LAND + .02) * (1 - back(span(p, .68, .8), 1.6)) + (Math.sin(p * 290) * .014) * mid(p, .8, .84) * (1 - mid(p, .9, .97)), jaw = p => .26 * (1 - back(span(p, .76, .84), 1.5));
     const cat = (x, y, p, s) => {
@@ -295,7 +298,7 @@ export function makeEntrances(section, img) {
     const top = Math.round(r.top - b.top - h * .95), ch = Math.round(Math.max(h * 2.1, b.bottom - r.top + h * .95)), cw = Math.round(b.width), dpr = Math.min(devicePixelRatio || 1, 2);
     cv.style.cssText = `left:0;top:${top}px;width:${cw}px;height:${ch}px`; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); gl.viewport(0, 0, cv.width, cv.height);
     const view = [2 * h / cw, -2 * h / ch, 2 * (r.left - b.left) / cw - 1, 1 - 2 * (r.top - b.top - top) / ch];
-    const made = new Map(), parts = M.parts(W, (r.left - b.left) / h + W, (b.right - r.right) / h + W).map(q => { const k = JSON.stringify([q.cut || 0, !!q.rest, q.minus || 0, q.over || 0, q.trim || 0]); if (!made.has(k)) made.set(k, part(img, q)); let at = null; if (q.bind) { at = new Float32Array(N); for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) at[n++] = q.bind(i / NX * W, j / NY); } return { ...q, ...made.get(k), at }; });
+    const made = new Map(), parts = M.parts(W, (r.left - b.left) / h + W, (b.right - r.right) / h + W, (b.bottom - r.top) / h).map(q => { const k = JSON.stringify([q.cut || 0, !!q.rest, q.minus || 0, q.over || 0, q.trim || 0]); if (!made.has(k)) made.set(k, part(img, q)); let at = null; if (q.bind) { at = new Float32Array(N); for (let j = 0, n = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) at[n++] = q.bind(i / NX * W, j / NY); } return { ...q, ...made.get(k), at }; });
     const bits = [], fired = new Set(); let t0 = 0, last = 0; cv.hidden = false;
     const draw = now => {
       if (me !== run) return; if (!t0) t0 = last = now;

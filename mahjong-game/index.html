@@ -492,6 +492,30 @@ body.celebrating #stage{filter:blur(6px) brightness(.5) saturate(.85);transform:
 body.celebrating #winVeil{opacity:1}
 @media (prefers-reduced-motion:reduce){body.celebrating #stage{transform:none}}
 #fireworks{position:fixed;inset:0;width:100%;height:100%;z-index:41;pointer-events:none}
+/* a new level: its figure makes an entrance over the score card, then the name and the fireworks */
+body.levelup #fireworks{z-index:61}
+#levelUp{--fh:min(50vh,62vw);position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:clamp(6px,1.6vh,18px);padding:24px;overflow:hidden;text-align:center;color:#f6efd9;cursor:pointer;outline:0;
+  background:radial-gradient(70% 62% at 50% 44%,#17694d 0,#0a3b2b 55%,#041a13 100%);animation:lvIn .55s ease both}
+#levelUp[hidden]{display:none} #levelUp.out{opacity:0;transition:opacity .5s ease;animation:none}
+@keyframes lvIn{from{opacity:0}}
+#levelUp p,#levelUp h2{margin:0} #levelUp>*{position:relative}
+#levelUp .lk{font:clamp(22px,4.4vh,42px)/1.1 var(--display);color:#f3d891}
+#levelUp .lf{height:var(--fh);display:grid;place-items:center} #levelUp .lf img{height:var(--fh);width:auto;display:block;filter:drop-shadow(0 18px 26px rgba(0,0,0,.45))}
+#levelUp .lvfx{position:absolute;z-index:3;pointer-events:none} #levelUp .lvfx[hidden]{display:none}
+#levelUp .lw{display:grid;justify-items:center;gap:clamp(3px,.9vh,10px);opacity:0} #levelUp.told .lw{opacity:1;animation:lvName .8s cubic-bezier(.2,.9,.25,1.2) both}
+@keyframes lvName{from{opacity:0;transform:translateY(16px) scale(.86)}}
+#levelUp .lnew{font-size:clamp(15px,2.2vh,20px);color:#d9cfb2}
+#levelUp h2{display:flex;align-items:center;justify-content:center;gap:.28em;font:min(clamp(40px,9vh,92px),10.5vw)/1 var(--display);white-space:nowrap}
+#levelUp h2 span{padding:.04em .06em .2em;margin-bottom:-.2em;background:linear-gradient(#fff6cf,#f3d68a 40%,#c9973e 66%,#f6e2a2);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #4a2d08) drop-shadow(0 8px 20px rgba(0,0,0,.5))}
+#levelUp .ll{width:.44em;height:.92em;flex:none} #levelUp .ll.r{transform:scaleX(-1)}
+#lvLine{font-size:clamp(16px,2.4vh,22px);color:#f6efd9} #lvGift{font-size:clamp(14px,2vh,18px);color:#9fe0bf}
+/* slow rays behind the figure once the level is named */
+#levelUp .lray{position:absolute;left:50%;top:44%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;opacity:0;background:repeating-conic-gradient(rgba(247,221,146,.13) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 42%);mask:radial-gradient(circle,#000 0,transparent 42%)}
+#levelUp.told .lray{opacity:1;transition:opacity .9s ease;animation:lvRay 60s linear infinite} @keyframes lvRay{to{transform:rotate(1turn)}}
+/* a sideways phone: the figure on the left, the words beside it */
+@media (max-height:560px) and (orientation:landscape){#levelUp{--fh:74vh;grid-template:1fr auto auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:10px max(20px,env(safe-area-inset-right)) 10px max(20px,env(safe-area-inset-left))}
+ #levelUp .lray{left:27%;top:50%} #levelUp .lf{grid-area:1/1/5/2;align-self:center} #levelUp .lk{grid-area:2/2;font-size:26px} #levelUp .lw{grid-area:3/2} #levelUp h2{font-size:min(54px,6.6vw)}}
+@media (prefers-reduced-motion:reduce){#levelUp,#levelUp.told .lw,#levelUp.told .lray{animation:none}}
 #winTitle{position:fixed;z-index:42;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:min(92vw,760px)}
 #winTitle[hidden]{display:none}
 #winTitle .wt-han{font:clamp(64px,13vh,130px)/1 "Noto Serif SC","Songti SC","STSong",serif;color:#e8403a;text-shadow:0 0 0 #fff,0 2px 0 #7a1410,0 0 30px rgba(255,90,60,.65),0 0 60px rgba(255,190,90,.35);margin-bottom:.06em}
@@ -541,6 +565,12 @@ body.celebrating #winVeil{opacity:1}
 <div id="callout" aria-live="polite"></div>
 <div id="winVeil" aria-hidden="true"></div>
 <canvas id="fireworks" aria-hidden="true"></canvas>
+<div id="levelUp" role="dialog" aria-modal="true" aria-labelledby="lvName" tabindex="-1" hidden>
+  <div class="lray" aria-hidden="true"></div>
+  <p class="lk">Congratulations</p>
+  <div class="lf"><img id="lvPic" alt=""></div>
+  <div class="lw" aria-live="assertive"><p class="lnew">You’ve reached a new level</p><h2><svg class="ll" aria-hidden="true"><use href="#laurel"/></svg><span id="lvName"></span><svg class="ll r" aria-hidden="true"><use href="#laurel"/></svg></h2><p id="lvLine"></p><p id="lvGift" hidden></p></div>
+</div>
 <div id="winTitle" aria-live="assertive" hidden><div class="wlogo" aria-hidden="true"><img class="wl-base" src="brand/winlogo/base.webp" alt=""><img class="wl-dr" src="brand/winlogo/dragons.webp" alt=""><i class="wl-p" style="left:33.89%;top:22.10%;--i:0"></i><i class="wl-p" style="left:65.00%;top:22.10%;--i:1"></i><i class="wl-p" style="left:7.56%;top:46.59%;--i:2"></i><i class="wl-p" style="left:91.11%;top:46.59%;--i:3"></i><i class="wl-f" style="left:26.67%;--i:0"></i><i class="wl-f" style="left:35.00%;--i:1"></i><i class="wl-f" style="left:43.11%;--i:2"></i><i class="wl-f" style="left:50.22%;--i:3"></i><i class="wl-f" style="left:57.44%;--i:4"></i><i class="wl-f" style="left:65.78%;--i:5"></i><i class="wl-f" style="left:73.33%;--i:6"></i><img class="wl-t" src="brand/winlogo/T0.webp" alt="" style="left:23.778%;top:69.429%;width:14.111%;--i:0"><img class="wl-t" src="brand/winlogo/T1.webp" alt="" style="left:37.333%;top:68.140%;width:12.000%;--i:1"><img class="wl-t" src="brand/winlogo/T2.webp" alt="" style="left:49.444%;top:68.140%;width:12.111%;--i:2"><img class="wl-t" src="brand/winlogo/T3.webp" alt="" style="left:61.000%;top:69.429%;width:14.000%;--i:3"><img class="wl-gleam" src="brand/winlogo/logo.webp" alt=""></div><div class="wt-han" aria-hidden="true">和</div><div class="wt-word">Mahjong!</div><div class="wt-who"></div><div class="wt-how"></div></div>
 <div id="actions"></div>
 <div id="avDock" hidden></div>

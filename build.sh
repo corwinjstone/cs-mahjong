@@ -6,6 +6,7 @@ domain=$(grep -v '^#' DOMAIN | tr -d '[:space:]' || true)
 rm -rf dist && mkdir dist
 cp -r mahjong-site/. dist/
 cp -r mahjong-game dist/mahjong && rm -f dist/mahjong/README.md
+cp mahjong-site/levels.js dist/mahjong/levels.js   # the level figures' entrances, shared with the game
 cp -r mahjong-dashboard dist/admin   # the studio dashboard, for the designer and developer
 touch dist/.nojekyll
 if [ -n "$domain" ]; then site="https://$domain"; echo "$domain" > dist/CNAME; else site="https://corwinjstone.github.io/cs-mahjong"; fi
