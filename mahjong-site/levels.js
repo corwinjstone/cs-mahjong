@@ -32,22 +32,29 @@ const val = (A, i) => { const k = Math.min(A.length - 2, Math.max(0, Math.floor(
 // carry a point of the picture along with the bit of spine it belongs to: it only ever turns, so nothing stretches or ripples
 const ride = (x, y, i, S, D) => { const c = val(S.X, i), e = val(S.Y, i), a = val(D.T, i) - val(S.T, i), k = D.size, n = Math.sin(a) * k, m = Math.cos(a) * k; x -= c; y -= e; return [val(D.X, i) + x * m - y * n, val(D.Y, i) + x * n + y * m, D.a ?? 1]; };
 
-// A dragon on a real spine. Its head flies a path; the body follows the very track the head took, then gathers itself,
-// neck first and tail last, into the coils it was drawn in, rears back, and roars.
-function dragon({ W, body, path, hide, hold, coil = [.5, .8], from = .5 }) {
-  const S = line(body.map(([x, y]) => [x * W / 10, y / 10])), F = line(path.concat([[S.X[0] - .1, S.Y[0]], [S.X[0], S.Y[0]]]), 240); F.T = F.T.map(t => t + Math.PI); const turnEnd = Math.round((F.T[F.N] - S.T[0]) / TAU) * TAU; F.T = F.T.map(t => t - turnEnd);
-  const ds = S.len / S.N, H = hide ? [S.near(hide[0][0] * W / 10, hide[0][1] / 10), S.near(hide[1][0] * W / 10, hide[1][1] / 10, S.N / 2)] : [1e9, 0], anchor = S.near(hold[0] * W / 10, hold[1] / 10);
+// A dragon on a real spine. One track runs through the air and on into the very coils it was drawn in. The head leads
+// along it and every bit of the body passes through the same places after it, as a snake's does, from first to last.
+// The track is loose and winding at first and draws in to the drawn shape as the last of the body arrives.
+function dragon({ W, body, path, hide, hold, from = .55, there = .84 }) {
+  const S = line(body.map(([x, y]) => [x * W / 10, y / 10])), n = S.N, ds = S.len / n, at = i => [S.X[i], S.Y[i]];
+  const lead = line(path.concat([at(n), at(n - 12)])), cut = lead.near(...at(n), lead.N * .6), K = Math.round(lead.len * cut / lead.N / ds), tx = [], ty = [];
+  for (let k = 0; k < K; k++) { tx.push(val(lead.X, k / K * cut)); ty.push(val(lead.Y, k / K * cut)); }
+  for (let i = n; i >= 0; i--) { tx.push(S.X[i]); ty.push(S.Y[i]); }
+  const M = tx.length - 1, ease = A => A.map((_, k) => { let a = 0, b = 0; for (let j = -20; j <= 20; j++) { const g = Math.exp(-j * j / 110), m = k + j; const v = m > M ? A[M] + (A[M] - A[M - 1]) * (m - M) : A[Math.max(0, m)]; a += v * g; b += g; } return a / b; });
+  const lx = ease(tx), ly = ease(ty), wx = lx.map((x, k) => { const a = Math.max(0, k - 1), b = Math.min(M, k + 1), dx = lx[b] - lx[a], dy = ly[b] - ly[a], d = Math.hypot(dx, dy) || 1, w = Math.sin(k * ds * 7) * .05; ly[k] += 0; return [x - dy / d * w, ly[k] + dx / d * w]; });
+  const H = hide ? [S.near(hide[0][0] * W / 10, hide[0][1] / 10), S.near(hide[1][0] * W / 10, hide[1][1] / 10, n / 2)] : [1e9, 0], anchor = S.near(hold[0] * W / 10, hold[1] / 10);
   const frame = p => {
-    const e = out(span(p, 0, .66)) * F.len, size = lerp(from, 1, mid(p, .05, .68)), X = [], Y = [], T = []; let x = val(F.X, e / F.len * F.N), y = val(F.Y, e / F.len * F.N), gone = 0;
-    const rear = span(p, .76, .97), nod = Math.sin(rear * Math.PI * 2) * (1 - rear) * .34;
-    for (let i = 0; i <= S.N; i++) {
-      const f = i / S.N, m = back(span(p, coil[0] + f * .14, coil[1] + f * .17), .55), d = (e - gone) / F.len * F.N;
-      const t = lerp(val(F.T, Math.max(0, d)), S.T[i], m) + nod * (1 - mid(i, 0, anchor)); X.push(x); Y.push(y); T.push(t);
-      const step = ds * size * (i > H[0] && i < H[1] ? mid(p, .7, .86) : 1); gone += step; const u = lerp(t, S.T[i], m > .999 ? 1 : 0); x -= Math.cos(u) * step; y -= Math.sin(u) * step;
+    const q = span(p, 0, there), e = 1 - (1 - q) ** 1.75, left = M * (1 - e), size = lerp(from, 1, mid(p, .08, .72)), loose = 1 - mid(p, .42, .93), X = [], Y = [], T = [], full = 1 - mid(left * ds, 0, .34);
+    const spot = k => { if (k < 0) { const [x, y] = spot(0), [u, v] = spot(1); return [x + (u - x) * k, y + (v - y) * k]; } k = Math.min(M, k); const i = Math.min(M - 1, Math.floor(k)), f = k - i; return [lerp(lerp(tx[i], tx[i + 1], f), lerp(wx[i][0], wx[i + 1][0], f), loose), lerp(lerp(ty[i], ty[i + 1], f), lerp(wx[i][1], wx[i + 1][1], f), loose)]; };
+    let k = M - left;
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = spot(k), a = spot(Math.min(M, k + 1.5)), b = spot(Math.min(M, k + 1.5) - 3); let t = Math.atan2(a[1] - b[1], a[0] - b[0]); const near = i ? T[i - 1] : S.T[0]; while (t - near > Math.PI) t -= TAU; while (t - near < -Math.PI) t += TAU;
+      X.push(x); Y.push(y); T.push(t); k -= size * (i > H[0] && i < H[1] ? full : 1);
     }
-    // at the end the chest is held where it was drawn, so only the neck and head move in the roar
-    const g = mid(p, coil[0] + .06, .8), gx = (S.X[anchor] - X[anchor]) * g, gy = (S.Y[anchor] - Y[anchor]) * g, done = mid(p, .89, .955);
-    for (let i = 0; i <= S.N; i++) { X[i] = lerp(X[i] + gx, S.X[i], done); Y[i] = lerp(Y[i] + gy, S.Y[i], done); T[i] = lerp(T[i], S.T[i], done); }
+    // settled, it draws its neck back like a breath and lets it go in the roar; the bend is shared along the whole neck
+    const r = span(p, .78, .985), nod = Math.sin(r * TAU) * Math.sin(r * Math.PI) * .42, done = mid(p, .9, .955), ox = X.slice(), oy = Y.slice();
+    for (let i = anchor - 1; i >= 0; i--) { const a = nod * mid(1 - i / anchor, 0, 1), dx = ox[i] - ox[i + 1], dy = oy[i] - oy[i + 1], c = Math.cos(a), m = Math.sin(a); X[i] = X[i + 1] + dx * c - dy * m; Y[i] = Y[i + 1] + dx * m + dy * c; T[i] += a; }
+    for (let i = 0; i <= n; i++) { X[i] = lerp(X[i], S.X[i], done); Y[i] = lerp(Y[i], S.Y[i], done); let d = T[i] - S.T[i]; d -= Math.round(d / TAU) * TAU; if (done > 0) T[i] = S.T[i] + d * (1 - done); }
     return { X, Y, T, size };
   };
   const on = (x, y) => S.near(x * W / 10, y / 10);
@@ -89,14 +96,14 @@ const MOVES = {
       { cut: green, rest: true, move: (x, y, p) => { const r = Math.hypot(x - cx, y - cy), o = Math.max(.02, back(span(p, .24 + r * .5, .74 + r * .5), 1.3)), rise = 1 - back(span(p, 0, .5), 1.2); const [a, b] = turn(x, y, cx, cy, (1 - o) * (-1.6 - r * 3)); return [cx + (a - cx) * o, cy + (b - cy) * o + rise * .57, span(p, .1, .2)]; } }];
   }, dust: [{ at: .62, n: 34, x: .53, y: .4, c: PINK, v: .6 }] },
 
-  // three quick beats, a tuck, three more; wings thrown up to brake, feet down, the branch gives, wings fold, a look round
+  // both wings beating all the way in, thrown up together to brake; feet down, the branch gives, wings fold, a look round
   sparrow: { secs: 3, parts(W, L, R) {
     const branch = [[0, 5.5], [1, 5.6], [1.45, 6.9], [1.75, 7], [1.75, 7.9], [2.2, 8.15], [2.95, 7.9], [2.95, 7.3], [3.95, 7.45], [3.85, 8.1], [4.4, 8.65], [5.1, 8.45], [5.1, 7.7], [6.7, 7.05], [7.35, 7.5], [7.3, 8.2], [7, 10], [0, 10]];
     const wing = [[4.15, 2.62], [4.95, 2.42], [6, 3], [6.9, 3.6], [7.5, 4.3], [8.45, 5.78], [7.3, 5.82], [5.8, 5.32], [4.6, 4.5], [3.98, 3.5]];
     const sx = .47 * W, sy = .315, LAND = .6, dip = p => damp(span(p, LAND, .95), 2) * .075;
     const air = p => span(p, 0, LAND);
-    const open = p => p > LAND ? 1 - mid(p, .66, .78) : 1 - .8 * (mid(air(p), .36, .42) - mid(air(p), .54, .6));
-    const beat = (p, s, lag) => { const brake = mid(air(p), .84, .95); return lerp(.25 + 1.05 * Math.cos(s * 25 - lag), 1.15, brake); };
+    const open = p => 1 - mid(p, .66, .78);
+    const beat = (p, s, lag) => { const brake = mid(air(p), .84, .95); return lerp(.2 + 1.05 * Math.cos(s * 21 - lag), 1.1 + .12 * Math.cos(s * 21), brake); };
     const fly = (x, y, p) => {
       const q = air(p), e = 1 - (1 - q) ** 2.5, far = 1 - e, size = lerp(.5, 1, out(q)), land = span(p, LAND, LAND + .16), sq = 1 - damp(land, .5) * .22;
       x = .42 * W + (x - .42 * W) * size * (2 - sq); y = .76 + (y - .76) * size * sq;
@@ -112,12 +119,14 @@ const MOVES = {
       const head = mid(.44 - y, .06, .2) * mid(.62 - x / W, .1, .22); [x, y] = turn(x, y, .36 * W, .3, head * look(p));
       return fly(x, y, p);
     };
+    // the wing on its far side: the same wing seen from the other side, opening the other way
+    const other = (x, y, p, s) => { const o = open(p), k = lerp(.55, 1.28, o); x = sx - (x - sx) * k; y = sy + (y - sy) * k; [x, y] = turn(x, y, sx, sy, 1.42 * o); [x, y] = flap(x, y, sx, sy, sx - .8, sy + .5, lerp(1, beat(p, s, .12), o)); return fly(x - .05 * o, y - .03 * o, p); };
     const spread = (lag, ox, oy) => (x, y, p, s) => {
       const o = open(p), f = lerp(1, beat(p, s, lag), o), k = 1 + .3 * o; x = sx + (x - sx) * k; y = sy + (y - sy) * k; [x, y] = turn(x, y, sx, sy, -1.5 * o);
       [x, y] = flap(x, y, sx, sy, sx + .8, sy + .5, f); return fly(x + ox * o, y + oy * o, p);
     };
     return [{ cut: branch, patch: [[3.05, 7.05, .8, 1, 1.72, 6.95], [3.05, 7.05, .8, 1, 2.3, 6.98], [3.05, 7.05, .8, 1, 3.8, 7.25], [3.05, 7.05, .8, 1, 4.45, 7.42]], move: (x, y, p) => { const g = out(span(p, 0, .2)), [a, b] = turn(x, y, .56 * W, .98, dip(p)); return [a, b + (1 - g) * .1, g]; } },
-      { cut: wing, tint: [.2, .12, .05, .38], show: p => p < .77, move: spread(.35, -.05, -.035) },
+      { cut: wing, tint: [.2, .12, .05, .2], show: p => p < .775, move: other },
       { cut: branch, rest: true, over: [[2.6, 4.5, 1.9, 1.1], [3.8, 2.2, 4.9, 3.9], wing], move: bird },
       { cut: wing, move: spread(0, 0, 0) }];
   }, dust: [] },
@@ -139,37 +148,40 @@ const MOVES = {
       { cut: near, move: (x, y, p, s) => fly(...flap(x, y, .4 * W, .52, .74 * W, .55, beat(p, s, 0)), p, s) }];
   }, dust: [] },
 
-  // glides in with the train closed behind it, lands, bows, and then the fan opens feather over feather and shivers
-  peacock: { secs: 3.6, parts(W, L, R) {
-    const body = [[7.26, 2.92], [7.34, 2.66], [7.62, 2.42], [8.05, 2.33], [8.58, 2.42], [8.6, 2.6], [8.36, 3.08], [8.72, 3.2], [8.95, 3.5], [9.4, 3.78], [9.36, 4.08], [8.75, 3.95], [8.42, 4.2], [8.62, 4.7], [8.95, 5.35], [9.45, 6.2], [9.15, 7.1], [8, 7.75], [8.05, 8.6], [8.45, 9.3], [7.5, 9.45], [6.9, 9.65], [6.4, 9.65], [6.3, 9], [6.22, 8.5], [4.72, 8.6], [4.5, 8.3], [4.74, 7.85], [4.7, 7], [5.3, 6], [5.1, 4.6], [6, 4.1], [7.2, 4.9], [7.72, 5.2], [7.72, 4.5], [7.56, 4], [7.62, 3.35], [7.72, 3.1]];
+  // struts in, each foot planted until the other has passed it, the long train trailing on the ground; stops, lowers its
+  // head, and the train lifts, root first and tips last, up and round into the fan, and shivers
+  peacock: { secs: 7.2, parts(W, L, R) {
+    const body = [[7.26, 2.92], [7.34, 2.66], [7.62, 2.42], [8.05, 2.33], [8.58, 2.42], [8.6, 2.6], [8.36, 3.08], [8.72, 3.2], [8.95, 3.5], [9.4, 3.78], [9.36, 4.08], [8.75, 3.95], [8.42, 4.2], [8.62, 4.7], [8.95, 5.35], [9.45, 6.2], [9.15, 7.1], [8, 7.75], [8.05, 7.9], [7.05, 7.96], [6.95, 8.08], [6.2, 8.08], [6.22, 8.5], [4.72, 8.6], [4.5, 8.3], [4.74, 7.85], [4.7, 7], [5.3, 6], [5.1, 4.6], [6, 4.1], [7.2, 4.9], [7.72, 5.2], [7.72, 4.5], [7.56, 4], [7.62, 3.35], [7.72, 3.1]];
+    const legs = [[[6.2, 7.98], [6.95, 7.98], [6.95, 8.85], [7.02, 9.05], [7.6, 9.42], [7.5, 9.75], [6.2, 9.75], [6.28, 9]], [[7.05, 7.86], [8.05, 7.8], [8.05, 8.6], [8.5, 9.36], [7.6, 9.42], [7.02, 9.05], [6.95, 8.85]]];
     const branch = [[[4.4, 9.1], [6.25, 9.05], [6.4, 9.65], [6.1, 10], [4.4, 10]], [[8.1, 8.6], [8.5, 8.1], [9.8, 8.1], [9.8, 9.25], [8.45, 9.3]]];
-    const wing = [[5.9, 5.75], [7.4, 5.7], [7.55, 6.3], [7.3, 7], [6.2, 7.65], [4.8, 7.85], [4.75, 7.1]];
-    const hx = .62 * W, hy = .51, LAND = .36, DEG = Math.PI / 180, tips = [150, 169, 190, 209, 227, 245, 262, 277, 292, 310, 332, 358], edge = i => i < 0 ? 142 : i > 10 ? 374 : (tips[i] + tips[i + 1]) / 2;
+    const hx = .62 * W, hy = .51, STOP = .54, STEP = .155, DEG = Math.PI / 180, tips = [150, 169, 190, 209, 227, 245, 262, 277, 292, 310, 332, 358], edge = i => i < 0 ? 142 : i > 10 ? 374 : (tips[i] + tips[i + 1]) / 2;
     const wedge = (a, b) => { const o = [[6.2, 5.1]]; for (let i = 0; i <= 6; i++) { const t = lerp(a, b, i / 6) * DEG; o.push([(hx + Math.cos(t) * 1.3) / W * 10, (hy + Math.sin(t) * 1.3) * 10]); } return o; };
-    const fly = (x, y, p) => {
-      const q = span(p, 0, LAND), e = 1 - (1 - q) ** 1.6, far = 1 - e, size = lerp(.5, 1, out(q)), sq = 1 - damp(span(p, LAND, LAND + .14), .5) * .2;
-      x = .7 * W + (x - .7 * W) * size * (2 - sq); y = .93 + (y - .93) * size * sq; [x, y] = turn(x, y, .7 * W, .7, far * .16 - .24 * Math.sin(mid(q, .55, 1) * Math.PI));
-      return [x - far * L, y - far * .75 - Math.sin(q * Math.PI) * .12 + damp(span(p, LAND, LAND + .2), 1) * .03, 1];
+    const far = Math.min(L + .5, 1.9), gone = p => -far * (1 - span(p, 0, STOP)) ** 1.18, stride = p => mid(-gone(p), 0, .16), beat = p => gone(p) / STEP;
+    const bob = p => -Math.abs(Math.sin(beat(p) * Math.PI)) * .012 * stride(p), rise = p => -.012 * Math.sin(span(p, .58, .84) * Math.PI);
+    const body2 = (x, y, p) => {
+      const neck = mid(x / W, .7, .78) * mid(.58 - y, .02, .2), t = beat(p) * TAU, a = .22 * mid(p, STOP, .61) * (1 - back(span(p, .63, .76), 1.6)) + Math.sin(t + .6) * .035 * stride(p);
+      x += neck * Math.sin(t) * .016 * stride(p); [x, y] = turn(x, y, .79 * W, .52, neck * a); [x, y] = turn(x, y, .68 * W, .8, Math.sin(beat(p) * Math.PI) * .018 * stride(p)); return [x + gone(p), y + bob(p) + rise(p), 1];
     };
-    const bow = p => .3 * mid(p, LAND + .03, .46) * (1 - back(span(p, .5, .66), 2.2)) - .1 * (1 - mid(p, LAND - .1, LAND));
-    const walk = (x, y, p) => { const n = mid(x / W, .7, .78) * mid(.58 - y, .02, .2); [x, y] = turn(x, y, .79 * W, .52, n * bow(p)); return fly(x, y, p); };
-    const closed = p => lerp(176, 143, mid(p, LAND - .06, LAND + .1)), shiver = p => mid(p, .74, .8) * (1 - mid(p, .9, .985));
-    const feather = i => (x, y, p, s) => {
-      const t = (11 - i) / 11, o = back(span(p, .5 + t * .03, .76 + t * .035), 1), a = (closed(p) + i * .7 - tips[i]) * DEG * (1 - o) + Math.sin(s * 34 + i * 2.1) * .016 * shiver(p), k = lerp(.86, 1, o);
-      [x, y] = turn(hx + (x - hx) * k, hy + (y - hy) * k, hx, hy, a); return fly(x, y, p);
+    const leg = k => (x, y, p) => {
+      const u = beat(p) / 2 + k * .5, f = u - Math.floor(u), g = stride(p), swing = span(f, .58, 1), rel = (-2 * STEP * f + .58 * STEP + 2 * STEP * soft(swing)) * g, t = clamp((y - .79) / .13), up = Math.sin(swing * Math.PI) * g;
+      return [x + gone(p) + rel * t + Math.sin(t * Math.PI) * .03 * up, y + lerp(bob(p) + rise(p), -.055 * up, t), 1];
     };
-    const train = (x, y, p) => { const a = (closed(p) - 143) * DEG + damp(span(p, LAND, LAND + .22), 1) * .12; [x, y] = turn(x, y, hx, hy, a); return fly(x, y, p); };
-    return [{ cut: branch, patch: Array.from({ length: 24 }, (_, i) => [8.5 + (i % 9) * .1, 8.86, .1, .24, 6 + i * .1, 9.33 - i * .0165]), move: (x, y, p) => { const g = out(span(p, 0, .15)); return [x, y + (1 - g) * .08 + damp(span(p, LAND, LAND + .2), 1) * .03, g]; } },
-      ...tips.map((t, i) => ({ cut: wedge(edge(i - 1) - .3, edge(i) + .3), minus: branch, over: [[1.2, 2.6, 3.4, 3.6], [5, 2.2, 4.6, 5.6], body], move: feather(i) })).reverse(),
-      { cut: wedge(98, 142), minus: [body, ...branch], move: train }, { cut: body, move: walk },
-      { cut: wing, show: p => p < LAND + .04, move: (x, y, p, s) => { const o = 1 - mid(p, LAND - .04, LAND + .04), f = lerp(1, -.55 + 1.15 * Math.cos(s * 15), o), k = 1 + .75 * o; x = .7 * W + (x - .7 * W) * k; y = .585 + (y - .585) * k; return fly(...flap(x, y, .7 * W, .585, .2 * W, .6, f), p); } }];
-  }, dust: [{ at: .74, n: 44, x: .5, y: .3, c: [.4, .95, .85], v: .8 }, { at: .78, n: 24, x: .5, y: .25, c: GOLD, v: .7 }] },
-
-  // drawn from behind, so it leaps in past you: huge and close, over and away, down on the rock with its whole weight,
+    // one feather: it runs out from the hub along a line that droops to the ground and lies along it, or stands straight up in the fan
+    const shiver = p => mid(p, .83, .87) * (1 - mid(p, .94, .99));
+    const feather = (tip, i) => ({
+      frame: (p, s) => { const late = (11 - i) * .0035, X = [hx], Y = [hy], T = [], d = .03, sway = Math.sin(beat(p) * Math.PI - .8) * 3 * stride(p), sh = Math.sin(s * 34 + i * 2.1) * .9 * shiver(p);
+        for (let j = 0; j <= 30; j++) { const l = j * d, o = back(span(p, .61 + late + l * .1, .78 + late + l * .1), .75), lie = lerp(108, 184, mid(l, 0, .56)) + (i - 5) * .55 + sway * l * 1.5, t = lerp(lie, tip, o) * DEG + sh * DEG; T.push(t); X.push(X[j] + Math.cos(t) * d); Y.push(Y[j] + Math.sin(t) * d); }
+        const o = back(span(p, .61 + late, .82 + late), .6); return { X, Y, T, d, long: lerp(1.42, 1, o), slim: lerp(.62, 1, o) }; },
+      move: (x, y, p, s, n, D) => { const a = Math.atan2(y - hy, x - hx) - tip * DEG, r = Math.hypot(x - hx, y - hy), l = r * Math.cos(a) * D.long, w = r * Math.sin(a) * D.slim, k = l / D.d, t = val(D.T, k - .5), low = Math.min(1, l / .5); return [val(D.X, k) - Math.sin(t) * w + gone(p), val(D.Y, k) + Math.cos(t) * w + (bob(p) + rise(p)) * (1 - low), 1]; } });
+    return [{ cut: branch, patch: Array.from({ length: 24 }, (_, i) => [8.5 + (i % 9) * .1, 8.86, .1, .24, 6 + i * .1, 9.33 - i * .0165]), move: (x, y, p) => { const g = out(span(p, 0, .1)); return [x, y + (1 - g) * .08, g]; } },
+      ...tips.map((t, i) => ({ cut: wedge(edge(i - 1) - .3, edge(i) + .3), minus: branch, over: [[1.2, 2.6, 3.4, 3.6], [5, 2.2, 4.6, 5.6], body], ...feather(t, i) })).reverse(),
+      { cut: wedge(98, 142), minus: [body, ...legs, ...branch], ...feather(130, -1) }, { cut: legs[0], move: leg(0) }, { cut: legs[1], move: leg(1) }, { cut: body, move: body2 }];
+  }, dust: [{ at: .82, n: 44, x: .5, y: .3, c: [.4, .95, .85], v: .8 }, { at: .84, n: 24, x: .5, y: .25, c: GOLD, v: .7 }] },
+  // drawn from behind, so it stalks up right in front of you, sinks, shifts its haunches, and pounces: over and away, down on the rock with its whole weight,
   // the tail whipping round after it; then the head comes up and the jaws open
-  tiger: { secs: 3.1, parts(W, L, R) {
+  tiger: { secs: 4.7, parts(W, L, R) {
     const rock = [[.6, 8.62], [2.2, 8.57], [2.6, 8.92], [4.4, 8.87], [4.6, 8.45], [5.6, 8.5], [6.1, 9.1], [6.6, 9.35], [8.4, 9.3], [8.5, 8.6], [10, 8.7], [10, 10], [.6, 10]];
-    const tail = [[0, 3.8], [2.4, 3.8], [2.45, 7], [2.5, 7.87], [2.9, 7.87], [2.9, 8.62], [0, 8.62]], LAND = .4;
+    const tail = [[0, 3.8], [2.4, 3.8], [2.45, 7], [2.5, 7.87], [2.9, 7.87], [2.9, 8.62], [0, 8.62]], GO = .38, LAND = .55;
     const S = line([[5.2, 6.9], [4.6, 7.7], [3.6, 8.12], [2.5, 8.2], [1.4, 7.95], [.7, 7.3], [.6, 6.6], [.95, 5.8], [1.5, 5.1], [1.6, 4.5], [.9, 4.2]].map(([x, y]) => [x * W / 10, y / 10])), root = S.near(.3 * W, .82);
     const frame = p => {
       const X = [], Y = [], T = []; for (let i = 0; i <= S.N; i++) { if (i <= root) { X.push(S.X[i]); Y.push(S.Y[i]); T.push(S.T[i]); continue; }
@@ -178,47 +190,49 @@ const MOVES = {
       const k = mid(p, .92, 1); for (let i = 0; i <= S.N; i++) { X[i] = lerp(X[i], S.X[i], k); Y[i] = lerp(Y[i], S.Y[i], k); T[i] = lerp(T[i], S.T[i], k); } return { X, Y, T, size: 1 };
     };
     const thud = p => damp(span(p, LAND, LAND + .2), 1) * .03;
-    const leap = (x, y, p) => {
-      const q = span(p, 0, LAND), far = 1 - q, size = 1 + 1.5 * far ** 1.6, sq = 1 + .1 * Math.sin(q * Math.PI) - damp(span(p, LAND, LAND + .24), .5) * .25 - damp(span(p, LAND, LAND + .05), .5) * .05;
-      x = .55 * W + (x - .55 * W) * size * (2 - sq); y = .9 + (y - .9) * size * sq; [x, y] = turn(x, y, .55 * W, .6, .3 * far - .16 * Math.sin(q * Math.PI));
-      return [x + far * .75, y + far * 2.1 - 3.1 * q * far + thud(p), span(p, 0, .04)];
+    const leap = (x, y, p, s) => {
+      const q = span(p, GO, LAND), far = 1 - q, up = mid(p, 0, .15), sink = mid(p, .18, .27) * (1 - mid(p, GO - .025, GO + .03)), coiled = mid(p, GO - .05, GO - .015) * (1 - mid(p, GO - .005, GO + .03));
+      const shift = Math.sin((s ?? p * 4.7) * 17) * mid(p, .22, .26) * (1 - mid(p, .33, .36)), size = 1 + .95 * far ** 1.35;
+      const sq = 1 - .13 * sink - .07 * coiled + .15 * Math.sin(Math.min(1, q * 1.25) * Math.PI) * (q > 0 ? 1 : 0) - damp(span(p, LAND, LAND + .2), .5) * .3;
+      x = .55 * W + (x - .55 * W) * size * (2 - sq) + shift * .02 * (1 - y) ; y = .9 + (y - .9) * size * sq; [x, y] = turn(x, y, .55 * W, .6, .1 * far + shift * .018 - .3 * Math.sin(q * Math.PI) + .12 * mid(q, .6, 1) * (1 - mid(p, LAND, LAND + .05)));
+      return [x + far * .62, y + far * (1.02 + 1.3 * (1 - up)) - 2.9 * q * far + thud(p), 1];
     };
-    const head = p => -.42 * (1 - back(span(p, .58, .74), 1.6)) + (Math.sin(p * 190) * .014) * mid(p, .74, .78) * (1 - mid(p, .88, .96)), jaw = p => .26 * (1 - back(span(p, .68, .78), 1.5));
-    const cat = (x, y, p) => {
+    const head = p => -.2 * mid(p, .17, .25) * (1 - mid(p, GO, GO + .05)) - .42 * mid(p, LAND - .05, LAND + .02) * (1 - back(span(p, .68, .8), 1.6)) + (Math.sin(p * 290) * .014) * mid(p, .8, .84) * (1 - mid(p, .9, .97)), jaw = p => .26 * (1 - back(span(p, .76, .84), 1.5));
+    const cat = (x, y, p, s) => {
       const u = x / W, h = mid(.66 - u, .06, .3) * mid(.48 - y, .03, .17), j = mid(y, .235, .295) * mid(.36 - u, .02, .1) * mid(.4 - y, 0, .03);
-      [x, y] = turn(x, y, .33 * W, .265, j * jaw(p)); [x, y] = turn(x, y, .56 * W, .27, h * head(p)); return leap(x, y, p);
+      [x, y] = turn(x, y, .33 * W, .265, j * jaw(p)); [x, y] = turn(x, y, .56 * W, .27, h * head(p)); return leap(x, y, p, s);
     };
     return [{ cut: rock, patch: [[4.62, 8.63, .85, .7, 2.1, 8.63, 6.5]], move: (x, y, p) => { const g = out(span(p, 0, .2)); return [x, y + (1 - g) * .1 + thud(p), g]; } },
       { cut: [rock, tail], rest: true, move: cat },
-      { cut: tail, minus: [rock], frame, bind: (x, y) => S.near(x, y, root), move: (x, y, p, s, i, D) => { const r = ride(x, y, i, S, D); return leap(r[0], r[1], p); } }];
-  }, dust: [{ at: .4, n: 46, x: .55, y: .92, c: [.85, .72, .5], v: .8, up: 1, life: 1 }, { at: .41, n: 24, x: .5, y: .93, c: GOLD, v: 1 }] },
+      { cut: tail, minus: [rock], frame, bind: (x, y) => S.near(x, y, root), move: (x, y, p, s, i, D) => { const r = ride(x, y, i, S, D); return leap(r[0], r[1], p, s); } }];
+  }, dust: [{ at: .55, n: 46, x: .55, y: .92, c: [.85, .72, .5], v: .8, up: 1, life: 1 }, { at: .555, n: 24, x: .5, y: .93, c: GOLD, v: 1 }] },
 
-  'white-dragon': { secs: 4, parts(W, L, R) {
+  'white-dragon': { secs: 5.4, parts(W, L, R) {
     const head = [[4, 0], [10, 0], [10, 3.3], [8.2, 3.4], [8, 4.2], [6.6, 4], [6.3, 3.6], [4.2, 3.35], [4.2, 2.7], [4.35, 2.2], [4.5, 1.3], [4.1, .9]];
     const chest = [[2, 1], [4.1, .9], [4.5, 1.3], [4.35, 2.2], [4.2, 2.7], [4.2, 3.35], [6.3, 3.6], [6.6, 4], [8, 4.2], [8.2, 3.7], [10, 3.7], [10, 5.98], [7.8, 5.98], [7.55, 6.5], [7.1, 7], [6.2, 7.45], [5.1, 7.9], [5.1, 6.55], [4.6, 6.05], [4.1, 5.9], [4.15, 5.6], [4.6, 5.4], [4.7, 5.2], [4.2, 5], [3.4, 4.65], [2.9, 4.2], [2, 4]];
     const cl = [[0, 7.75], [1.7, 7.9], [1.8, 8.45], [2.6, 8.6], [2.75, 9], [3.05, 8.95], [3.1, 8.6], [3.4, 8.65], [3.65, 8.8], [3.8, 8.5], [4.22, 8.5], [4.22, 9.45], [0, 9.5]], c1 = [[6.1, 7.42], [7.2, 7.3], [7.95, 7.6], [8, 7.85], [7.6, 8.02], [6.3, 8]], c2 = [[8.55, 8.25], [9, 8], [10, 8.1], [10, 9], [7.1, 9], [7.15, 8.57], [8.2, 8.5]];
     const upper = [[0, 4.4], [3.3, 4.4], [4.9, 5.4], [5.1, 6.55], [4.3, 6.55], [3.6, 6.36], [2.6, 6.08], [0, 6.02]], tail = [[7.8, 5.98], [10, 5.98], [10, 10], [4.22, 10], [4.22, 8.1], [5.1, 7.9], [6.2, 7.45], [7.1, 7], [7.55, 6.5]];
-    const D = dragon({ W, hold: [6.9, 5.7], from: .5, hide: [[3.5, 5.6], [8.25, 6.66]],
+    const D = dragon({ W, hold: [6.9, 5.7], hide: [[3.5, 5.6], [8.25, 6.66]],
       body: [[5.6, 1.85], [4.5, 1.7], [3.5, 2], [2.95, 2.8], [3.3, 3.7], [4.5, 4.35], [5.9, 4.95], [6.9, 5.7], [6.95, 6.4], [6, 7.05], [4.6, 7.4], [3, 7.25], [1.7, 6.75], [1.25, 6], [1.8, 5.35], [2.8, 5.3], [3.8, 5.75], [4.7, 6.2], [6.2, 6.5], [7.7, 6.5], [8.5, 6.8], [8.8, 7.4], [8.5, 8], [7.5, 8.3], [6, 8.2], [4.9, 8.3], [4.4, 8.75], [4.75, 9.25], [5.7, 9.45], [6.7, 9.3]],
-      path: [[-L - .4, .7], [-L - .15, .3], [-L * .45, -.3], [-.35, -.1], [-.3, .45], [-.02, .5]] }), o = D.on, w = o(5.1, 7.3), a = o(4.2, 1.75);
+      path: [[-L - .3, .75], [-L * .6, .35], [-.15, -.02], [.45, -.22], [1.02, -.05], [1.22, .42], [1.08, .86], [.8, .99]] }), o = D.on, w = o(5.1, 7.3), a = o(4.2, 1.75);
     return [puff(c1, .7 * W, .78, .72, .12), puff(c2, .87 * W, .85, .73, .2), puff(cl, .22 * W, .88, .7, -.2),
       D.piece(tail, o(7.5, 6.5), D.S.N, [], { minus: [c1, c2, chest], trim: 5 }),
       D.piece(upper.map(([a, b]) => [a, b > 6 && a < 3 ? b + .16 : b]), o(1.3, 6.1) - 4, o(4.7, 6.2), [], { minus: [chest, tail], trim: 5 }), D.piece([head, chest, tail, cl, upper], w - 2, o(1.3, 6.1) + 2, [[o(2.9, 7.2), (x, y) => mid(y, 7.6, 8)]], { rest: true, trim: 2 }),
       D.piece(chest, a, w + 2, [[o(6.9, 5.7), (x, y) => Math.max(mid(x, 7.5, 8) * mid(6.2 - y, 0, .4), mid(6.8 - x, 0, .5) * mid(y, 5, 5.35) * mid(6.95 - y, 0, .25))]]), D.piece(head, a, a), D.whole];
-  }, dust: [{ at: .6, n: 34, x: .5, y: .9, c: [.8, .86, .84], v: .3, big: 5, life: 1.8 }, ...[.82, .85, .88].map(at => ({ at, n: 16, x: .8, y: .31, c: [.85, .93, .95], v: 1, dir: 1, life: 1.1, thin: 1 }))] },
+  }, dust: [{ at: .6, n: 34, x: .5, y: .9, c: [.8, .86, .84], v: .3, big: 5, life: 1.8 }, ...[.86, .885, .91].map(at => ({ at, n: 16, x: .8, y: .31, c: [.85, .93, .95], v: 1, dir: 1, life: 1.1, thin: 1 }))] },
 
-  'red-dragon': { secs: 3.8, spark: .055, parts(W, L, R) {
+  'red-dragon': { secs: 5, spark: .055, parts(W, L, R) {
     const head = [[2.8, 0], [10, 0], [10, 3.1], [7.95, 3.1], [7.6, 3.95], [6.2, 3.7], [4, 3.4], [3.75, 2.9], [3.9, 2.4], [3.65, 2.15], [3.6, 1.25], [2.9, .9]];
     const chest = [[1.3, 1.1], [2.9, .9], [3.6, 1.25], [3.65, 2.15], [3.9, 2.4], [3.75, 2.9], [4, 3.4], [6.2, 3.7], [7.6, 3.95], [7.95, 3.1], [10, 3.1], [10, 5.5], [8.6, 5.5], [8.1, 5.75], [8.05, 6.5], [7.7, 7.02], [4.9, 7.02], [4.9, 5.45], [4.2, 5.1], [3.1, 4.8], [2.2, 4.4], [1.3, 4.2]];
     const tail = [[4.1, 7.02], [7.7, 7.02], [8.05, 6.5], [8.1, 5.75], [8.6, 5.5], [10, 5.5], [10, 10], [4.3, 10], [4.3, 8.95], [4.1, 8.9]];
     const foot = [[4.45, 9.05], [4.5, 8.6], [5.1, 8.42], [5.55, 8.16], [6.8, 8.16], [6.8, 8.8], [6.5, 8.98], [5.8, 8.9], [4.9, 9.1]];
-    const D = dragon({ W, hold: [6.4, 5], from: .5,
+    const D = dragon({ W, hold: [6.4, 5],
       body: [[5.6, 1.8], [4.4, 1.7], [3.2, 1.85], [2.55, 2.6], [2.8, 3.4], [3.9, 3.95], [5.4, 4.4], [6.4, 5], [6.5, 5.8], [5.8, 6.25], [4.5, 6.3], [3, 6.1], [1.8, 6.3], [1.25, 7], [1.5, 7.7], [2.6, 8.3], [4, 8.15], [5.2, 7.75], [6.5, 7.5], [7.7, 7.6], [8.3, 8.2], [8.1, 8.85], [7.2, 9.25], [5.6, 9.5]],
-      path: [[-L - .4, -.3], [-L - .1, .1], [-L * .5, .95], [-.38, .75], [-.3, .2], [0, .05]] }), o = D.on, w = o(4.9, 6.3), a = o(3.7, 1.75), t = o(4.1, 8.1);
+      path: [[-L - .3, -.1], [-L * .7, -.28], [-.38, -.1], [-.3, .3], [-.5, .62], [-.4, .92], [-.05, 1.03]] }), o = D.on, w = o(4.9, 6.3), a = o(3.7, 1.75), t = o(4.1, 8.1);
     return [D.piece(foot, o(5.2, 7.75), o(5.2, 7.75)), D.piece(tail, t - 1, D.S.N, [[o(7.7, 7.6), (x, y) => mid(7.5 - y, .1, .4) * mid(x, 7.6, 8)]], { minus: [foot, chest], trim: 3 }),
       D.piece([head, chest, tail], w - 1, t + 1, [[o(4, 6.25), (x, y) => mid(5.75 - y, 0, .3) * mid(x, .4, 1.6)], [o(2.6, 8.3), (x, y) => mid(y, 8.7, 9)]], { rest: true, trim: 2 }),
       D.piece(chest, a, w + 1, [[o(6.4, 5), (x, y) => mid(x, 6.9, 7.4)]]), D.piece(head, a, a), D.whole];
-  }, dust: [{ at: .5, n: 40, x: .5, y: .8, c: EMBER, v: .6, up: 1, life: 1.6 }, ...[.82, .845, .87, .895].map(at => ({ at, n: 60, x: .81, y: .29, c: at > .85 ? [1, .55, .12] : EMBER, v: 1.6, dir: 1, life: .95, fat: 1 }))] },
+  }, dust: [...[.855, .875, .895, .915].map(at => ({ at, n: 60, x: .81, y: .29, c: at > .88 ? [1, .55, .12] : EMBER, v: 1.6, dir: 1, life: .95, fat: 1 }))] },
 
   'jade-dragon': { secs: 2.9, parts(W) {
     const sea = [[.6, 8.05], [1.8, 7.85], [2.6, 8.7], [3.6, 8.5], [4.6, 8.9], [6.5, 9.1], [7.4, 9], [9.1, 8.9], [9.1, 10], [.6, 10]];

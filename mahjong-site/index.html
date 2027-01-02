@@ -231,7 +231,7 @@ a{color:var(--gold);text-underline-offset:3px} button{font:inherit;color:inherit
   const enter = () => {
     clearTimeout(wait); if (!fx) return;
     words.classList.add('off'); const show = () => { clearTimeout(wait); words.classList.remove('off'); };
-    wait = setTimeout(show, 2000); fx.play(pic.src.split('/').pop().replace('.webp', ''), show);
+    wait = setTimeout(show, 2400); fx.play(pic.src.split('/').pop().replace('.webp', ''), show);
   };
   for (const b of all) b.onclick = () => {
     for (const x of all) x.setAttribute('aria-pressed', String(x === b));
